@@ -88,6 +88,8 @@ private val LIBRARIES = listOf(
     "MobileSAM (Segment Anything)" to "Apache-2.0",
     "IS-Net (DIS), model pack" to "Apache-2.0",
     "SCUNet (AI noise reduction), model pack" to "Apache-2.0",
+    "MediaPipe Selfie Multiclass and Face Landmarker (Google), AI masks pack" to "Apache-2.0",
+    "DeepLab v3+ MobileNetV2 ADE20K (TensorFlow Model Garden), AI masks pack" to "Apache-2.0",
     "AndroidX, Jetpack Compose, Material" to "Apache-2.0",
     "Kotlin, kotlinx.coroutines, kotlinx.serialization" to "Apache-2.0",
     "Source Sans 3" to "SIL Open Font License 1.1",
@@ -307,6 +309,7 @@ private fun ModelsSection() {
         val size = String.format(Locale.getDefault(), "%.0f MB", pack.bytes / 1e6)
         val (title, description) = when (pack) {
             ModelPack.DENOISE -> R.string.settings_model_denoise to R.string.settings_model_denoise_desc
+            ModelPack.MASKS -> R.string.settings_model_masks to R.string.settings_model_masks_desc
             else -> R.string.settings_model_isnet to R.string.settings_model_isnet_desc
         }
         InfoRow(
