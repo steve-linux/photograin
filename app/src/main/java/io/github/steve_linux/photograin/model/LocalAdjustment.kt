@@ -13,7 +13,7 @@ import kotlin.math.min
 import kotlin.math.sin
 
 @Serializable
-enum class MaskType { LINEAR, RADIAL, BRUSH, FULL, SUBJECT, SKY }
+enum class MaskType { LINEAR, RADIAL, BRUSH, FULL, SUBJECT, SKY, PEOPLE, LANDSCAPE }
 
 @Serializable
 enum class MaskOperation { ADD, SUBTRACT, INTERSECT }
@@ -135,6 +135,9 @@ data class BrushStroke(
  * [points] the object they tap (see [ObjectSelection]); [strokes] add to it or take from it,
  * as on a brush mask.
  * Sky: a model-based automatic sky selection, also refinable with strokes.
+ * People and landscape: a part of the people ([region], such as the hair or the eyes) or of the
+ * scene (water, vegetation...), found by the models of the masks pack (see [SceneRegion]),
+ * also refinable with strokes.
  */
 @Serializable
 data class Mask(
@@ -154,7 +157,12 @@ data class Mask(
     /** Subject only: taps on the object to select, as x, y, include (1, or 0 to leave out) triples. */
     val points: List<Float> = emptyList(),
     val parts: List<MaskPart> = emptyList(),
+    /** People and landscape only: what they select; see [sceneRegion]. */
+    val region: SceneRegion = SceneRegion.FACE_SKIN,
 ) {
+    /** What a people or landscape mask selects: [region] if it fits the type, else the type's first region. */
+    val sceneRegion: SceneRegion? get() = SceneRegion.of(type).let { if (region in it) region else it.firstOrNull() }
+
     val usesRaster: Boolean get() = parts.isNotEmpty() || LocalAdjustment.usesRaster(type)
 
     /** Base plus flat components, for AI discovery and editing. */
@@ -207,7 +215,7 @@ data class Mask(
                 val v = (-sn * dx + cs * dy) / max(radiusY, 1e-5f)
                 1f - smoothstep(1f - max(feather, 0.001f), 1f, hypot(u, v))
             }
-            MaskType.BRUSH, MaskType.SUBJECT, MaskType.SKY -> 0f
+            MaskType.BRUSH, MaskType.SUBJECT, MaskType.SKY, MaskType.PEOPLE, MaskType.LANDSCAPE -> 0f
             MaskType.FULL -> 1f
         }
         return if (invert) 1f - w else w
@@ -251,7 +259,8 @@ data class LocalAdjustment(
             masks.take(MAX).indexOfFirst { it.enabled && it.background != Background.KEEP }
 
         /** Whether the mask of [type] is drawn into a raster rather than computed from its shape. */
-        fun usesRaster(type: MaskType) = type == MaskType.BRUSH || type == MaskType.SUBJECT || type == MaskType.SKY
+        fun usesRaster(type: MaskType) = type == MaskType.BRUSH || type == MaskType.SUBJECT || type == MaskType.SKY ||
+            type == MaskType.PEOPLE || type == MaskType.LANDSCAPE
 
         /** Most masks per photo; the shader has room for this many. */
         const val MAX = 8
@@ -278,6 +287,8 @@ data class LocalAdjustment(
             if (type == MaskType.BRUSH) return LocalAdjustment(mask = Mask(MaskType.BRUSH), exposure = 0.5f)
             if (type == MaskType.SKY) return LocalAdjustment(mask = Mask(MaskType.SKY), exposure = -0.3f)
             if (type == MaskType.SUBJECT) return LocalAdjustment(mask = Mask(MaskType.SUBJECT), exposure = 0.3f)
+            if (type == MaskType.PEOPLE) return LocalAdjustment(mask = Mask(MaskType.PEOPLE, region = SceneRegion.FACE_SKIN), exposure = 0.3f)
+            if (type == MaskType.LANDSCAPE) return LocalAdjustment(mask = Mask(MaskType.LANDSCAPE, region = SceneRegion.WATER), exposure = -0.3f)
             // The whole photo only makes sense narrowed to a range: start with the highlights.
             if (type == MaskType.FULL) {
                 return LocalAdjustment(mask = Mask(MaskType.FULL, range = MaskRange(RangeType.LUMINANCE)), exposure = -0.5f)

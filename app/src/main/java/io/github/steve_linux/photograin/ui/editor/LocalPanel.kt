@@ -71,6 +71,7 @@ import io.github.steve_linux.photograin.model.Mask
 import io.github.steve_linux.photograin.model.MaskOperation
 import io.github.steve_linux.photograin.model.MaskRange
 import io.github.steve_linux.photograin.model.MaskType
+import io.github.steve_linux.photograin.model.SceneRegion
 import io.github.steve_linux.photograin.model.RangeType
 import java.util.Locale
 
@@ -108,6 +109,7 @@ fun LocalPanel(
     onPicking: (Boolean) -> Unit,
     findingSubject: Boolean,
     findingSky: Boolean,
+    findingRegions: Boolean,
     selectingObject: Boolean,
     onClearObject: () -> Unit,
     onRemoveBackground: () -> Unit,
@@ -223,6 +225,22 @@ fun LocalPanel(
                             modifier = Modifier.padding(bottom = 4.dp),
                         )
                     }
+                    val regions = SceneRegion.of(local.mask.type)
+                    if (regions.isNotEmpty()) {
+                        RegionPicker(regions, local.mask.sceneRegion) {
+                            onShape(local.mask.copy(region = it))
+                            onChangeFinished()
+                        }
+                        if (findingRegions) {
+                            Text(
+                                stringResource(R.string.local_finding_regions),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(bottom = 4.dp),
+                            )
+                            LinearProgressIndicator(Modifier.fillMaxWidth().padding(bottom = 8.dp))
+                        }
+                    }
                     val tapped = local.mask.points.isNotEmpty()
                     if (local.mask.type == MaskType.SUBJECT && (if (tapped) selectingObject else findingSubject)) {
                         Text(
@@ -238,7 +256,11 @@ fun LocalPanel(
                             TextButton(onClick = onClearObject) { Text(stringResource(R.string.local_clear_object)) }
                         } else if (local.mask.strokes.isEmpty()) {
                             Text(
-                                stringResource(if (local.mask.type == MaskType.SUBJECT) R.string.local_hint_subject else R.string.local_hint_brush),
+                                stringResource(when {
+                                    local.mask.type == MaskType.SUBJECT -> R.string.local_hint_subject
+                                    regions.isNotEmpty() -> R.string.local_hint_region
+                                    else -> R.string.local_hint_brush
+                                }),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(bottom = 4.dp),
@@ -494,6 +516,8 @@ private fun maskName(type: MaskType): Int = when (type) {
     MaskType.FULL -> R.string.local_full_n
     MaskType.SUBJECT -> R.string.local_subject_n
     MaskType.SKY -> R.string.local_sky_n
+    MaskType.PEOPLE -> R.string.local_people_n
+    MaskType.LANDSCAPE -> R.string.local_landscape_n
 }
 
 private fun addLabel(type: MaskType): Int = when (type) {
@@ -503,6 +527,37 @@ private fun addLabel(type: MaskType): Int = when (type) {
     MaskType.FULL -> R.string.local_add_full
     MaskType.SUBJECT -> R.string.local_add_subject
     MaskType.SKY -> R.string.local_add_sky
+    MaskType.PEOPLE -> R.string.local_add_people
+    MaskType.LANDSCAPE -> R.string.local_add_landscape
+}
+
+private fun regionName(region: SceneRegion): Int = when (region) {
+    SceneRegion.FACE_SKIN -> R.string.region_face_skin
+    SceneRegion.BODY_SKIN -> R.string.region_body_skin
+    SceneRegion.HAIR -> R.string.region_hair
+    SceneRegion.CLOTHES -> R.string.region_clothes
+    SceneRegion.EYES -> R.string.region_eyes
+    SceneRegion.IRISES -> R.string.region_irises
+    SceneRegion.EYEBROWS -> R.string.region_eyebrows
+    SceneRegion.LIPS -> R.string.region_lips
+    SceneRegion.TEETH -> R.string.region_teeth
+    SceneRegion.WATER -> R.string.region_water
+    SceneRegion.VEGETATION -> R.string.region_vegetation
+    SceneRegion.MOUNTAINS -> R.string.region_mountains
+    SceneRegion.ARCHITECTURE -> R.string.region_architecture
+    SceneRegion.NATURAL_GROUND -> R.string.region_natural_ground
+    SceneRegion.ARTIFICIAL_GROUND -> R.string.region_artificial_ground
+}
+
+/** What a people or landscape mask selects, one chip each; one is chosen. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun RegionPicker(regions: List<SceneRegion>, selected: SceneRegion?, onPick: (SceneRegion) -> Unit) {
+    FlowRow(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (region in regions) {
+            FilterChip(selected = region == selected, onClick = { onPick(region) }, label = { Text(stringResource(regionName(region))) })
+        }
+    }
 }
 
 /** Keep the component picker collapsed until a combination operation is requested. */

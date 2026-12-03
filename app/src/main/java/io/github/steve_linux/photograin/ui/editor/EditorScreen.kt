@@ -435,6 +435,7 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                             onPicking = { viewModel.setPicker(if (it) Picker.MASK_COLOR else Picker.NONE) },
                             findingSubject = state.findingSubject,
                             findingSky = state.findingSky,
+                            findingRegions = state.findingRegions,
                             selectingObject = state.selectingObject,
                             onClearObject = viewModel::clearObject,
                             onRemoveBackground = viewModel::removeBackground,
@@ -654,6 +655,9 @@ private fun messageText(m: Message): Int = when (m) {
     Message.SUBJECT_FAILED -> R.string.msg_subject_failed
     Message.SKY_NOT_FOUND -> R.string.msg_sky_not_found
     Message.SKY_FAILED -> R.string.msg_sky_failed
+    Message.REGION_NOT_FOUND -> R.string.msg_region_not_found
+    Message.REGION_FAILED -> R.string.msg_region_failed
+    Message.MASKS_PACK_MISSING -> R.string.msg_masks_pack_missing
     Message.REMOVE_FAILED -> R.string.msg_remove_failed
 }
 

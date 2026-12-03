@@ -246,3 +246,48 @@ revision `1f7811b32b64ddc957269defff84bc87a3f0b74f`. È distinto dai pesi U²-Ne
 complesse e immagini senza cielo possono produrre falsi positivi. Limitazioni e verifica in
 [SKY_SELECTION.md](SKY_SELECTION.md). Per F-Droid aggiungere `skyseg.ncnn.bin` a `scanignore`
 come gli altri modelli inclusi.
+
+## Maschere IA (persone e paesaggio)
+
+`photograin-masks.zip` contiene tre modelli, convertiti per ncnn da
+[`tools/masks/convert.sh`](../tools/masks/convert.sh) con tensorflow-cpu 2.22.0, tf2onnx 1.17.0,
+onnx 1.23.2 e pnnx 20260526 (`pip install tensorflow-cpu==2.22.0 tf2onnx==1.17.0 onnx==1.23.2
+pnnx==20260526`). Funzionamento, verifica e limiti in [AI_MASKS.md](AI_MASKS.md).
+
+- **`people.ncnn.*`**: MediaPipe **Selfie Multiclass 256×256** (Google, 2023): sfondo, capelli,
+  pelle del corpo, pelle del viso, abiti, altro. Pesi fp16.
+  - **Licenza**: Apache-2.0 (scheda del modello).
+  - **Originale**: <https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/1/selfie_multiclass_256x256.tflite>
+    SHA-256 `c6748b1253a99067ef71f7e26ca71096cd449baefa8f101900ea23016507e0e0`.
+    Ingresso RGB 256×256 in 0..1; uscita 256×256×6 (punteggi prima del softmax).
+- **`face.ncnn.*`**: il modello dei punti del viso (`face_landmarks_detector.tflite`) di MediaPipe
+  **Face Landmarker v2** (Face Mesh V2 con iridi, 478 punti). Pesi fp32.
+  - **Licenza**: Apache-2.0 (scheda del modello).
+  - **Originale**: <https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task>
+    SHA-256 `64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff`, da cui si estrae
+    solo il modello dei punti. Ingresso RGB 256×256 in 0..1 (il viso con un po' di margine); uscite
+    i 478 punti (x, y, z in pixel del quadrato) e il punteggio di presenza di un viso.
+- **`landscape.ncnn.*`**: **DeepLab v3+ MobileNetV2** addestrato su ADE20K
+  (`deeplabv3_mnv2_ade20k_train_2018_12_03`, TensorFlow Model Garden). Pesi fp32.
+  - **Licenza**: Apache-2.0, come il repository [tensorflow/models](https://github.com/tensorflow/models).
+  - **Originale**: <https://storage.googleapis.com/download.tensorflow.org/models/deeplabv3_mnv2_ade20k_train_2018_12_03.tar.gz>
+    SHA-256 `9565ccd0f43dc5fa92e4b99537049890c27e420527a76f28265e861c6f55776c`. Si usa il grafo
+    congelato da `sub_7` (la foto già 513×513 in -1..1) a `logits/semantic/BiasAdd` (151 classi su
+    129×129), senza la preelaborazione e il ridimensionamento finale del grafo.
+- **File prodotti**:
+  - `people.ncnn.param` SHA-256 `6a14e09f042b74dad6061288daa3e0b4a25c8d10fc3ccb97f818160602486072`
+  - `people.ncnn.bin` SHA-256 `874c210f7507998bd683be012109861eec55e713f27bfa6cd1076473cd7c7ae2`
+  - `face.ncnn.param` SHA-256 `c06c23e18fab69d61af23b534b5ef1d9c4d07cb48c9c1c6fe6206da710c50aa4`
+  - `face.ncnn.bin` SHA-256 `3dbf24820e7aab0bf102f6ae57e3e2ea1f81bd094b772ac184f34d028b56a063`
+  - `landscape.ncnn.param` SHA-256 `241685aec917ff64d7301302d5406a6252f1a0c834c60f803f12334a79ec388c`
+  - `landscape.ncnn.bin` SHA-256 `b3391cb91bc4e0923e3dbded2cf20e5fa146aac9d9c4451f88e8b15d810a94e1`
+  - `photograin-masks.zip` (22,6 MB) SHA-256 `951ed1cbd0b38836834a354870332761eb8eafdd7e82c7b66601a0c9d118bdae`
+
+Per rigenerarlo:
+
+```sh
+cd tools/masks
+sh convert.sh
+```
+
+e caricare `photograin-masks.zip` nella release `models-1`.

@@ -24,6 +24,7 @@ import io.github.steve_linux.photograin.data.Retoucher
 import io.github.steve_linux.photograin.data.SaveLocation
 import io.github.steve_linux.photograin.data.SettingsStore
 import io.github.steve_linux.photograin.data.ObjectSelector
+import io.github.steve_linux.photograin.data.SceneSegmenter
 import io.github.steve_linux.photograin.data.SkySelector
 import io.github.steve_linux.photograin.data.SubjectSegmenter
 import io.github.steve_linux.photograin.model.AdjustmentGroup
@@ -95,6 +96,7 @@ import kotlin.math.roundToInt
 enum class Message {
     EXPORTED, EXPORTED_TO_PICTURES, EXPORTED_TO_DOWNLOADS, EXPORT_FAILED, LOAD_FAILED, ADJUSTMENTS_COPIED, ADJUSTMENTS_PASTED, OUT_OF_MEMORY,
     LUT_IMPORTED, LUT_INVALID, LUT_MISSING, PRESET_SAVED, PRESET_FAILED, HORIZON_NOT_FOUND, SUBJECT_FAILED, SKY_NOT_FOUND, SKY_FAILED,
+    REGION_NOT_FOUND, REGION_FAILED, MASKS_PACK_MISSING,
     REMOVE_FAILED, AUTO_LIGHT_UNAVAILABLE, HSL_COLOR_NOT_FOUND, AUTO_WB_UNAVAILABLE,
 }
 
@@ -142,6 +144,8 @@ data class EditorUiState(
     /** The segmentation model is looking for the subject. */
     val findingSubject: Boolean = false,
     val findingSky: Boolean = false,
+    /** The models of the masks pack are looking for the parts of people or landscape. */
+    val findingRegions: Boolean = false,
     /** The selection model is looking for an object tapped. */
     val selectingObject: Boolean = false,
     /** In the Retouch tab: false for masks, true for healing and clone. */
@@ -226,6 +230,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     /** The previews the main subject and the objects of [EditorUiState.subjects] were found in. */
     private var subjectFor: Bitmap? = null
     private var skyFor: Bitmap? = null
+    private var regionsFor: Bitmap? = null
     private var objectsFor: Bitmap? = null
 
     /** Recipe writes run one at a time, in order. */
@@ -243,6 +248,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         watchRetouch()
         watchSubject()
         watchSky()
+        watchRegions()
         watchObjects()
         // Load the LUT whenever the edit points at a different one (open, undo, paste, preset).
         viewModelScope.launch {
@@ -1118,6 +1124,53 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
+     * Finds the parts of people and landscape that the masks select, in the preview, with the
+     * masks pack: each region once per preview, kept while some mask selects it.
+     */
+    private fun watchRegions() {
+        viewModelScope.launch {
+            _state.map { s ->
+                val wanted = s.edit.masks.flatMap { it.mask.selections() }.mapNotNull { it.sceneRegion }.toSet()
+                s.image?.preview?.takeIf { wanted.isNotEmpty() }?.let { it to wanted }
+            }
+                .distinctUntilChanged()
+                .collectLatest { wanted ->
+                    val image = _state.value.image ?: return@collectLatest
+                    val (preview, regions) = wanted ?: run {
+                        _state.update { it.copy(findingRegions = false) }
+                        return@collectLatest
+                    }
+                    val known = if (regionsFor === preview) _state.value.subjects.regions.filterKeys { it in regions } else emptyMap()
+                    val missing = regions - known.keys
+                    if (missing.isEmpty()) {
+                        _state.update { it.copy(findingRegions = false, subjects = it.subjects.copy(regions = known)) }
+                        return@collectLatest
+                    }
+                    _state.update { it.copy(findingRegions = true) }
+                    val found = withContext(Dispatchers.Default) {
+                        runCatching { SceneSegmenter.segment(getApplication(), preview, image.base, missing) }
+                            .onFailure { if (it !is SceneSegmenter.MissingPack) Log.e(TAG, "Cannot find the parts of the photo", it) }
+                    }
+                    if (_state.value.image?.preview !== preview) return@collectLatest
+                    regionsFor = preview
+                    val result = found.getOrNull()
+                    _state.update {
+                        it.copy(
+                            subjects = it.subjects.copy(regions = known + result.orEmpty()),
+                            findingRegions = false,
+                            message = when {
+                                found.exceptionOrNull() is SceneSegmenter.MissingPack -> Message.MASKS_PACK_MISSING
+                                result == null -> Message.REGION_FAILED
+                                result.values.any { m -> m.data.none { v -> v.toInt() != 0 } } -> Message.REGION_NOT_FOUND
+                                else -> it.message
+                            },
+                        )
+                    }
+                }
+        }
+    }
+
+    /**
      * Finds the subject in the preview whenever the edit has a subject mask and the subject
      * of this photo is not known yet. It is found once per photo and kept while it is open.
      */
@@ -1161,7 +1214,9 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         val objects = masks.all { it.points.isEmpty() || it.points in subjects.objects } &&
             (masks.all { it.points.isEmpty() } || objectsFor === preview)
         val sky = edit.masks.filter { it.enabled }.none { it.mask.selections().any { m -> m.type == MaskType.SKY } } || (subjects.sky != null && skyFor === preview)
-        return subjects.takeIf { main && objects && sky }
+        val wantedRegions = SceneSegmenter.regionsOf(edit)
+        val regions = wantedRegions.isEmpty() || (regionsFor === preview && wantedRegions.all { it in subjects.regions })
+        return subjects.takeIf { main && objects && sky && regions }
     }
 
     /**

@@ -48,6 +48,12 @@ Editor fotografico non distruttivo per Android, libero (GPL-3.0-or-later) e pens
   in serie, dove ogni foto trova il proprio soggetto. Nessuna connessione. Per bordi più fini si
   può importare dalle Impostazioni il pacchetto [IS-Net](https://github.com/xuebinqin/DIS) (88 MB),
   scaricato col browser dalle [release](https://github.com/steve-linux/photograin/releases/tag/models-1).
+- **Maschere Persone e Paesaggio con l'IA**: con il pacchetto «Maschere IA» (23 MB, da importare
+  dalle Impostazioni come IS-Net) una maschera seleziona da sola pelle del viso o del corpo, capelli,
+  abiti, occhi, iride e pupilla, sopracciglia, labbra o denti, oppure acqua, vegetazione, montagne,
+  architettura, terreno naturale o artificiale. Modelli MediaPipe e DeepLab (Apache-2.0) eseguiti da
+  ncnn sul telefono, senza connessione; si combinano con le altre maschere e si rifiniscono col
+  pennello. Dettagli in [docs/AI_MASKS.md](docs/AI_MASKS.md).
 - **Rimozione oggetti con l'IA**: nel Ritocco, il pennello "Rimuovi" cancella persone, cavi o
   scritte dipingendoci sopra; [MI-GAN](https://github.com/Picsart-AI-Research/MI-GAN), eseguito
   da ncnn sul telefono, ricostruisce lo sfondo. Le pennellate restano nella ricetta e si ricalcolano
