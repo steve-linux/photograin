@@ -584,11 +584,13 @@
     <string name="place_hint_active">Trascina con un dito per spostarlo. Con due dita, avvicinale o allontanale per ridimensionarlo e ruotale per girarlo.</string>
     <string name="msg_backdrop_failed">Impossibile leggere questa foto</string>
     <string name="home_tab_home">Home</string>
-    <string name="home_tab_library">Libreria</string>
+    <string name="home_tab_library">Tutte le foto</string>
     <string name="home_tab_gallery">Galleria</string>
-    <string name="home_continue">Continua a modificare</string>
-    <string name="home_from_phone">Sul telefono</string>
-    <string name="home_see_all">Vedi tutte</string>
+    <string name="home_continue">Le tue modifiche</string>
+    <string name="home_from_phone">Foto recenti</string>
+    <string name="home_see_all">Vedi altro</string>
+    <string name="home_start_editing">Inizia a modificare</string>
+    <string name="home_learn">Impara</string>
     <string name="home_gallery_title">Le foto del telefono, qui</string>
     <string name="home_gallery_body">Apri la Galleria per sfogliarle per giorno e modificarne una con un tocco.</string>
     <string name="library_none_title">Ancora nessuna modifica</string>

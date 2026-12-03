@@ -14,7 +14,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.AutoAwesomeMosaic
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Collections
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Smartphone
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material3.Button
 import androidx.compose.material3.FloatingActionButton
@@ -80,6 +85,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -111,8 +117,7 @@ import io.github.steve_linux.photograin.data.RecipeStore
 import io.github.steve_linux.photograin.data.RecipeVersion
 import io.github.steve_linux.photograin.ui.editor.versionLabel
 import io.github.steve_linux.photograin.ui.editor.QuickAction
-import io.github.steve_linux.photograin.ui.editor.QuickActionsCard
-import io.github.steve_linux.photograin.ui.guide.GuideEntry
+import io.github.steve_linux.photograin.ui.guide.guideHighlights
 import io.github.steve_linux.photograin.ui.theme.PhotoWorkspaceTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -133,7 +138,7 @@ fun HomeScreen(
     showTip: Boolean,
     onDismissTip: () -> Unit,
     onSettings: () -> Unit,
-    onGuide: () -> Unit,
+    onGuide: (topic: Int?) -> Unit,
 ) {
     PhotoWorkspaceTheme {
         // A first start lands on Home; once there are edits, on them, like Lightroom's library.
@@ -168,14 +173,27 @@ fun HomeScreen(
                                 )
                             }
                         }
-                        IconButton(onClick = onBatch) {
-                            Icon(Icons.Outlined.PhotoLibrary, contentDescription = stringResource(R.string.home_batch))
-                        }
-                        IconButton(onClick = onGuide) {
-                            Icon(Icons.AutoMirrored.Outlined.HelpOutline, contentDescription = stringResource(R.string.guide_entry_title))
-                        }
                         IconButton(onClick = onSettings) {
                             Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.settings_title))
+                        }
+                        // The less used actions wait in a menu, so the bar stays as light as Lightroom's.
+                        var menu by remember { mutableStateOf(false) }
+                        Box {
+                            IconButton(onClick = { menu = true }) {
+                                Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.more))
+                            }
+                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.home_batch)) },
+                                    leadingIcon = { Icon(Icons.Outlined.Collections, contentDescription = null) },
+                                    onClick = { menu = false; onBatch() },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.guide_title)) },
+                                    leadingIcon = { Icon(Icons.AutoMirrored.Outlined.HelpOutline, contentDescription = null) },
+                                    onClick = { menu = false; onGuide(null) },
+                                )
+                            }
                         }
                     },
                 )
@@ -232,8 +250,8 @@ private fun HomeTabBar(selected: HomeTab, onSelect: (HomeTab) -> Unit) {
                 val active = tab == selected
                 val (icon, label) = when (tab) {
                     HomeTab.HOME -> Icons.Outlined.Home to R.string.home_tab_home
-                    HomeTab.LIBRARY -> Icons.Outlined.AutoAwesomeMosaic to R.string.home_tab_library
-                    HomeTab.GALLERY -> Icons.Outlined.PhotoLibrary to R.string.home_tab_gallery
+                    HomeTab.LIBRARY -> Icons.Outlined.PhotoLibrary to R.string.home_tab_library
+                    HomeTab.GALLERY -> Icons.Outlined.Smartphone to R.string.home_tab_gallery
                 }
                 Column(
                     Modifier.weight(1f).heightIn(min = 56.dp)
@@ -255,8 +273,8 @@ private fun HomeTabBar(selected: HomeTab, onSelect: (HomeTab) -> Unit) {
 }
 
 /**
- * The start page: pick up the last edits, start one of the quick tasks, or open a photo just
- * taken. Everything leads to a photo in one or two taps; the full lists are in the other tabs.
+ * The start page, laid out like Lightroom's Home: your edits, the photos just taken, ways to
+ * start an edit, then short lessons. Each row ends with an arrow tile that opens the full list.
  */
 @Composable
 private fun HomeOverview(
@@ -268,7 +286,7 @@ private fun HomeOverview(
     onShowTab: (HomeTab) -> Unit,
     showTip: Boolean,
     onDismissTip: () -> Unit,
-    onGuide: () -> Unit,
+    onGuide: (topic: Int?) -> Unit,
 ) {
     val context = LocalContext.current
     // Only shown when access was already given: the Gallery tab is where it is asked.
@@ -281,84 +299,195 @@ private fun HomeOverview(
         value = withContext(Dispatchers.IO) { DevicePhotos.query(context, HOME_STRIP) }
     }
     Column(
-        modifier.verticalScroll(rememberScrollState()).padding(bottom = 96.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        modifier.verticalScroll(rememberScrollState()).padding(top = 4.dp, bottom = 96.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        if (recents.isEmpty()) {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                Text(stringResource(R.string.home_empty_title), style = MaterialTheme.typography.headlineSmall)
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    stringResource(R.string.home_empty_body),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(16.dp))
-                Button(onClick = onOpenPicker) {
-                    Icon(Icons.Outlined.AddPhotoAlternate, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.open_photo))
-                }
-            }
-        } else {
-            SectionHeader(R.string.home_continue) { onShowTab(HomeTab.LIBRARY) }
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                items(recents.take(HOME_STRIP), key = { it.toString() }) { uri ->
-                    RecentThumbnail(
-                        uri,
-                        onClick = { onOpen(uri, 1) },
-                        modifier = Modifier.width(132.dp).clip(RoundedCornerShape(6.dp)),
-                    )
+        // Your edits.
+        Column {
+            SectionHeader(R.string.home_continue, onMore = if (recents.isEmpty()) null else ({ onShowTab(HomeTab.LIBRARY) }))
+            if (recents.isEmpty()) {
+                FirstEditCard(onOpenPicker, Modifier.padding(horizontal = 16.dp))
+            } else {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    items(recents.take(HOME_STRIP), key = { it.toString() }) { uri ->
+                        RecentThumbnail(
+                            uri,
+                            onClick = { onOpen(uri, 1) },
+                            modifier = Modifier.width(HOME_TILE).clip(RoundedCornerShape(4.dp)),
+                        )
+                    }
+                    item(key = "more") { MoreTile { onShowTab(HomeTab.LIBRARY) } }
                 }
             }
         }
-        QuickActionsCard(onQuickAction, Modifier.padding(horizontal = 16.dp))
-        if (access != DevicePhotos.Access.NONE && latest.isNotEmpty()) {
-            SectionHeader(R.string.home_from_phone) { onShowTab(HomeTab.GALLERY) }
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                items(latest, key = { it.uri }) { photo ->
-                    DeviceThumbnail(
-                        Uri.parse(photo.uri), selected = false, description = photo.name,
-                        modifier = Modifier.width(96.dp).clip(RoundedCornerShape(6.dp))
-                            .clickable { onOpen(Uri.parse(photo.uri), 1) },
-                    )
+        // Recent photos on the phone.
+        Column {
+            val shown = access != DevicePhotos.Access.NONE && latest.isNotEmpty()
+            SectionHeader(R.string.home_from_phone, onMore = { onShowTab(HomeTab.GALLERY) })
+            if (shown) {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    items(latest, key = { it.uri }) { photo ->
+                        DeviceThumbnail(
+                            Uri.parse(photo.uri), selected = false, description = photo.name,
+                            modifier = Modifier.width(HOME_TILE).clip(RoundedCornerShape(4.dp))
+                                .clickable { onOpen(Uri.parse(photo.uri), 1) },
+                        )
+                    }
+                    item(key = "more") { MoreTile { onShowTab(HomeTab.GALLERY) } }
                 }
-            }
-        } else {
-            // Points at the Gallery rather than asking from here.
-            Card(
-                onClick = { onShowTab(HomeTab.GALLERY) },
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            ) {
-                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Outlined.PhotoLibrary, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.width(16.dp))
-                    Column {
-                        Text(stringResource(R.string.home_gallery_title), style = MaterialTheme.typography.titleSmall)
-                        Text(stringResource(R.string.home_gallery_body), style = MaterialTheme.typography.bodySmall)
+            } else {
+                // Points at the Gallery rather than asking from here.
+                Card(
+                    onClick = { onShowTab(HomeTab.GALLERY) },
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                ) {
+                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Outlined.Smartphone, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(16.dp))
+                        Column {
+                            Text(stringResource(R.string.home_gallery_title), style = MaterialTheme.typography.titleSmall)
+                            Text(stringResource(R.string.home_gallery_body), style = MaterialTheme.typography.bodySmall)
+                        }
                     }
                 }
             }
         }
-        GuideEntry(onGuide, Modifier.padding(horizontal = 16.dp))
+        // Ways to start an edit: each asks for the photo next.
+        Column {
+            SectionHeader(R.string.home_start_editing, onMore = null)
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                item(key = "open") {
+                    StartCard(Icons.Outlined.AddPhotoAlternate, R.string.open_photo, onOpenPicker)
+                }
+                items(QuickAction.availableEntries(), key = { it.name }) { action ->
+                    StartCard(action.icon, action.label) { onQuickAction(action) }
+                }
+            }
+        }
+        // Short lessons, each opening the guide on its topic.
+        Column {
+            SectionHeader(R.string.home_learn, onMore = { onGuide(null) })
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(guideHighlights(), key = { it.second }) { (icon, title) ->
+                    LessonCard(icon, title) { onGuide(title) }
+                }
+            }
+        }
         if (showTip) Box(Modifier.padding(horizontal = 16.dp)) { PresetTip(onDismissTip) }
     }
 }
 
+/** A row title; with [onMore], a chevron that opens the whole list, as in Lightroom. */
 @Composable
-private fun SectionHeader(@StringRes title: Int, onSeeAll: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun SectionHeader(@StringRes title: Int, onMore: (() -> Unit)?) {
+    Row(
+        Modifier.fillMaxWidth()
+            .then(if (onMore != null) Modifier.clickable(onClick = onMore) else Modifier)
+            .padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Text(stringResource(title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-        TextButton(onClick = onSeeAll) { Text(stringResource(R.string.home_see_all)) }
+        if (onMore != null) {
+            Icon(
+                Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                contentDescription = stringResource(R.string.home_see_all),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
+
+/** The last tile of a row: an arrow to the full list. */
+@Composable
+private fun MoreTile(onClick: () -> Unit) {
+    Box(
+        Modifier.width(HOME_TILE).aspectRatio(1f).clip(RoundedCornerShape(4.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null)
+            Spacer(Modifier.height(4.dp))
+            Text(stringResource(R.string.home_see_all), style = MaterialTheme.typography.labelMedium)
+        }
+    }
+}
+
+/** What Your edits shows before the first edit: one button to pick a photo. */
+@Composable
+private fun FirstEditCard(onOpenPicker: () -> Unit, modifier: Modifier = Modifier) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text(stringResource(R.string.home_empty_title), style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                stringResource(R.string.home_empty_body),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(12.dp))
+            Button(onClick = onOpenPicker) {
+                Icon(Icons.Outlined.AddPhotoAlternate, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.open_photo))
+            }
+        }
+    }
+}
+
+/** A way to start an edit: a large icon over its name. */
+@Composable
+private fun StartCard(icon: ImageVector, @StringRes label: Int, onClick: () -> Unit) {
+    Card(
+        onClick = onClick,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        modifier = Modifier.width(128.dp).height(96.dp),
+    ) {
+        Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Text(stringResource(label), style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** A lesson of the guide. */
+@Composable
+private fun LessonCard(icon: ImageVector, @StringRes title: Int, onClick: () -> Unit) {
+    Card(
+        onClick = onClick,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        modifier = Modifier.width(168.dp).height(112.dp),
+    ) {
+        Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Box(
+                Modifier.size(36.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
+            }
+            Text(stringResource(title), style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+private val HOME_TILE = 112.dp
 
 @Composable
 private fun EmptyLibrary(modifier: Modifier, onOpenPicker: () -> Unit) {
@@ -434,12 +563,14 @@ private fun LibraryTab(
         val byKey = entries.associateBy { it.key }
         PhotoLibraryQuery.apply(metadata, query, minimumRating, status, sort, flagFilter).map { byKey.getValue(it.key) }
     }
+    // Three photos a row to start, like Lightroom; two fingers change it.
+    val columns = rememberSaveable { mutableIntStateOf(3) }
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(104.dp),
+        columns = GridCells.Fixed(columns.intValue),
         contentPadding = PaddingValues(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 88.dp),
         horizontalArrangement = Arrangement.spacedBy(3.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp),
-        modifier = modifier,
+        modifier = modifier.pinchColumns(columns),
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Row(

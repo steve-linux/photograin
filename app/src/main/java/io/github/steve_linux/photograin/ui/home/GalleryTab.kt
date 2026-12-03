@@ -123,6 +123,8 @@ internal fun GalleryTab(
     val days = remember(all, album) { Gallery.days(all, album?.takeIf { it in albums }, ZoneId.systemDefault()) }
     val today = remember { LocalDate.now() }
     val dateFormat = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL) }
+    // Four photos a row to start; two fingers change it.
+    val columns = rememberSaveable { mutableIntStateOf(4) }
 
     Column(modifier) {
         if (selection.isNotEmpty()) {
@@ -163,11 +165,11 @@ internal fun GalleryTab(
                 modifier = Modifier.padding(24.dp),
             )
             else -> LazyVerticalGrid(
-                columns = GridCells.Adaptive(88.dp),
+                columns = GridCells.Fixed(columns.intValue),
                 contentPadding = PaddingValues(bottom = 96.dp),
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().pinchColumns(columns),
             ) {
                 for (day in days) {
                     item(key = "day ${day.date}", span = { GridItemSpan(maxLineSpan) }) {

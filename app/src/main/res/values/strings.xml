@@ -598,11 +598,13 @@
     <string name="place_hint_active">Drag with one finger to move it. With two fingers, pinch to resize it and twist to turn it.</string>
     <string name="msg_backdrop_failed">Cannot read that photo</string>
     <string name="home_tab_home">Home</string>
-    <string name="home_tab_library">Library</string>
+    <string name="home_tab_library">All photos</string>
     <string name="home_tab_gallery">Gallery</string>
-    <string name="home_continue">Continue editing</string>
-    <string name="home_from_phone">On this phone</string>
-    <string name="home_see_all">See all</string>
+    <string name="home_continue">Your edits</string>
+    <string name="home_from_phone">Recent photos</string>
+    <string name="home_see_all">View more</string>
+    <string name="home_start_editing">Start editing</string>
+    <string name="home_learn">Learn</string>
     <string name="home_gallery_title">Your phone\'s photos, here</string>
     <string name="home_gallery_body">Open the Gallery to browse them by day and edit one with a tap.</string>
     <string name="library_none_title">No edits yet</string>
