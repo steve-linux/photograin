@@ -581,6 +581,12 @@
     <string name="background_image">Photo</string>
     <string name="background_image_hint">The photo fills the frame behind the subject, cropped evenly to fit.</string>
     <string name="background_image_change">Choose another photo</string>
+    <string name="place_title">Position</string>
+    <string name="place_subject">Move subject</string>
+    <string name="place_background">Move background</string>
+    <string name="place_reset">Reset position</string>
+    <string name="place_hint">Choose what to move, then drag it on the photo.</string>
+    <string name="place_hint_active">Drag with one finger to move it. With two fingers, pinch to resize it and twist to turn it.</string>
     <string name="msg_backdrop_failed">Cannot read that photo</string>
     <string name="home_tab_home">Home</string>
     <string name="home_tab_library">Library</string>

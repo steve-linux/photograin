@@ -26,6 +26,7 @@ import io.github.steve_linux.photograin.model.CubeLut
 import io.github.steve_linux.photograin.model.EditState
 import io.github.steve_linux.photograin.model.FrameStyle
 import io.github.steve_linux.photograin.model.GeometryMapper
+import io.github.steve_linux.photograin.model.LocalAdjustment
 import io.github.steve_linux.photograin.model.PxSize
 import io.github.steve_linux.photograin.model.RetouchSpot
 import io.github.steve_linux.photograin.model.Subjects
@@ -127,7 +128,7 @@ object Exporter {
         backdrop: Bitmap? = null,
         onProgress: (Float) -> Unit,
     ): Bitmap {
-        val mapper = GeometryMapper(source.width, source.height, base, edit.geometry)
+        val mapper = GeometryMapper(source.width, source.height, base, edit.geometry, LocalAdjustment.subjectPlacement(edit.masks))
         val lens = edit.lensCorrection(lensCorrection)?.mapping(source.width, source.height)
         val full = mapper.outputSize
         val scale = scaleFor(full, maxLongEdge, upscale)

@@ -150,6 +150,8 @@ class GeometryMapper(
     private val sourceHeight: Int,
     private val base: BaseOrientation,
     private val geometry: Geometry,
+    /** Where a cut-out subject was moved in the frame; it moves the whole photo under the output. */
+    private val placement: Placement = Placement(),
 ) {
     /** Maps source pixels to the oriented frame (EXIF + user rotation/flip), before straightening. */
     private val orient: Affine
@@ -227,7 +229,10 @@ class GeometryMapper(
     /** Output pixel -> source pixel, the transform the renderer needs. */
     fun outputToSource(crop: CropRect = geometry.crop): Homography {
         val frameToOutput = Affine.translate(-crop.left * frameWidth, -crop.top * frameHeight)
-        return sourceToFrame.then(frameToOutput).inverse()
+        val unmoved = sourceToFrame.then(frameToOutput).inverse()
+        if (placement.isIdentity) return unmoved
+        val placed = placement.toFrame(crop.width * frameWidth, crop.height * frameHeight).inverse()
+        return placed.then(unmoved)
     }
 
     /**
@@ -337,7 +342,7 @@ class GeometryMapper(
             val s = scaleAt(frameWidth * i / 4, frameHeight * j / 4)
             if (s.isFinite() && s > 0) worst = max(worst, s / centre)
         }
-        return worst.coerceAtMost(5.0)
+        return worst.coerceAtMost(5.0) * maxOf(1.0, placement.coverage)
     }
 
     companion object {

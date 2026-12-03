@@ -66,9 +66,14 @@ const fs = require('fs');
       gl.uniform4fv(L('uMaskGeo'), new Float32Array([0.5, 0.5, 0.501, 0.5, ...new Array(28).fill(0)]));
       gl.uniform4fv(L('uMaskOpt'), new Float32Array(32)); gl.uniform4fv(L('uMaskRange'), new Float32Array(32));
       tex2d(5, backdrop); gl.uniform1i(L('uBackdrop'), 5); gl.uniform1i(L('uBackdropOn'), 1);
-      gl.uniform4f(L('uBackdropMap'), 0, 0, 1, 1); gl.uniform1i(L('uBackdropConvert'), 0);
+      gl.uniformMatrix3fv(L('uBackdropUv'), false, new Float32Array([1,0,0, 0,1,0, 0,0,1])); gl.uniform1i(L('uBackdropConvert'), 0);
     });
     out.backdrop = [px(cut, 2, 8), px(cut, 13, 2), px(cut, 13, 13)];
+    // The same picture moved down by half the frame: red reaches the bottom, the top is black.
+    const moved = render(two, () => {
+      gl.uniformMatrix3fv(L('uBackdropUv'), false, new Float32Array([1,0,0, 0,1,0, 0,-0.5,1]));
+    });
+    out.movedBackdrop = [px(moved, 13, 2), px(moved, 13, 13)];
     gl.uniform1i(L('uBackdropOn'), 0); gl.uniform1i(L('uCutout'), -1); gl.uniform1i(L('uMaskCount'), 0);
     out.glError = gl.getError();
     return out;
@@ -87,6 +92,8 @@ const fs = require('fs');
     'backdrop keeps the subject': same(res.backdrop[0], res.base[0]),
     'backdrop fills outside the subject, top': same(res.backdrop[1], [220, 30, 30]),
     'backdrop fills outside the subject, bottom': same(res.backdrop[2], [30, 200, 60]),
+    'moved backdrop leaves black where it no longer covers': same(res.movedBackdrop[0], [0, 0, 0]),
+    'moved backdrop shifts down': same(res.movedBackdrop[1], [220, 30, 30]),
     'no GL error': res.glError === 0,
   };
   let failed = 0;

@@ -36,6 +36,7 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Gesture
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.OpenWith
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
@@ -120,6 +121,9 @@ fun LocalPanel(
     /** Picks a picture to put behind the subject; see EditorViewModel.setMaskBackgroundImage. */
     onBackgroundImage: (Uri) -> Unit = {},
     importingBackdrop: Boolean = false,
+    placing: PlaceTarget? = null,
+    onPlacing: (PlaceTarget?) -> Unit = {},
+    onResetPlacement: (PlaceTarget) -> Unit = {},
 ) {
     var renaming by rememberSaveable(selected) { mutableStateOf(false) }
     var showNewMask by rememberSaveable(selected) { mutableStateOf(false) }
@@ -318,7 +322,7 @@ fun LocalPanel(
                             },
                         )
                     }
-                    BackgroundSection(local, onBackground, onBackgroundImage, importingBackdrop)
+                    BackgroundSection(local, onBackground, onBackgroundImage, importingBackdrop, placing, onPlacing, onResetPlacement)
                     RangeSection(local.mask, onShape, onChangeFinished, picking, onPicking)
                 }
                 val ids = when (activeSection) {
@@ -363,6 +367,9 @@ private fun BackgroundSection(
     onBackground: (Background, Int?) -> Unit,
     onBackgroundImage: (Uri) -> Unit,
     importing: Boolean,
+    placing: PlaceTarget?,
+    onPlacing: (PlaceTarget?) -> Unit,
+    onResetPlacement: (PlaceTarget) -> Unit,
 ) {
     // The system photo picker: no permission needed, and the picture is copied into the app.
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -409,6 +416,51 @@ private fun BackgroundSection(
         }
     }
     if (importing) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 4.dp))
+    if (local.background != Background.KEEP) PlacementSection(local, placing, onPlacing, onResetPlacement)
+}
+
+/**
+ * Moving the cut-out subject, or the picture behind it, with gestures on the photo: one finger
+ * moves it, two fingers also resize and turn it.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PlacementSection(
+    local: LocalAdjustment,
+    placing: PlaceTarget?,
+    onPlacing: (PlaceTarget?) -> Unit,
+    onResetPlacement: (PlaceTarget) -> Unit,
+) {
+    val targets = if (local.background == Background.IMAGE) PlaceTarget.entries else listOf(PlaceTarget.SUBJECT)
+    val active = placing?.takeIf { it in targets }
+    Text(
+        stringResource(R.string.place_title),
+        style = MaterialTheme.typography.labelLarge,
+        modifier = Modifier.padding(top = 8.dp),
+    )
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (t in targets) {
+            FilterChip(
+                selected = active == t,
+                onClick = { onPlacing(if (active == t) null else t) },
+                label = { Text(stringResource(if (t == PlaceTarget.SUBJECT) R.string.place_subject else R.string.place_background)) },
+                leadingIcon = { Icon(Icons.Outlined.OpenWith, contentDescription = null, Modifier.size(18.dp)) },
+            )
+        }
+        val moved = active != null &&
+            !(if (active == PlaceTarget.SUBJECT) local.subjectPlacement else local.backgroundPlacement).isIdentity
+        if (moved) {
+            AssistChip(
+                onClick = { onResetPlacement(active!!) },
+                label = { Text(stringResource(R.string.place_reset)) },
+            )
+        }
+    }
+    Text(
+        stringResource(if (active != null) R.string.place_hint_active else R.string.place_hint),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 private fun backgroundLabel(b: Background): Int = when (b) {

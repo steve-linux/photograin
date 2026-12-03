@@ -453,6 +453,9 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                             onBackground = viewModel::setMaskBackground,
                             onBackgroundImage = viewModel::setMaskBackgroundImage,
                             importingBackdrop = state.importingBackdrop,
+                            placing = state.placing,
+                            onPlacing = viewModel::setPlacing,
+                            onResetPlacement = viewModel::resetPlacement,
                         )
                     }
                 } else if (state.tool == ToolGroup.CROP) {

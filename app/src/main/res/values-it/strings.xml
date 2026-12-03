@@ -567,6 +567,12 @@
     <string name="background_image">Foto</string>
     <string name="background_image_hint">La foto riempie la cornice dietro al soggetto, ritagliata al centro per adattarsi.</string>
     <string name="background_image_change">Scegli un\'altra foto</string>
+    <string name="place_title">Posizione</string>
+    <string name="place_subject">Sposta soggetto</string>
+    <string name="place_background">Sposta sfondo</string>
+    <string name="place_reset">Ripristina posizione</string>
+    <string name="place_hint">Scegli cosa spostare, poi trascinalo sulla foto.</string>
+    <string name="place_hint_active">Trascina con un dito per spostarlo. Con due dita, avvicinale o allontanale per ridimensionarlo e ruotale per girarlo.</string>
     <string name="msg_backdrop_failed">Impossibile leggere questa foto</string>
     <string name="home_tab_home">Home</string>
     <string name="home_tab_library">Libreria</string>

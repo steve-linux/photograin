@@ -321,7 +321,10 @@ internal class Pipeline {
         // The sampler must always point at a texture, even when unused.
         p.texture("uBackdrop", 5, backdropTexture(if (backdropOn) backdrop else null))
         if (backdropOn) {
-            p.vec4("uBackdropMap", ShaderParams.backdropMap(outputWidth, outputHeight, backdrop!!.width, backdrop.height))
+            val uv = ShaderParams.backdropUv(
+                outputWidth, outputHeight, backdrop!!.width, backdrop.height, masks[cutout].backgroundPlacement,
+            )
+            p.mat3("uBackdropUv", uv.toGlMat3())
             val convert = working != ColorProfile.SRGB
             p.int("uBackdropConvert", if (convert) 1 else 0)
             if (convert) p.mat3("uBackdropM", Mat3.toGl(ColorProfile.SRGB.conversionTo(working)))

@@ -245,6 +245,10 @@ data class LocalAdjustment(
     val enabled: Boolean = true,
     /** The picture behind the subject for [Background.IMAGE]; see Backdrops. */
     val backgroundImage: String? = null,
+    /** Where the cut-out subject sits in the frame; only used while this mask cuts out. */
+    val subjectPlacement: Placement = Placement(),
+    /** Where the picture behind the subject sits, for [Background.IMAGE]. */
+    val backgroundPlacement: Placement = Placement(),
 ) {
     companion object {
         const val WHITE = 0xFFFFFFFF.toInt()
@@ -252,6 +256,10 @@ data class LocalAdjustment(
         /** Index of the mask that cuts the photo out (see [background]), or -1. */
         fun cutoutIndex(masks: List<LocalAdjustment>): Int =
             masks.take(MAX).indexOfFirst { it.enabled && it.background != Background.KEEP }
+
+        /** Where the cut-out subject of [masks] sits; unmoved when nothing is cut out. */
+        fun subjectPlacement(masks: List<LocalAdjustment>): Placement =
+            masks.getOrNull(cutoutIndex(masks))?.subjectPlacement ?: Placement()
 
         /** Whether the mask of [type] is drawn into a raster rather than computed from its shape. */
         fun usesRaster(type: MaskType) = type == MaskType.BRUSH || type == MaskType.SUBJECT || type == MaskType.SKY

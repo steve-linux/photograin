@@ -66,6 +66,7 @@ import io.github.steve_linux.photograin.model.Look
 import io.github.steve_linux.photograin.model.PanelReset
 import io.github.steve_linux.photograin.model.ParamSpec
 import io.github.steve_linux.photograin.model.PointColor
+import io.github.steve_linux.photograin.model.Placement
 import io.github.steve_linux.photograin.model.Preset
 import io.github.steve_linux.photograin.model.PxSize
 import io.github.steve_linux.photograin.model.Removal
@@ -100,6 +101,9 @@ enum class Message {
     REMOVE_FAILED, AUTO_LIGHT_UNAVAILABLE, HSL_COLOR_NOT_FOUND, AUTO_WB_UNAVAILABLE, BACKDROP_FAILED,
 }
 
+/** What gestures on the photo move after a cut-out. */
+enum class PlaceTarget { SUBJECT, BACKGROUND }
+
 data class EditorUiState(
     val image: LoadedImage? = null,
     val loading: Boolean = false,
@@ -129,6 +133,8 @@ data class EditorUiState(
     val backdrop: Bitmap? = null,
     /** A picture for the background is being copied into the app. */
     val importingBackdrop: Boolean = false,
+    /** What one- and two-finger gestures on the photo move, instead of zooming the view. */
+    val placing: PlaceTarget? = null,
     val luts: List<LutEntry> = emptyList(),
     val userPresets: List<Preset> = emptyList(),
     /** The local adjustment being edited, by index in [EditState.masks]. */
@@ -836,6 +842,36 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Turns on (or off, with null) moving [target] with gestures on the photo. */
+    fun setPlacing(target: PlaceTarget?) = _state.update { it.copy(placing = target) }
+
+    /**
+     * Moves the subject or the picture behind it of the cutout by ([dx], [dy]) of the frame,
+     * scales it by [zoom] and turns it by [degrees]; [commit] when the gesture ends.
+     */
+    fun movePlacement(target: PlaceTarget, dx: Float, dy: Float, zoom: Float, degrees: Float) =
+        updatePlacement(target) { it.moved(dx, dy, zoom, degrees) }
+
+    /** Puts [target] back where it was. */
+    fun resetPlacement(target: PlaceTarget) {
+        updatePlacement(target) { Placement() }
+        commit()
+    }
+
+    private fun updatePlacement(target: PlaceTarget, transform: (Placement) -> Placement) {
+        updateLive { e ->
+            val index = LocalAdjustment.cutoutIndex(e.masks)
+            if (index < 0) return@updateLive e
+            e.copy(masks = e.masks.mapIndexed { i, l ->
+                when {
+                    i != index -> l
+                    target == PlaceTarget.SUBJECT -> l.copy(subjectPlacement = transform(l.subjectPlacement))
+                    else -> l.copy(backgroundPlacement = transform(l.backgroundPlacement))
+                }
+            })
+        }
+    }
+
     /** Adds a subject mask that removes the background, with no other change, and selects it. */
     fun removeBackground() {
         val s = _state.value
@@ -1377,9 +1413,9 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     // --- Geometry ----------------------------------------------------------------------------
 
     /** Mapper for the preview bitmap and the given geometry; null until an image is loaded. */
-    fun mapper(geometry: Geometry = _state.value.edit.geometry): GeometryMapper? {
+    fun mapper(geometry: Geometry = _state.value.edit.geometry, placement: Placement = Placement()): GeometryMapper? {
         val image = _state.value.image ?: return null
-        return GeometryMapper(image.preview.width, image.preview.height, image.base, geometry)
+        return GeometryMapper(image.preview.width, image.preview.height, image.base, geometry, placement)
     }
 
     /** Frame size (rotated and straightened, before crop) of the preview. */
