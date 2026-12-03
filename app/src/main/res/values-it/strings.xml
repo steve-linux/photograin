@@ -31,6 +31,7 @@
     <string name="tool_color">Colore</string>
     <string name="tool_detail">Dettagli</string>
     <string name="tool_effects">Effetti</string>
+    <string name="tool_decor">Grafica</string>
     <string name="tool_crop">Ritaglio</string>
 
     <string name="param_exposure">Esposizione</string>
@@ -269,7 +270,7 @@
     <string name="guide_copy_title">Stesse modifiche su più foto</string>
     <string name="guide_copy_body">Dal menu dell\'editor scegli quali gruppi di regolazioni copiare, poi incollali su un\'altra foto. Per molte foto insieme tocca «In serie» nella schermata iniziale: applichi le regolazioni copiate o un preset e, se vuoi, le esporti tutte in una volta.</string>
     <string name="guide_export_title">Salva la foto</string>
-    <string name="guide_export_body">Tocca {icon} per salvare una copia. Scegli formato, qualità e dimensione (TIFF conserva 16 bit per colore): puoi anche ingrandire la foto 2× o 4×, con l\'IA per recuperare i dettagli. Il profilo colore sRGB va bene per condividere; Display P3 e Adobe RGB conservano più colori per la stampa. Sotto i dati di scatto scegli cosa accompagna la foto: data, fotocamera, impostazioni, autore, posizione (esclusa di base). Informazioni foto nella barra in alto mostra cosa contiene l\'originale.</string>
+    <string name="guide_export_body">Tocca {icon} per salvare una copia. Scegli formato, qualità e dimensione (TIFF conserva 16 bit per colore): puoi anche ingrandire la foto 2× o 4×, con l\'IA per recuperare i dettagli. Il profilo colore sRGB va bene per condividere; Display P3 e Adobe RGB conservano più colori per la stampa. Sotto i dati di scatto scegli cosa accompagna la foto: data, fotocamera, impostazioni, autore, posizione (esclusa di base). Informazioni foto, nel menu ⋮ in alto, mostra cosa contiene l\'originale.</string>
     <string name="guide_settings_title">Impostazioni</string>
     <string name="guide_settings_body">Con {icon} scegli dove salvare (per iniziare in Immagini/Photograin), come chiamare i file, il formato predefinito, se togliere la posizione GPS e il tema chiaro o scuro. In Modelli IA puoi importare modelli più grandi, come uno scontorno più preciso, scaricati a parte col browser.</string>
     <string name="tool_local">Ritocco</string>
@@ -356,7 +357,7 @@
     <string name="font_casual">Informale</string>
     <string name="font_serif_mono">Macchina da scrivere</string>
     <string name="guide_decor_title">Cornici e testo</string>
-    <string name="guide_decor_body">In Effetti, Cornice aggiunge un bordo intorno alla foto, o una polaroid con lo spazio per una didascalia. Testo aggiunge didascalie, date o una firma: trascinale sulla foto per posizionarle e scegli dimensione, carattere e colore. In Forme aggiungi linee, frecce, rettangoli ed ellissi. Un testo con Ripeti come filigrana copre tutta la foto, trasparente e inclinato.</string>
+    <string name="guide_decor_body">In Grafica, Cornice aggiunge un bordo intorno alla foto, o una polaroid con lo spazio per una didascalia. Testo aggiunge didascalie, date o una firma: trascinale sulla foto per posizionarle e scegli dimensione, carattere e colore. In Forme aggiungi linee, frecce, rettangoli ed ellissi. Un testo con Ripeti come filigrana copre tutta la foto, trasparente e inclinato.</string>
     <string name="local_add_full">Foto intera</string>
     <string name="local_full_n">Foto intera %1$d</string>
     <string name="local_add_subject">Soggetto</string>
@@ -580,4 +581,51 @@
     <string name="library_flag_picked">Scelte</string>
     <string name="library_flag_unflagged">Senza contrassegno</string>
     <string name="library_flag_rejected">Scartate</string>
+    <string name="reset_menu">Ripristina…</string>
+    <string name="reset_title">Ripristina</string>
+    <string name="reset_adjustments">Regolazioni</string>
+    <string name="reset_adjustments_summary">Tutte le modifiche tornano ai valori iniziali; il ritaglio resta.</string>
+    <string name="reset_all_summary">Tutte le modifiche, ritaglio compreso: torna la foto originale.</string>
+    <string name="reset_to_open">All\'apertura</string>
+    <string name="reset_to_open_summary">Torna alla modifica com\'era quando hai aperto la foto.</string>
+    <string name="reset_panel">Ripristina %1$s</string>
+    <string name="reset_undo_hint">Puoi sempre annullare un ripristino.</string>
+    <string name="background_image">Foto</string>
+    <string name="background_image_hint">La foto riempie la cornice dietro al soggetto, ritagliata al centro per adattarsi.</string>
+    <string name="background_image_change">Scegli un\'altra foto</string>
+    <string name="place_title">Posizione</string>
+    <string name="place_subject">Sposta soggetto</string>
+    <string name="place_background">Sposta sfondo</string>
+    <string name="place_reset">Ripristina posizione</string>
+    <string name="place_hint">Scegli cosa spostare, poi trascinalo sulla foto.</string>
+    <string name="place_hint_active">Trascina con un dito per spostarlo. Con due dita, avvicinale o allontanale per ridimensionarlo e ruotale per girarlo.</string>
+    <string name="msg_backdrop_failed">Impossibile leggere questa foto</string>
+    <string name="home_tab_home">Home</string>
+    <string name="home_tab_library">Libreria</string>
+    <string name="home_tab_gallery">Galleria</string>
+    <string name="home_continue">Continua a modificare</string>
+    <string name="home_from_phone">Sul telefono</string>
+    <string name="home_see_all">Vedi tutte</string>
+    <string name="home_gallery_title">Le foto del telefono, qui</string>
+    <string name="home_gallery_body">Apri la Galleria per sfogliarle per giorno e modificarne una con un tocco.</string>
+    <string name="library_none_title">Ancora nessuna modifica</string>
+    <string name="library_none_body">Qui trovi le foto che modifichi, con versioni, valutazioni e contrassegni. L\'originale non viene mai cambiato.</string>
+    <string name="gallery_access_title">Le tue foto, qui</string>
+    <string name="gallery_access_body">Consenti a Photograin di leggere le tue foto per sfogliarle per giorno e per album e aprirle con un tocco. Nulla lascia il telefono. Puoi anche aprire le foto una alla volta senza dare l\'accesso.</string>
+    <string name="gallery_access_denied">L\'accesso non è stato dato. Puoi consentirlo dalle impostazioni dell\'app, oppure continuare ad aprire le foto una alla volta.</string>
+    <string name="gallery_allow">Consenti l\'accesso</string>
+    <string name="gallery_ask_again">Chiedi di nuovo</string>
+    <string name="gallery_open_settings">Apri impostazioni</string>
+    <string name="gallery_use_picker">Apri una foto senza accesso</string>
+    <string name="gallery_partial">Hai condiviso solo alcune foto.</string>
+    <string name="gallery_choose_more">Scegline altre</string>
+    <string name="gallery_all">Tutte</string>
+    <string name="gallery_empty">Nessuna foto qui.</string>
+    <string name="gallery_today">Oggi</string>
+    <string name="gallery_yesterday">Ieri</string>
+    <string name="gallery_edit_together">Modifica in serie</string>
+    <plurals name="gallery_selected">
+        <item quantity="one">%d selezionata</item>
+        <item quantity="other">%d selezionate</item>
+    </plurals>
 </resources>

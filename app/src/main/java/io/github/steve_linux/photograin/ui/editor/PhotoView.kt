@@ -10,6 +10,9 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.ui.unit.Density
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateRotation
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -44,6 +47,8 @@ import io.github.steve_linux.photograin.model.HslBand
 import io.github.steve_linux.photograin.model.HslControl
 import io.github.steve_linux.photograin.model.LocalAdjustment
 import io.github.steve_linux.photograin.model.MaskType
+import io.github.steve_linux.photograin.model.Background
+import io.github.steve_linux.photograin.model.Placement
 import io.github.steve_linux.photograin.model.RetouchType
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -71,7 +76,13 @@ internal fun PhotoView(
     val cropMode = state.tool == ToolGroup.CROP
     val localMode = state.tool == ToolGroup.LOCAL
     val retouchMode = localMode && state.retouchMode
-    val maskMode = localMode && !state.retouchMode
+    // Moving the cut-out subject or the picture behind it: gestures move that instead.
+    val cutout = state.edit.masks.getOrNull(LocalAdjustment.cutoutIndex(state.edit.masks))
+    val placeTarget = state.placing?.takeIf {
+        localMode && !state.retouchMode && cutout != null &&
+            (it == PlaceTarget.SUBJECT || cutout.background == Background.IMAGE)
+    }
+    val maskMode = localMode && !state.retouchMode && placeTarget == null
     // An eyedropper is on: a tap picks a color instead of its usual meaning.
     val picking = state.picker != Picker.NONE && !cropMode
     val geometry = state.edit.geometry
@@ -82,13 +93,14 @@ internal fun PhotoView(
         cropMode -> geometry.copy(crop = CropRect.FULL)
         else -> geometry
     }
-    val mapper = viewModel.mapper(displayGeometry) ?: return
+    val placement = if (cropMode) Placement() else LocalAdjustment.subjectPlacement(state.edit.masks)
+    val mapper = viewModel.mapper(displayGeometry, placement) ?: return
     val content = mapper.outputSize
     // The frame is left out while cropping, so the crop handles sit on the photo's edges.
     val decorFrame = if (cropMode) Frame() else state.edit.frame
     val layout = decorFrame.layout(content)
-    val textMode = state.tool == ToolGroup.EFFECTS && state.effectsMode == 2
-    val shapeMode = state.tool == ToolGroup.EFFECTS && state.effectsMode == 3
+    val textMode = state.tool == ToolGroup.DECOR && state.effectsMode == 2
+    val shapeMode = state.tool == ToolGroup.DECOR && state.effectsMode == 3
 
     val lens = remember(image, state.edit.correctLens, state.edit.lensDistortion, state.edit.lensVignetting) {
         state.edit.lensCorrection(image.lens)?.mapping(image.preview.width, image.preview.height)
@@ -141,6 +153,8 @@ internal fun PhotoView(
             lens = lens,
             showMask = if (maskMode && (state.showMask || state.maskDragging)) state.activeMask ?: -1 else -1,
             removeFringes = state.edit.removeChromaticAberration,
+            backdrop = state.backdrop,
+            placement = placement,
             showPointColor = if (state.tool == ToolGroup.COLOR && state.showPointRange && !state.showOriginal) {
                 state.activePointColor ?: -1
             } else {
@@ -277,6 +291,32 @@ internal fun PhotoView(
                     }
                     // Last in the chain, so it sees each touch before the gestures above and can
                     // claim the ones that start on a mask handle.
+                    .pointerInput(placeTarget) {
+                        val target = placeTarget ?: return@pointerInput
+                        // One finger moves, two fingers also scale and turn.
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false).consume()
+                            handleHeld = true
+                            var moved = false
+                            try {
+                                do {
+                                    val event = awaitPointerEvent()
+                                    val pan = event.calculatePan()
+                                    val zoomChange = event.calculateZoom()
+                                    val turn = event.calculateRotation()
+                                    if (pan != Offset.Zero || zoomChange != 1f || turn != 0f) {
+                                        moved = true
+                                        val r = currentRect
+                                        viewModel.movePlacement(target, pan.x / r.width(), pan.y / r.height(), zoomChange, turn)
+                                    }
+                                    event.changes.forEach { it.consume() }
+                                } while (event.changes.any { it.pressed })
+                            } finally {
+                                handleHeld = false
+                                if (moved) viewModel.commit()
+                            }
+                        }
+                    }
                     .pointerInput(textMode) {
                         if (!textMode) return@pointerInput
                         val reach = 12.dp.toPx()

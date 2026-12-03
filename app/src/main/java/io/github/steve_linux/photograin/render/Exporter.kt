@@ -26,6 +26,7 @@ import io.github.steve_linux.photograin.model.CubeLut
 import io.github.steve_linux.photograin.model.EditState
 import io.github.steve_linux.photograin.model.FrameStyle
 import io.github.steve_linux.photograin.model.GeometryMapper
+import io.github.steve_linux.photograin.model.LocalAdjustment
 import io.github.steve_linux.photograin.model.PxSize
 import io.github.steve_linux.photograin.model.RetouchSpot
 import io.github.steve_linux.photograin.model.Subjects
@@ -108,7 +109,8 @@ object Exporter {
      * Renders [edit] of [source]. [subjects] is what its subject masks cover (see
      * SubjectSegmenter.forEdit). With [opaque], for formats without transparency, what a
      * cutout leaves transparent turns white. [inpaint] fills the object removal spots (see
-     * ObjectRemover.with); without it they are left out.
+     * ObjectRemover.with); without it they are left out. [backdrop] is the picture behind a
+     * cutout whose background is a photo (see Backdrops.forEdit).
      */
     fun render(
         source: RegionSource,
@@ -123,9 +125,10 @@ object Exporter {
         opaque: Boolean = false,
         inpaint: Retoucher.Inpaint? = null,
         lensCorrection: LensCorrection? = null,
+        backdrop: Bitmap? = null,
         onProgress: (Float) -> Unit,
     ): Bitmap {
-        val mapper = GeometryMapper(source.width, source.height, base, edit.geometry)
+        val mapper = GeometryMapper(source.width, source.height, base, edit.geometry, LocalAdjustment.subjectPlacement(edit.masks))
         val lens = edit.lensCorrection(lensCorrection)?.mapping(source.width, source.height)
         val full = mapper.outputSize
         val scale = scaleFor(full, maxLongEdge, upscale)
@@ -245,6 +248,7 @@ object Exporter {
                         working = source.profile,
                         output = output,
                         masks = edit.masks,
+                        backdrop = backdrop,
                         posToSource = mapper.normalizedOutputToSource(),
                         sourceWidth = source.width,
                         sourceHeight = source.height,

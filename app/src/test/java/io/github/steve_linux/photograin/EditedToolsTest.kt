@@ -6,7 +6,10 @@ import io.github.steve_linux.photograin.model.CropRect
 import io.github.steve_linux.photograin.model.Curves
 import io.github.steve_linux.photograin.model.EditState
 import io.github.steve_linux.photograin.model.EditedTools
+import io.github.steve_linux.photograin.model.Frame
+import io.github.steve_linux.photograin.model.FrameStyle
 import io.github.steve_linux.photograin.model.Geometry
+import io.github.steve_linux.photograin.model.TextItem
 import io.github.steve_linux.photograin.model.ParametricCurve
 import io.github.steve_linux.photograin.model.PointColor
 import io.github.steve_linux.photograin.model.ToolGroup
@@ -37,6 +40,8 @@ class EditedToolsTest {
             EditedTools.of(EditState(adjustments = Adjustments(curves = Curves(parametric = ParametricCurve(darks = 0.1f))))),
         )
         assertEquals(setOf(ToolGroup.OPTICS), EditedTools.of(EditState(lensVignetting = 0.5f)))
+        assertEquals(setOf(ToolGroup.DECOR), EditedTools.of(EditState(texts = listOf(TextItem("ciao")))))
+        assertEquals(setOf(ToolGroup.DECOR), EditedTools.of(EditState(frame = Frame(style = FrameStyle.BORDER))))
         assertEquals(setOf(ToolGroup.CROP), EditedTools.of(EditState(geometry = Geometry(crop = CropRect(0.1f, 0.1f, 0.9f, 0.9f)))))
     }
 }

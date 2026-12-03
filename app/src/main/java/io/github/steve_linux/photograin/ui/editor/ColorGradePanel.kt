@@ -71,10 +71,12 @@ internal fun ColorGradePanel(grade: ColorGrade, onChange: (ColorGrade) -> Unit, 
         ParamSlider(
             stringResource(R.string.hsl_hue), hue, 0f..360f, "${hue.roundToInt()}°",
             { setTone(tone.copy(hue = it)) }, onCommit, { setTone(tone.copy(hue = 0f)); onCommit() },
+            gradient = SliderGradients.hueWheel,
         )
         ParamSlider(
             stringResource(R.string.grade_intensity), intensity, 0f..1f, percent(intensity),
             { setTone(tone.copy(intensity = it)) }, onCommit, { setTone(tone.copy(intensity = 0f)); onCommit() },
+            gradient = listOf(Color.hsv(hue, 0.05f, 0.6f), Color.hsv(hue, 0.9f, 0.9f)),
         )
         ParamSlider(
             stringResource(R.string.hsl_luminance), luminance, -1f..1f, percent(luminance),

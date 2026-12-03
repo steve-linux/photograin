@@ -99,12 +99,16 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
     var showHistory by rememberSaveable { mutableStateOf(false) }
     var showVersions by rememberSaveable { mutableStateOf(false) }
     var showActions by rememberSaveable { mutableStateOf(false) }
+    var showReset by rememberSaveable { mutableStateOf(false) }
     var editTool by rememberSaveable { mutableStateOf(ToolGroup.LIGHT) }
     val edited = remember(state.edit) { EditedTools.of(state.edit) }
 
     fun selectTool(tool: ToolGroup) {
         showActions = false
         viewModel.selectTool(tool)
+        // Effects and Graphics share one mode id; each opens on a tab of its own.
+        if (tool == ToolGroup.EFFECTS && state.effectsMode !in EFFECTS_MODES) viewModel.setEffectsMode(0)
+        if (tool == ToolGroup.DECOR && state.effectsMode !in DECOR_MODES) viewModel.setEffectsMode(1)
         if (tool in colorAndToneTools) editTool = tool
     }
     var lightCurves by rememberSaveable { mutableStateOf(false) }
@@ -209,11 +213,12 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                     }
                 },
                 actions = {
-                    IconButton(onClick = { showInfo = true }, enabled = state.image != null) {
-                        Icon(Icons.Outlined.Info, stringResource(R.string.photo_info))
-                    }
+                    // Undo and redo side by side, then before/after, share and more, as in Lightroom.
                     IconButton(onClick = viewModel::undo, enabled = state.canUndo) {
                         Icon(Icons.AutoMirrored.Outlined.Undo, stringResource(R.string.undo))
+                    }
+                    IconButton(onClick = viewModel::redo, enabled = state.canRedo) {
+                        Icon(Icons.AutoMirrored.Outlined.Redo, stringResource(R.string.redo))
                     }
                     IconToggleButton(checked = state.split != null, onCheckedChange = { viewModel.toggleSplit() }) {
                         Icon(Icons.Outlined.Compare, stringResource(R.string.compare))
@@ -227,10 +232,10 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                         }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                             DropdownMenuItem(
-                                text = { Text(stringResource(R.string.redo)) },
-                                leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Redo, null) },
-                                enabled = state.canRedo,
-                                onClick = { menuOpen = false; viewModel.redo() },
+                                text = { Text(stringResource(R.string.photo_info)) },
+                                leadingIcon = { Icon(Icons.Outlined.Info, null) },
+                                enabled = state.image != null,
+                                onClick = { menuOpen = false; showInfo = true },
                             )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.photo_full)) },
@@ -267,9 +272,10 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                                 onClick = { menuOpen = false; viewModel.pasteAdjustments() },
                             )
                             DropdownMenuItem(
-                                text = { Text(stringResource(R.string.reset_all)) },
+                                text = { Text(stringResource(R.string.reset_menu)) },
                                 leadingIcon = { Icon(Icons.Outlined.RestartAlt, null) },
-                                onClick = { menuOpen = false; viewModel.resetAll() },
+                                enabled = state.image != null,
+                                onClick = { menuOpen = false; showReset = true },
                             )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.tool_help)) },
@@ -337,6 +343,10 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 if (!showActions && state.tool in colorAndToneTools) {
                     EditCategoryBar(selected = state.tool, onSelect = ::selectTool, edited = edited)
+                    PanelHeader(toolLabel(state.tool), edited = state.tool in edited) {
+                        viewModel.setPicker(Picker.NONE)
+                        viewModel.resetPanel(state.tool)
+                    }
                 }
                 if (showActions) {
                     QuickActionsBar(onAction = ::quickAction)
@@ -359,8 +369,21 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                     )
                 } else if (state.tool == ToolGroup.EFFECTS) {
                     EffectsModeSelector(state.effectsMode, viewModel::setEffectsMode)
+                    AdjustmentPanel(
+                        group = ToolGroup.EFFECTS,
+                        parameterIds = when (state.effectsMode) {
+                            4 -> Params.all.filter { it.id.startsWith("vignette") }.map { it.id }.toSet()
+                            5 -> setOf("grain", "grainSize")
+                            else -> setOf("texture", "clarity", "dehaze")
+                        },
+                        adjustments = state.edit.adjustments,
+                        onChange = viewModel::setParam,
+                        onChangeFinished = viewModel::commit,
+                        onReset = viewModel::resetParam,
+                    )
+                } else if (state.tool == ToolGroup.DECOR) {
+                    DecorModeSelector(state.effectsMode, viewModel::setEffectsMode)
                     when (state.effectsMode) {
-                        1 -> FramePanel(state.edit.frame, viewModel::setFrame, viewModel::commit)
                         3 -> ShapesPanel(
                             shapes = state.edit.shapes,
                             selected = state.activeShape,
@@ -379,18 +402,7 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                             onDelete = viewModel::deleteText,
                             onChangeFinished = viewModel::commit,
                         )
-                        else -> AdjustmentPanel(
-                            group = ToolGroup.EFFECTS,
-                            parameterIds = when (state.effectsMode) {
-                                4 -> Params.all.filter { it.id.startsWith("vignette") }.map { it.id }.toSet()
-                                5 -> setOf("grain", "grainSize")
-                                else -> setOf("texture", "clarity", "dehaze")
-                            },
-                            adjustments = state.edit.adjustments,
-                            onChange = viewModel::setParam,
-                            onChangeFinished = viewModel::commit,
-                            onReset = viewModel::resetParam,
-                        )
+                        else -> FramePanel(state.edit.frame, viewModel::setFrame, viewModel::commit)
                     }
                 } else if (state.tool == ToolGroup.LOCAL) {
                     if (state.retouchMode) {
@@ -440,6 +452,11 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                             onClearObject = viewModel::clearObject,
                             onRemoveBackground = viewModel::removeBackground,
                             onBackground = viewModel::setMaskBackground,
+                            onBackgroundImage = viewModel::setMaskBackgroundImage,
+                            importingBackdrop = state.importingBackdrop,
+                            placing = state.placing,
+                            onPlacing = viewModel::setPlacing,
+                            onResetPlacement = viewModel::resetPlacement,
                         )
                     }
                 } else if (state.tool == ToolGroup.CROP) {
@@ -572,6 +589,22 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
         }
     }
 
+    if (showReset && state.image != null) {
+        ResetDialog(
+            canResetToOpen = state.historyStates.firstOrNull()?.let { it != state.edit } == true,
+            onDismiss = { showReset = false },
+            onChoose = { choice ->
+                showReset = false
+                viewModel.setPicker(Picker.NONE)
+                when (choice) {
+                    ResetChoice.ADJUSTMENTS -> viewModel.resetAdjustments()
+                    ResetChoice.ALL -> viewModel.resetAll()
+                    ResetChoice.TO_OPEN -> viewModel.resetToOpen()
+                }
+            },
+        )
+    }
+
     if (showCopy && state.image != null) {
         CopyAdjustmentsDialog(
             adjustments = state.edit.adjustments,
@@ -659,6 +692,7 @@ private fun messageText(m: Message): Int = when (m) {
     Message.REGION_FAILED -> R.string.msg_region_failed
     Message.MASKS_PACK_MISSING -> R.string.msg_masks_pack_missing
     Message.REMOVE_FAILED -> R.string.msg_remove_failed
+    Message.BACKDROP_FAILED -> R.string.msg_backdrop_failed
 }
 
 /** ACTION_CREATE_DOCUMENT with the MIME type chosen at launch time: input is (mimeType, fileName). */

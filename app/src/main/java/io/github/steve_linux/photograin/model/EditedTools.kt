@@ -4,7 +4,7 @@ package io.github.steve_linux.photograin.model
 /**
  * Which editing panels hold a change, for the dot Lightroom shows next to an edited panel.
  * Grouped as the panels show them, not as [Params] files them: Texture, Clarity and Dehaze
- * sit with the Effects, and the frame, texts and shapes are Effects too.
+ * sit with the Effects; the frame, texts and shapes have their own Graphics panel.
  */
 object EditedTools {
     private val effectsSliders = setOf("texture", "clarity", "dehaze")
@@ -19,9 +19,8 @@ object EditedTools {
             if (sliders(ToolGroup.COLOR) || !a.hsl.isIdentity || !a.colorGrade.isNeutral ||
                 a.monochrome != MonochromeMix() || a.pointColors.isNotEmpty()
             ) add(ToolGroup.COLOR)
-            if (sliders(ToolGroup.EFFECTS) || effectsSliders.any(::changed) || edit.frame != Frame() ||
-                edit.texts.isNotEmpty() || edit.shapes.isNotEmpty()
-            ) add(ToolGroup.EFFECTS)
+            if (sliders(ToolGroup.EFFECTS) || effectsSliders.any(::changed)) add(ToolGroup.EFFECTS)
+            if (edit.frame != Frame() || edit.texts.isNotEmpty() || edit.shapes.isNotEmpty()) add(ToolGroup.DECOR)
             if (sliders(ToolGroup.DETAIL)) add(ToolGroup.DETAIL)
             if (edit.hasOptics) add(ToolGroup.OPTICS)
             if (edit.geometry != Geometry()) add(ToolGroup.CROP)

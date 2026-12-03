@@ -30,6 +30,7 @@ import androidx.compose.material.icons.outlined.Camera
 import androidx.compose.material.icons.outlined.Crop
 import androidx.compose.material.icons.outlined.Details
 import androidx.compose.material.icons.outlined.Filter
+import androidx.compose.material.icons.outlined.FormatShapes
 import androidx.compose.material.icons.outlined.Healing
 import androidx.compose.material.icons.outlined.LensBlur
 import androidx.compose.material.icons.outlined.Palette
@@ -55,7 +56,7 @@ import androidx.compose.ui.unit.sp
 import io.github.steve_linux.photograin.R
 import io.github.steve_linux.photograin.model.ToolGroup
 
-internal val colorAndToneTools = listOf(ToolGroup.LIGHT, ToolGroup.COLOR, ToolGroup.EFFECTS, ToolGroup.DETAIL, ToolGroup.OPTICS)
+internal val colorAndToneTools = listOf(ToolGroup.LIGHT, ToolGroup.COLOR, ToolGroup.EFFECTS, ToolGroup.DETAIL, ToolGroup.OPTICS, ToolGroup.DECOR)
 
 @Composable
 internal fun WorkspaceToolbar(
@@ -104,6 +105,7 @@ internal fun EditCategoryBar(selected: ToolGroup, onSelect: (ToolGroup) -> Unit,
                 ToolGroup.COLOR -> Icons.Outlined.Palette
                 ToolGroup.EFFECTS -> Icons.Outlined.AutoAwesome
                 ToolGroup.OPTICS -> Icons.Outlined.Camera
+                ToolGroup.DECOR -> Icons.Outlined.FormatShapes
                 else -> Icons.Outlined.Details
             }
             WorkspaceItem(Modifier.weight(1f), toolLabel(tool), icon, selected == tool, { onSelect(tool) }, tool in edited)
@@ -121,25 +123,20 @@ private fun WorkspaceItem(
     edited: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
+    // As in Lightroom, the open tool shows as a blue icon with a bright label; the rest are gray.
     val color = if (selected) colors.onSurface else colors.onSurfaceVariant
+    val iconColor = if (selected) colors.primary else colors.onSurfaceVariant
     Box(
         modifier.heightIn(min = 52.dp)
             .selectable(selected = selected, role = Role.Tab, onClick = onClick),
     ) {
-        if (selected) {
-            HorizontalDivider(
-                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(0.52f),
-                thickness = 2.dp,
-                color = colors.primary,
-            )
-        }
         Column(Modifier.align(Alignment.Center).padding(horizontal = 2.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box {
-                Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(22.dp))
+                Icon(icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(22.dp))
                 if (edited) {
                     Box(
                         Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-1).dp).size(5.dp)
-                            .background(colors.primary, CircleShape),
+                            .background(if (selected) colors.onSurface else colors.primary, CircleShape),
                     )
                 }
             }
