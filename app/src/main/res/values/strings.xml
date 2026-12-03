@@ -241,6 +241,7 @@
     <string name="settings_model_denoise">AI noise reduction (SCUNet)</string>
     <string name="settings_model_denoise_desc">Removes the noise of low-light photos while keeping detail, in Detail → Noise. Slow: from several seconds to a few minutes per photo. %1$s</string>
     <string name="settings_model_installed">Installed, in use</string>
+    <string name="settings_model_download">Download</string>
     <string name="settings_model_import">Import file…</string>
     <string name="settings_model_remove">Remove</string>
     <string name="settings_model_importing">Importing the model…</string>

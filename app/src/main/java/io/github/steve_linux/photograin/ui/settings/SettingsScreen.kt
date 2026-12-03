@@ -318,6 +318,13 @@ private fun ModelsSection() {
             },
         )
         Row(Modifier.padding(horizontal = 16.dp)) {
+            if (!isInstalled) {
+                // Opened in the browser, which downloads the file: the app itself never goes online.
+                OutlinedButton(onClick = { open(context, Intent(Intent.ACTION_VIEW, Uri.parse(pack.downloadUrl))) }) {
+                    Text(stringResource(R.string.settings_model_download))
+                }
+                Spacer(Modifier.width(8.dp))
+            }
             OutlinedButton(enabled = !importing, onClick = { picker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }) {
                 Text(stringResource(R.string.settings_model_import))
             }

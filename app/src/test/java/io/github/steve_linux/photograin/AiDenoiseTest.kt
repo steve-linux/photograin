@@ -45,5 +45,9 @@ class AiDenoiseTest {
         assertSame(ModelPack.DENOISE, ModelPack.bySize(ModelPack.DENOISE.bytes))
         assertNotSame(ModelPack.ISNET.id, ModelPack.DENOISE.id)
         assertTrue(ModelPack.DENOISE.files.containsAll(listOf("scunet.ncnn.param", "scunet.ncnn.bin")))
+        assertEquals(
+            "https://github.com/steve-linux/photograin/releases/download/models-1/photograin-denoise.zip",
+            ModelPack.DENOISE.downloadUrl,
+        )
     }
 }

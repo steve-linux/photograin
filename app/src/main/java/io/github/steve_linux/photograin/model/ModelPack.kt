@@ -18,9 +18,15 @@ data class ModelPack(
     /** What the zip holds, by name. */
     val files: List<String>,
 ) {
+    /** The direct link to the file in the releases, for the browser to download. */
+    val downloadUrl: String get() = "$DOWNLOAD_URL/$fileName"
+
     companion object {
         /** Where the packs are published. */
         const val RELEASES_URL = "https://github.com/steve-linux/photograin/releases/tag/models-1"
+
+        /** Where the files of the packs are downloaded from, by name. */
+        const val DOWNLOAD_URL = "https://github.com/steve-linux/photograin/releases/download/models-1"
 
         /** IS-Net: cuts out the main subject with finer edges than the bundled U^2-Net-p, slowly. */
         val ISNET = ModelPack(

@@ -227,6 +227,7 @@
     <string name="settings_model_denoise">Riduzione rumore IA (SCUNet)</string>
     <string name="settings_model_denoise_desc">Toglie il rumore delle foto scattate con poca luce mantenendo i dettagli, in Dettagli → Rumore. Lenta: da qualche secondo a qualche minuto per foto. %1$s</string>
     <string name="settings_model_installed">Installato, in uso</string>
+    <string name="settings_model_download">Scarica</string>
     <string name="settings_model_import">Importa file…</string>
     <string name="settings_model_remove">Rimuovi</string>
     <string name="settings_model_importing">Importo il modello…</string>
