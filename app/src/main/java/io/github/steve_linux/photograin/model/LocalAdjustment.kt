@@ -216,13 +216,14 @@ data class Mask(
 
 /** What becomes of the photo outside a mask: by default nothing. */
 @Serializable
-enum class Background { KEEP, TRANSPARENT, COLOR }
+enum class Background { KEEP, TRANSPARENT, COLOR, IMAGE }
 
 /**
  * Adjustments applied through a [Mask], added to the global ones where the mask is strong.
  *
  * With a [background] other than [Background.KEEP], the photo is cut out along the mask:
- * outside it the result is transparent or [backgroundColor] (sRGB). Only the first such
+ * outside it the result is transparent, [backgroundColor] (sRGB) or, for [Background.IMAGE],
+ * the picture [backgroundImage] (an id in Backdrops) filling the frame. Only the first such
  * mask of an edit cuts out.
  */
 @Serializable
@@ -242,6 +243,8 @@ data class LocalAdjustment(
     val dehaze: Float = 0f,
     val name: String = "",
     val enabled: Boolean = true,
+    /** The picture behind the subject for [Background.IMAGE]; see Backdrops. */
+    val backgroundImage: String? = null,
 ) {
     companion object {
         const val WHITE = 0xFFFFFFFF.toInt()

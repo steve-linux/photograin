@@ -563,4 +563,8 @@
     <string name="reset_to_open_summary">Torna alla modifica com\'era quando hai aperto la foto.</string>
     <string name="reset_panel">Ripristina %1$s</string>
     <string name="reset_undo_hint">Puoi sempre annullare un ripristino.</string>
+    <string name="background_image">Foto</string>
+    <string name="background_image_hint">La foto riempie la cornice dietro al soggetto, ritagliata al centro per adattarsi.</string>
+    <string name="background_image_change">Scegli un\'altra foto</string>
+    <string name="msg_backdrop_failed">Impossibile leggere questa foto</string>
 </resources>

@@ -57,6 +57,19 @@ const fs = require('fs');
     out.noDefringe = [px(render(fr), 7, 4), px(render(fr), 7, 14)];
     const d = render(fr, () => gl.uniform1i(L('uDefringe'), 1));
     out.defringe = [px(d, 7, 4), px(d, 7, 14)];
+    // Photo behind a cutout: a linear mask keeps the left half (x < 0.5); the backdrop, red on
+    // top and green below, fills the right half the right way up.
+    const backdrop = image((x, y) => y < 8 ? [220, 30, 30] : [30, 200, 60]);
+    const cut = render(two, () => {
+      gl.uniform1i(L('uMaskCount'), 1); gl.uniform1i(L('uCutout'), 0);
+      gl.uniformMatrix3fv(L('uPosToSrc'), false, new Float32Array([1,0,0, 0,1,0, 0,0,1])); gl.uniform2f(L('uSrcAspect'), 1, 1);
+      gl.uniform4fv(L('uMaskGeo'), new Float32Array([0.5, 0.5, 0.501, 0.5, ...new Array(28).fill(0)]));
+      gl.uniform4fv(L('uMaskOpt'), new Float32Array(32)); gl.uniform4fv(L('uMaskRange'), new Float32Array(32));
+      tex2d(5, backdrop); gl.uniform1i(L('uBackdrop'), 5); gl.uniform1i(L('uBackdropOn'), 1);
+      gl.uniform4f(L('uBackdropMap'), 0, 0, 1, 1); gl.uniform1i(L('uBackdropConvert'), 0);
+    });
+    out.backdrop = [px(cut, 2, 8), px(cut, 13, 2), px(cut, 13, 13)];
+    gl.uniform1i(L('uBackdropOn'), 0); gl.uniform1i(L('uCutout'), -1); gl.uniform1i(L('uMaskCount'), 0);
     out.glError = gl.getError();
     return out;
   }, shaders);
@@ -71,6 +84,9 @@ const fs = require('fs');
     'show range grays the rest': gray(res.showRange[1]),
     'defringe clears a fringe on an edge': gray(res.defringe[0]),
     'defringe keeps flat purple': same(res.defringe[1], res.noDefringe[1]),
+    'backdrop keeps the subject': same(res.backdrop[0], res.base[0]),
+    'backdrop fills outside the subject, top': same(res.backdrop[1], [220, 30, 30]),
+    'backdrop fills outside the subject, bottom': same(res.backdrop[2], [30, 200, 60]),
     'no GL error': res.glError === 0,
   };
   let failed = 0;

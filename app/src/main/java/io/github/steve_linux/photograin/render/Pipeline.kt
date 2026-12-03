@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.steve_linux.photograin.render
 
+import android.graphics.Bitmap
 import android.opengl.GLES30
 import io.github.steve_linux.photograin.math.Homography
 import io.github.steve_linux.photograin.model.Adjustments
+import io.github.steve_linux.photograin.model.Background
 import io.github.steve_linux.photograin.model.CompoundRaster
 import io.github.steve_linux.photograin.model.BrushRaster
 import io.github.steve_linux.photograin.model.ColorProfile
@@ -53,6 +55,8 @@ internal class Pipeline {
     private var lutTexture = 0
     private var uploadedLut: CubeLut? = null
     private var brushTexture = 0
+    private var backdropTexture = 0
+    private var uploadedBackdrop: Bitmap? = null
     private var brushTextureSize: PxSize? = null
     private val brushRasters = arrayOfNulls<CompoundRaster>(LocalAdjustment.MAX)
     private var brushUpload: ByteBuffer? = null
@@ -159,6 +163,7 @@ internal class Pipeline {
      * @param showMask index of the mask to tint red, or -1.
      * @param removeFringes removes purple and green fringes along high-contrast edges.
      * @param showPointColor index in [Adjustments.pointColors] whose range is shown, or -1.
+     * @param backdrop the picture behind the cutout (sRGB), for a [Background.IMAGE] cutout.
      */
     fun renderColor(
         adjustments: Adjustments,
@@ -184,6 +189,7 @@ internal class Pipeline {
         lens: LensMapping? = null,
         showPointColor: Int = -1,
         removeFringes: Boolean = false,
+        backdrop: Bitmap? = null,
     ) {
         val geoTarget = checkNotNull(geo) { "renderIntermediate() must run first" }
         val blurred = checkNotNull(blurB)
@@ -310,6 +316,16 @@ internal class Pipeline {
         val cutout = LocalAdjustment.cutoutIndex(masks).takeIf { it < mu.count } ?: -1
         p.int("uCutout", cutout)
         p.vec4("uCutoutFill", if (cutout >= 0) ShaderParams.cutoutFill(masks[cutout], working) else FloatArray(4))
+        val backdropOn = cutout >= 0 && masks[cutout].background == Background.IMAGE && backdrop != null
+        p.int("uBackdropOn", if (backdropOn) 1 else 0)
+        // The sampler must always point at a texture, even when unused.
+        p.texture("uBackdrop", 5, backdropTexture(if (backdropOn) backdrop else null))
+        if (backdropOn) {
+            p.vec4("uBackdropMap", ShaderParams.backdropMap(outputWidth, outputHeight, backdrop!!.width, backdrop.height))
+            val convert = working != ColorProfile.SRGB
+            p.int("uBackdropConvert", if (convert) 1 else 0)
+            if (convert) p.mat3("uBackdropM", Mat3.toGl(ColorProfile.SRGB.conversionTo(working)))
+        }
         p.float("uCompare", compareSplit)
         p.float("uComposite", if (composite) 1f else 0f)
         p.int("uHistogramSample", if (histogramSample) 1 else 0)
@@ -342,6 +358,22 @@ internal class Pipeline {
         )
         uploadedCurves = curves
         return curveTexture
+    }
+
+    /**
+     * Mipmapped texture for [backdrop], re-uploaded only when it changes; with none, whatever
+     * is there (or a 1x1 placeholder) keeps the sampler valid.
+     */
+    private fun backdropTexture(backdrop: Bitmap?): Int {
+        if (backdropTexture != 0 && (backdrop == null || backdrop === uploadedBackdrop)) return backdropTexture
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE5)
+        val bitmap = backdrop ?: Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+        backdropTexture = GlUtil.uploadBitmap(bitmap, backdropTexture)
+        GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D)
+        GlUtil.setSampling(mipmap = true)
+        if (backdrop == null) bitmap.recycle()
+        uploadedBackdrop = backdrop
+        return backdropTexture
     }
 
     /**
@@ -440,6 +472,8 @@ internal class Pipeline {
         GlUtil.deleteTexture(curveTexture); curveTexture = 0
         GlUtil.deleteTexture(lutTexture); lutTexture = 0
         GlUtil.deleteTexture(brushTexture); brushTexture = 0
+        GlUtil.deleteTexture(backdropTexture); backdropTexture = 0
+        uploadedBackdrop = null
         brushTextureSize = null
         brushRasters.fill(null)
         uploadedLut = null

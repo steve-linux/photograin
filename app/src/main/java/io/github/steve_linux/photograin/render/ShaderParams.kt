@@ -174,4 +174,15 @@ object ShaderParams {
             1f,
         )
     }
+
+    /**
+     * How the shader samples a backdrop of [backdropWidth] x [backdropHeight] behind an output
+     * of [outputWidth] x [outputHeight]: offset (x, y) and scale (z, w) around the centre, so
+     * the picture fills the whole frame without stretching and is cropped evenly ("cover").
+     */
+    fun backdropMap(outputWidth: Int, outputHeight: Int, backdropWidth: Int, backdropHeight: Int): FloatArray {
+        val out = outputWidth.toFloat() / max(1, outputHeight)
+        val pic = backdropWidth.toFloat() / max(1, backdropHeight)
+        return if (pic > out) floatArrayOf(0f, 0f, out / pic, 1f) else floatArrayOf(0f, 0f, 1f, pic / out)
+    }
 }

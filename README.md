@@ -48,7 +48,8 @@ Editor fotografico non distruttivo per Android, libero (GPL-3.0-or-later) e pens
   ([U²-Net](https://github.com/xuebinqin/U-2-Net), versione leggera, eseguito da ncnn sul telefono)
   e si rifinisce col pennello; con un tocco sulla foto seleziona invece l'oggetto toccato
   ([MobileSAM](https://github.com/ChaoningZhang/MobileSAM)). Serve per regolare solo il soggetto o solo lo sfondo, oppure per
-  rimuovere lo sfondo: trasparente (PNG, WebP) o a tinta unita. Funziona anche nell'elaborazione
+  rimuovere lo sfondo: trasparente (PNG, WebP), a tinta unita o sostituito da un'altra foto, che
+  riempie la cornice dietro al soggetto. Funziona anche nell'elaborazione
   in serie, dove ogni foto trova il proprio soggetto. Nessuna connessione. Per bordi più fini si
   può importare dalle Impostazioni il pacchetto [IS-Net](https://github.com/xuebinqin/DIS) (88 MB),
   scaricato col browser dalle [release](https://github.com/steve-linux/photograin/releases/tag/models-1).

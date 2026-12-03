@@ -446,6 +446,8 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                             onClearObject = viewModel::clearObject,
                             onRemoveBackground = viewModel::removeBackground,
                             onBackground = viewModel::setMaskBackground,
+                            onBackgroundImage = viewModel::setMaskBackgroundImage,
+                            importingBackdrop = state.importingBackdrop,
                         )
                     }
                 } else if (state.tool == ToolGroup.CROP) {
@@ -678,6 +680,7 @@ private fun messageText(m: Message): Int = when (m) {
     Message.SKY_NOT_FOUND -> R.string.msg_sky_not_found
     Message.SKY_FAILED -> R.string.msg_sky_failed
     Message.REMOVE_FAILED -> R.string.msg_remove_failed
+    Message.BACKDROP_FAILED -> R.string.msg_backdrop_failed
 }
 
 /** ACTION_CREATE_DOCUMENT with the MIME type chosen at launch time: input is (mimeType, fileName). */

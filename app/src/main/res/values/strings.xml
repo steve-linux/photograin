@@ -577,4 +577,8 @@
     <string name="reset_to_open_summary">Back to the edit as it was when you opened the photo.</string>
     <string name="reset_panel">Reset %1$s</string>
     <string name="reset_undo_hint">You can always undo a reset.</string>
+    <string name="background_image">Photo</string>
+    <string name="background_image_hint">The photo fills the frame behind the subject, cropped evenly to fit.</string>
+    <string name="background_image_change">Choose another photo</string>
+    <string name="msg_backdrop_failed">Cannot read that photo</string>
 </resources>

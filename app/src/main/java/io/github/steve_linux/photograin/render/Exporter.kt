@@ -108,7 +108,8 @@ object Exporter {
      * Renders [edit] of [source]. [subjects] is what its subject masks cover (see
      * SubjectSegmenter.forEdit). With [opaque], for formats without transparency, what a
      * cutout leaves transparent turns white. [inpaint] fills the object removal spots (see
-     * ObjectRemover.with); without it they are left out.
+     * ObjectRemover.with); without it they are left out. [backdrop] is the picture behind a
+     * cutout whose background is a photo (see Backdrops.forEdit).
      */
     fun render(
         source: RegionSource,
@@ -123,6 +124,7 @@ object Exporter {
         opaque: Boolean = false,
         inpaint: Retoucher.Inpaint? = null,
         lensCorrection: LensCorrection? = null,
+        backdrop: Bitmap? = null,
         onProgress: (Float) -> Unit,
     ): Bitmap {
         val mapper = GeometryMapper(source.width, source.height, base, edit.geometry)
@@ -245,6 +247,7 @@ object Exporter {
                         working = source.profile,
                         output = output,
                         masks = edit.masks,
+                        backdrop = backdrop,
                         posToSource = mapper.normalizedOutputToSource(),
                         sourceWidth = source.width,
                         sourceHeight = source.height,

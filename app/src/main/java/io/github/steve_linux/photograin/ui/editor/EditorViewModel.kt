@@ -8,6 +8,7 @@ import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.steve_linux.photograin.data.Backdrops
 import io.github.steve_linux.photograin.data.ExportDestination
 import io.github.steve_linux.photograin.data.ExportOptions
 import io.github.steve_linux.photograin.data.ExportWriter
@@ -96,7 +97,7 @@ import kotlin.math.roundToInt
 enum class Message {
     EXPORTED, EXPORTED_TO_PICTURES, EXPORTED_TO_DOWNLOADS, EXPORT_FAILED, LOAD_FAILED, ADJUSTMENTS_COPIED, ADJUSTMENTS_PASTED, OUT_OF_MEMORY,
     LUT_IMPORTED, LUT_INVALID, LUT_MISSING, PRESET_SAVED, PRESET_FAILED, HORIZON_NOT_FOUND, SUBJECT_FAILED, SKY_NOT_FOUND, SKY_FAILED,
-    REMOVE_FAILED, AUTO_LIGHT_UNAVAILABLE, HSL_COLOR_NOT_FOUND, AUTO_WB_UNAVAILABLE,
+    REMOVE_FAILED, AUTO_LIGHT_UNAVAILABLE, HSL_COLOR_NOT_FOUND, AUTO_WB_UNAVAILABLE, BACKDROP_FAILED,
 }
 
 data class EditorUiState(
@@ -124,6 +125,10 @@ data class EditorUiState(
     val hasCopiedAdjustments: Boolean = false,
     /** The parsed table for the edit's look, or null when there is none or it is missing. */
     val lut: CubeLut? = null,
+    /** The picture behind the cutout, when its background is a photo (see Backdrops). */
+    val backdrop: Bitmap? = null,
+    /** A picture for the background is being copied into the app. */
+    val importingBackdrop: Boolean = false,
     val luts: List<LutEntry> = emptyList(),
     val userPresets: List<Preset> = emptyList(),
     /** The local adjustment being edited, by index in [EditState.masks]. */
@@ -253,6 +258,16 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                 if (id != null && lut == null) _state.update { it.copy(message = Message.LUT_MISSING) }
             }
         }
+        // Likewise the picture behind the cutout. Old bitmaps are left to the collector, since
+        // the preview may still be drawing them.
+        viewModelScope.launch {
+            _state.map { Backdrops.backdropId(it.edit) }.distinctUntilChanged().collectLatest { id ->
+                val bitmap = id?.let {
+                    withContext(Dispatchers.IO) { Backdrops.load(getApplication(), it, ImageLoader.PREVIEW_LONG_EDGE) }
+                }
+                _state.update { it.copy(backdrop = bitmap) }
+            }
+        }
     }
 
     fun open(uri: Uri, version: Int = 1, action: QuickAction? = null) {
@@ -351,7 +366,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             QuickAction.REMOVE_BACKGROUND -> {
                 // A second tap shows the cut-out already made rather than stacking another one.
                 val existing = _state.value.edit.masks.indexOfFirst {
-                    it.mask.type == MaskType.SUBJECT && it.background == Background.TRANSPARENT
+                    it.mask.type == MaskType.SUBJECT && it.background != Background.KEEP
                 }
                 if (existing < 0) removeBackground()
                 else _state.update { it.copy(selectedMask = existing, tool = ToolGroup.LOCAL, retouchMode = false, picker = Picker.NONE) }
@@ -790,6 +805,35 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             })
         }
         commit()
+    }
+
+    /**
+     * Puts the picture at [uri] behind the subject of the selected mask: it is copied into the
+     * app (see Backdrops) and fills the frame outside the mask.
+     */
+    fun setMaskBackgroundImage(uri: Uri) {
+        val index = _state.value.activeMask ?: return
+        _state.update { it.copy(importingBackdrop = true) }
+        viewModelScope.launch {
+            val id = withContext(Dispatchers.IO) { Backdrops.import(getApplication(), uri) }
+            _state.update { it.copy(importingBackdrop = false) }
+            if (id == null) {
+                _state.update { it.copy(message = Message.BACKDROP_FAILED) }
+                return@launch
+            }
+            // The mask list may have changed while the picture was copied.
+            if (index !in _state.value.edit.masks.indices) return@launch
+            updateLive { e ->
+                e.copy(masks = e.masks.mapIndexed { i, l ->
+                    when {
+                        i == index -> l.copy(background = Background.IMAGE, backgroundImage = id)
+                        l.background != Background.KEEP -> l.copy(background = Background.KEEP)
+                        else -> l
+                    }
+                })
+            }
+            commit()
+        }
     }
 
     /** Adds a subject mask that removes the background, with no other change, and selects it. */
@@ -1523,14 +1567,19 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                         throw e
                     }
                     val (source, render) = Exporter.prepare(app, original, image.base, edit, options)
-                    val bitmap = source.use {
-                        Exporter.render(
-                            it, image.base, edit, lut, render.maxLongEdge, render.colorProfile, render.upscale, render.format.deep,
-                            subjects = subjects, opaque = !render.format.alpha, inpaint = ObjectRemover.with(app),
-                            lensCorrection = image.lens,
-                        ) { p ->
-                            _state.update { s -> s.copy(exportProgress = p) }
+                    val backdrop = Backdrops.forEdit(app, edit)
+                    val bitmap = try {
+                        source.use {
+                            Exporter.render(
+                                it, image.base, edit, lut, render.maxLongEdge, render.colorProfile, render.upscale, render.format.deep,
+                                subjects = subjects, opaque = !render.format.alpha, inpaint = ObjectRemover.with(app),
+                                lensCorrection = image.lens, backdrop = backdrop,
+                            ) { p ->
+                                _state.update { s -> s.copy(exportProgress = p) }
+                            }
                         }
+                    } finally {
+                        backdrop?.recycle()
                     }
                     ExportWriter.write(app, bitmap, image.uri, destination, options)
                     bitmap.recycle()
