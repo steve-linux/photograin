@@ -54,6 +54,10 @@ Editor fotografico non distruttivo per Android, libero (GPL-3.0-or-later) e pens
   in serie, dove ogni foto trova il proprio soggetto. Nessuna connessione. Per bordi più fini si
   può importare dalle Impostazioni il pacchetto [IS-Net](https://github.com/xuebinqin/DIS) (88 MB),
   scaricato col browser dalle [release](https://github.com/steve-linux/photograin/releases/tag/models-1).
+- **Sfocatura obiettivo (effetto ritratto)**: ogni maschera ha il cursore *Sfocatura obiettivo*, che sfoca
+  la zona come un obiettivo molto aperto, con i punti luminosi che diventano bokeh rotondi e senza aloni
+  attorno alle parti nitide. "Sfoca sfondo" (tra le azioni rapide e nelle maschere) sfoca in un tocco
+  tutto tranne il soggetto trovato dall'IA; su una maschera lineare dà l'effetto miniatura (tilt-shift).
 - **Maschere Persone e Paesaggio con l'IA**: con il pacchetto «Maschere IA» (23 MB, da importare
   dalle Impostazioni come IS-Net) una maschera seleziona da sola pelle del viso o del corpo, capelli,
   abiti, occhi, iride e pupilla, sopracciglia, labbra o denti, oppure acqua, vegetazione, montagne,
