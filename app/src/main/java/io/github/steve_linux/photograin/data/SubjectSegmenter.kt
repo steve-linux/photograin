@@ -93,13 +93,15 @@ object SubjectSegmenter {
 
     /**
      * What the subject masks of [edit] cover in [source], or null without any: the main
-     * subject, and the objects their points select (see ObjectSelector). The photo is decoded
+     * subject, the objects their points select (see ObjectSelector), the sky, and the parts of
+     * people and landscape (see SceneSegmenter). The photo is decoded
      * at about the size of a mask's grid, so it works on photos of any size.
      */
     fun forEdit(context: Context, source: RegionSource, base: BaseOrientation, edit: EditState): Subjects? {
         val points = edit.masks.filter { it.enabled }.flatMap { it.mask.selections() }.filter { it.type == MaskType.SUBJECT }.map { it.points }
         val needsSky = edit.masks.filter { it.enabled }.any { it.mask.selections().any { m -> m.type == MaskType.SKY } }
-        if (points.isEmpty() && !needsSky) return null
+        val regions = SceneSegmenter.regionsOf(edit)
+        if (points.isEmpty() && !needsSky && regions.isEmpty()) return null
         var sample = 1
         while (max(source.width, source.height) / (sample * 2) >= BrushRaster.LONG_EDGE * 2) sample *= 2
         val bitmap = source.decode(Rect(0, 0, source.width, source.height), sample)
@@ -108,6 +110,12 @@ object SubjectSegmenter {
                 sky = if (needsSky) SkySelector.select(context, bitmap, base) else null,
                 main = if (points.any { it.isEmpty() }) segment(context, bitmap, base) else null,
                 objects = points.filter { it.isNotEmpty() }.distinct().associateWith { ObjectSelector.select(context, bitmap, base, it) },
+                // Without the masks pack, people and landscape masks keep only their strokes.
+                regions = try {
+                    SceneSegmenter.segment(context, bitmap, base, regions)
+                } catch (_: SceneSegmenter.MissingPack) {
+                    emptyMap()
+                },
             )
         } finally {
             bitmap.recycle()

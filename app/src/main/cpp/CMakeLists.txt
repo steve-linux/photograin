@@ -97,7 +97,8 @@ endif()
 # --- AI models -------------------------------------------------------------------------------
 # ncnn (BSD-3-Clause), pinned as a git submodule, runs Real-ESRGAN on the GPU through Vulkan
 # (its glslang submodule compiles the shaders on the device) or on the CPU, SCUNet (AI noise
-# reduction, from a model pack) the same way, and U^2-Net-p, MI-GAN and MobileSAM on the CPU. Only the layers the bundled models and ncnn's own
+# reduction, from a model pack) the same way, and U^2-Net-p, MI-GAN and MobileSAM on the CPU,
+# like the people, face and scene models of the masks pack. Only the layers the bundled models and ncnn's own
 # convolution paths use are built.
 set(NCNN_LAYERS Input Convolution PReLU PixelShuffle Interp BinaryOp Split Pooling
                 ConvolutionDepthWise Deconvolution DeconvolutionDepthWise MemoryData
@@ -130,13 +131,15 @@ endif()
 add_subdirectory(ncnn EXCLUDE_FROM_ALL)
 
 # Portable core, like raw_core.
-add_library(ai_core STATIC upscaler.cpp segmenter.cpp inpainter.cpp selector.cpp denoiser.cpp)
+add_library(ai_core STATIC upscaler.cpp segmenter.cpp inpainter.cpp selector.cpp denoiser.cpp
+            scene.cpp)
 target_link_libraries(ai_core PUBLIC ncnn)
 target_compile_options(ai_core PRIVATE -Wall -O2)
 
 if(ANDROID)
     # One library for every model, so ncnn is linked in once.
-    add_library(photograin_ai SHARED ai_jni.cpp)
+    add_library(photograin_ai SHARED ai_jni.cpp
+                scene_jni.cpp)
     target_link_libraries(photograin_ai PRIVATE ai_core android jnigraphics log)
     target_compile_options(photograin_ai PRIVATE -Wall)
     target_link_options(photograin_ai PRIVATE "-Wl,-z,max-page-size=16384")

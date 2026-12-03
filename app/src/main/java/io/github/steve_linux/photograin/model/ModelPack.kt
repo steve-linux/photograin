@@ -46,7 +46,22 @@ data class ModelPack(
             files = listOf("scunet.ncnn.param", "scunet.ncnn.bin"),
         )
 
-        val all = listOf(ISNET, DENOISE)
+        /**
+         * The models of the people and landscape masks: people (hair, skin, clothes), face
+         * landmarks (eyes, eyebrows, lips) and scene (water, vegetation, mountains...).
+         */
+        val MASKS = ModelPack(
+            id = "masks",
+            fileName = "photograin-masks.zip",
+            sha256 = "951ed1cbd0b38836834a354870332761eb8eafdd7e82c7b66601a0c9d118bdae",
+            bytes = 22_645_611,
+            files = listOf(
+                "people.ncnn.param", "people.ncnn.bin", "face.ncnn.param", "face.ncnn.bin",
+                "landscape.ncnn.param", "landscape.ncnn.bin",
+            ),
+        )
+
+        val all = listOf(ISNET, DENOISE, MASKS)
 
         /** The pack whose file has checksum [sha256], or null if the file is not a known pack. */
         fun bySha256(sha256: String): ModelPack? = all.firstOrNull { it.sha256.equals(sha256, ignoreCase = true) }
