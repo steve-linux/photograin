@@ -8,6 +8,7 @@ import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.steve_linux.photograin.data.AiDenoiser
 import io.github.steve_linux.photograin.data.ExportDestination
 import io.github.steve_linux.photograin.data.ExportOptions
 import io.github.steve_linux.photograin.data.ExportWriter
@@ -15,6 +16,7 @@ import io.github.steve_linux.photograin.data.ImageLoader
 import io.github.steve_linux.photograin.data.LoadedImage
 import io.github.steve_linux.photograin.data.LookLibrary
 import io.github.steve_linux.photograin.data.LutEntry
+import io.github.steve_linux.photograin.data.ModelPacks
 import io.github.steve_linux.photograin.data.ObjectRemover
 import io.github.steve_linux.photograin.data.Preferences
 import io.github.steve_linux.photograin.data.RecipeStore
@@ -39,6 +41,7 @@ import io.github.steve_linux.photograin.model.Curves
 import io.github.steve_linux.photograin.model.EditState
 import io.github.steve_linux.photograin.model.Frame
 import io.github.steve_linux.photograin.model.FrameStyle
+import io.github.steve_linux.photograin.model.ModelPack
 import io.github.steve_linux.photograin.model.ShapeItem
 import io.github.steve_linux.photograin.model.ShapeType
 import io.github.steve_linux.photograin.model.TextItem
@@ -77,6 +80,7 @@ import io.github.steve_linux.photograin.model.Quad
 import io.github.steve_linux.photograin.math.Horizon
 import io.github.steve_linux.photograin.render.Exporter
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -93,7 +97,7 @@ import kotlin.math.roundToInt
 enum class Message {
     EXPORTED, EXPORTED_TO_PICTURES, EXPORTED_TO_DOWNLOADS, EXPORT_FAILED, LOAD_FAILED, ADJUSTMENTS_COPIED, ADJUSTMENTS_PASTED, OUT_OF_MEMORY,
     LUT_IMPORTED, LUT_INVALID, LUT_MISSING, PRESET_SAVED, PRESET_FAILED, HORIZON_NOT_FOUND, SUBJECT_FAILED, SKY_NOT_FOUND, SKY_FAILED,
-    REMOVE_FAILED, AUTO_LIGHT_UNAVAILABLE, HSL_COLOR_NOT_FOUND, AUTO_WB_UNAVAILABLE,
+    REMOVE_FAILED, DENOISE_FAILED, DENOISE_MEMORY, AUTO_LIGHT_UNAVAILABLE, HSL_COLOR_NOT_FOUND, AUTO_WB_UNAVAILABLE,
 }
 
 data class EditorUiState(
@@ -135,6 +139,14 @@ data class EditorUiState(
     val lassoDraft: List<Float>? = null,
     /** The preview with the healing and clone spots drawn in, or null when there are none. */
     val retouchedPreview: Bitmap? = null,
+    /** The AI noise reduction's pack is installed and the model can run. */
+    val denoiseAvailable: Boolean = false,
+    /** The preview with all its noise removed by the AI, kept while the strength changes. */
+    val denoised: DenoisedPreview? = null,
+    /** The preview with the AI noise reduction at the edit's strength, or null when it is off. */
+    val denoisedPreview: Bitmap? = null,
+    /** How far the AI noise reduction of the preview is (0..1), or null when it is not running. */
+    val denoiseProgress: Float? = null,
     /** What the subject masks cover: the photo's subject and the objects tapped, found once needed. */
     val subjects: Subjects = Subjects(),
     /** The segmentation model is looking for the subject. */
@@ -168,6 +180,9 @@ data class EditorUiState(
     val version: Int = 1,
     val versions: List<RecipeVersion> = listOf(RecipeVersion(1)),
 ) {
+    /** The photo the other edits start from: the preview, with the AI noise reduction when it is on. */
+    val basePreview: Bitmap? get() = denoisedPreview ?: image?.preview
+
     /** [selectedShape] if it still exists. */
     val activeShape: Int? get() = selectedShape?.takeIf { it in edit.shapes.indices }
 
@@ -186,6 +201,9 @@ data class EditorUiState(
     /** [selectedMask] if it still exists (undo can remove it). */
     val activeMask: Int? get() = selectedMask?.takeIf { it in edit.masks.indices }
 }
+
+/** [full] is [of], a preview, with all of its noise removed by the AI. */
+class DenoisedPreview(val of: Bitmap, val full: Bitmap)
 
 /**
  * The brush used to paint masks. [size] (0..1) sets the radius relative to the screen, so
@@ -231,6 +249,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             val presets = withContext(Dispatchers.IO) { library.userPresets() }
             _state.update { it.copy(luts = luts, userPresets = presets) }
         }
+        watchDenoise()
         watchRetouch()
         watchSubject()
         watchSky()
@@ -841,7 +860,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         viewModelScope.launch {
-            val bitmap = s.retouchedPreview ?: image.preview
+            val bitmap = s.retouchedPreview ?: s.basePreview ?: image.preview
             val spot = withContext(Dispatchers.Default) {
                 if (type == RetouchType.RED_EYE) {
                     redEyeSpot(bitmap, x, y, radius)
@@ -973,7 +992,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             }
             type == RetouchType.RED_EYE -> setSpot(spot.copy(type = type, sourceX = spot.x, sourceY = spot.y))
             spot.type == RetouchType.RED_EYE -> {
-                val bitmap = s.retouchedPreview ?: s.image?.preview ?: return
+                val bitmap = s.retouchedPreview ?: s.basePreview ?: return
                 viewModelScope.launch {
                     val (sx, sy) = withContext(Dispatchers.Default) { findSpotSource(bitmap, spot.x, spot.y, spot.radius, type) }
                     if (_state.value.activeSpot != index) return@launch
@@ -989,13 +1008,83 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setSpotSize(size: Float) = _state.update { it.copy(spotSize = size) }
 
+    /**
+     * Keeps [EditorUiState.denoisedPreview] in step with the AI noise reduction. The model runs
+     * once per preview, the first time the strength is above 0, and is not stopped by the slider
+     * moving; a new strength only blends the result with the preview again.
+     */
+    private fun watchDenoise() {
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            ModelPacks.state.collect { installed ->
+                val available = installed?.contains(ModelPack.DENOISE.id) == true && AiDenoiser.available
+                _state.update { it.copy(denoiseAvailable = available) }
+            }
+        }
+        viewModelScope.launch(Dispatchers.IO) { ModelPacks.installed(app) }
+        viewModelScope.launch {
+            _state.map { s -> s.image?.preview?.takeIf { s.denoiseAvailable && s.edit.adjustments.aiDenoise > 0f } }
+                .distinctUntilChanged()
+                .collectLatest { preview ->
+                    if (preview == null) {
+                        // A cached result for an earlier photo only takes memory.
+                        _state.update { s -> if (s.denoised != null && s.denoised.of !== s.image?.preview) s.copy(denoised = null) else s }
+                        return@collectLatest
+                    }
+                    if (_state.value.denoised?.of === preview) return@collectLatest
+                    _state.update { it.copy(denoiseProgress = 0f) }
+                    val full = try {
+                        withContext(Dispatchers.Default) {
+                            val job = coroutineContext[Job]
+                            AiDenoiser.denoise(app, preview) { done, total ->
+                                _state.update { it.copy(denoiseProgress = done / total.toFloat()) }
+                                job?.isActive != false
+                            }
+                        }
+                    } catch (e: AiDenoiser.NotEnoughMemory) {
+                        Log.e(TAG, "Cannot reduce noise", e)
+                        _state.update { it.copy(message = Message.DENOISE_MEMORY) }
+                        null
+                    } catch (e: OutOfMemoryError) {
+                        Log.e(TAG, "Cannot reduce noise", e)
+                        _state.update { it.copy(message = Message.DENOISE_MEMORY) }
+                        null
+                    } catch (e: IOException) {
+                        Log.e(TAG, "Cannot reduce noise", e)
+                        _state.update { it.copy(message = Message.DENOISE_FAILED) }
+                        null
+                    } finally {
+                        _state.update { it.copy(denoiseProgress = null) }
+                    }
+                    if (full != null) {
+                        _state.update { if (it.image?.preview === preview) it.copy(denoised = DenoisedPreview(preview, full)) else it }
+                    }
+                }
+        }
+        viewModelScope.launch {
+            _state.map { s ->
+                val amount = s.edit.adjustments.aiDenoise.takeIf { s.denoiseAvailable } ?: 0f
+                Pair(s.denoised?.takeIf { it.of === s.image?.preview && amount > 0f }, amount)
+            }.distinctUntilChanged().collectLatest { (denoised, amount) ->
+                if (denoised == null) {
+                    _state.update { it.copy(denoisedPreview = null) }
+                    return@collectLatest
+                }
+                // While the slider moves, blend only once it rests for a moment.
+                delay(DENOISE_BLEND_DELAY_MS)
+                val blended = withContext(Dispatchers.Default) { AiDenoiser.blend(denoised.of, denoised.full, amount) }
+                _state.update { if (it.image?.preview === denoised.of) it.copy(denoisedPreview = blended) else it }
+            }
+        }
+    }
+
     /** Keeps [EditorUiState.retouchedPreview] in step with the spots, reusing unchanged ones. */
     private fun watchRetouch() {
         val patches = java.util.concurrent.ConcurrentHashMap<RetouchSpot, Retoucher.Patch>()
         var patchesFor: Bitmap? = null
         val inpaint = ObjectRemover.with(getApplication())
         viewModelScope.launch {
-            _state.map { it.image?.preview to it.edit.retouch }.distinctUntilChanged().collectLatest { (preview, spots) ->
+            _state.map { it.basePreview to it.edit.retouch }.distinctUntilChanged().collectLatest { (preview, spots) ->
                 if (preview == null || spots.isEmpty()) {
                     _state.update { it.copy(retouchedPreview = null) }
                     return@collectLatest
@@ -1035,7 +1124,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                 } finally {
                     if (removing) _state.update { it.copy(removing = false) }
                 }
-                _state.update { if (it.image?.preview === preview) it.copy(retouchedPreview = result) else it }
+                _state.update { if (it.basePreview === preview) it.copy(retouchedPreview = result) else it }
             }
         }
     }
@@ -1500,6 +1589,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
 
     private companion object {
         const val TAG = "EditorViewModel"
+        const val DENOISE_BLEND_DELAY_MS = 80L
 
         /** Least distance between lasso points, source-normalized. */
         const val LASSO_STEP = 0.002f

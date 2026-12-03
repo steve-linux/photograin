@@ -21,6 +21,7 @@ data class Preset(
         sharpnessMasking = current.sharpnessMasking,
         noiseReduction = current.noiseReduction,
         colorNoiseReduction = current.colorNoiseReduction,
+        aiDenoise = current.aiDenoise,
     )
 
     companion object {

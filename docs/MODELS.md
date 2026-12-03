@@ -219,6 +219,60 @@ picco scende a circa 0,5 GB, misurato con ncnn compilato per aarch64 ed eseguito
 maschera ancora uguale a onnxruntime sul 99,96% dei pixel (differenza media 0,001). Se il
 telefono ha meno di 1 GB libero, l'app usa U²-Net-p per quella volta.
 
+## SCUNet (riduzione rumore con IA)
+
+`photograin-denoise.zip` contiene `scunet.ncnn.param` e `scunet.ncnn.bin`: il modello **SCUNet**
+(Kai Zhang et al., «Practical Blind Image Denoising via Swin-Conv-UNet and Data Synthesis»,
+Machine Intelligence Research 2023), nella versione `scunet_color_real_psnr` addestrata a togliere
+il rumore di foto vere (rumore di sensore, di elaborazione e di compressione JPEG), convertito per
+ncnn con pesi in fp16. Con il pacchetto installato compare il cursore «Riduzione rumore IA» in
+Dettagli → Rumore: l'app elabora l'anteprima una volta, poi il cursore mescola il risultato con la
+foto (0 = spento, 100 = tutto il risultato). All'esportazione, anche in serie, il modello lavora
+sull'originale a piena risoluzione prima di ogni altra regolazione (`AiDenoiseSource`).
+
+- **Licenza**: Apache-2.0, come il codice e i pesi di [SCUNet](https://github.com/cszn/SCUNet)
+  (l'architettura è copiata in `tools/scunet/scunet_arch.py`).
+- **Pesi originali**: <https://github.com/cszn/KAIR/releases/download/v1.0/scunet_color_real_psnr.pth>
+  SHA-256 `fa78899ba2caec9d235a900e91d96c689da71c42029230c2028b00f09f809c2e`.
+  Ingresso: RGB 0..1; uscita: RGB 0..1 senza rumore.
+- **Conversione**: [`tools/scunet/convert.sh`](../tools/scunet/convert.sh) con pnnx 20260526,
+  torch 2.9.0, timm 1.0.30 ed einops (`pip install torch==2.9.0 pnnx==20260526 timm==1.0.30 einops`).
+  [`export.py`](../tools/scunet/export.py) riscrive l'attenzione a finestre senza cambiarne il
+  risultato (differenza 0 rispetto all'originale): al più 4 dimensioni, come vuole ncnn, e la maschera
+  delle finestre spostate come due piccole costanti invece di una da decine di MB. Il modello lavora
+  su tasselli fissi di 256×256 pixel; `app/src/main/cpp/denoiser.cpp` li sovrappone di 48 pixel e
+  li sfuma l'uno nell'altro, rispecchia i bordi delle immagini più piccole e aggiunge alla foto solo la
+  differenza calcolata dal modello, così i valori oltre 0..1 dei RAW conservano il loro margine.
+- **File prodotti**:
+  - `scunet.ncnn.param` SHA-256 `01a04357f869301821f40ecce385b4b3c768aeb75c6e682b3300e2f943617cba`
+  - `scunet.ncnn.bin` SHA-256 `9a99eaadc01e70d52acb2748e78ab21c183847af0daafe3a692cb770ffcf0fa8`
+  - `photograin-denoise.zip` (39 MB) SHA-256 `9a791008cadfebc43798a99994d5212117d86dbc49f4b222c098e8be9fadad0d`
+
+Per rigenerarlo:
+
+```sh
+cd tools/scunet
+curl -LO https://github.com/cszn/KAIR/releases/download/v1.0/scunet_color_real_psnr.pth
+sh convert.sh
+```
+
+e caricare `photograin-denoise.zip` nella release `models-1`. La conversione è riproducibile: due
+esecuzioni danno lo stesso zip.
+
+Verifiche sul PC:
+- su un tassello, ncnn sulla CPU in fp32 differisce da PyTorch di al più 0,4 livelli su 255 (media 0,1);
+- con Vulkan (lavapipe), attivazioni in fp16 e calcoli in fp32, come nell'app, di al più 0,2 livelli
+  rispetto alla CPU; con anche i calcoli in fp16 lo scarto sale a 2,5 livelli, per questo restano in
+  fp32. Le attivazioni non superano 125 in valore assoluto, quindi l'fp16 non va in overflow;
+- su una foto di 448×640 elaborata a tasselli da `denoiser.cpp`, il risultato differisce da quello
+  di PyTorch sull'immagine intera in media di 0,5 livelli, senza giunture visibili.
+
+Costo: circa 160 miliardi di operazioni per tassello, cioè circa 2,5 milioni per pixel. Sul PC (4
+thread, CPU) un tassello richiede circa 1,6 secondi; su un telefono con Vulkan ci si aspetta da
+qualche secondo a circa un minuto per l'anteprima (2560 pixel sul lato lungo) e qualche minuto per una
+foto da 12 megapixel sulla sola CPU. Memoria: circa 0,45 GB sul PC per un tassello in fp32; senza GPU
+l'app richiede 600 MB liberi, altrimenti avvisa invece di farsi chiudere dal sistema.
+
 ## Cielo IA (beta)
 
 `app/src/main/assets/models/skyseg.ncnn.{param,bin}` è il piccolo modello pubblico per il cielo

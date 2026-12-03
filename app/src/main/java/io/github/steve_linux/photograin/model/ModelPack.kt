@@ -31,7 +31,16 @@ data class ModelPack(
             files = listOf("isnet.ncnn.param", "isnet.ncnn.bin"),
         )
 
-        val all = listOf(ISNET)
+        /** SCUNet: removes the noise of real photos, for the AI noise reduction. */
+        val DENOISE = ModelPack(
+            id = "denoise",
+            fileName = "photograin-denoise.zip",
+            sha256 = "9a791008cadfebc43798a99994d5212117d86dbc49f4b222c098e8be9fadad0d",
+            bytes = 39_438_813,
+            files = listOf("scunet.ncnn.param", "scunet.ncnn.bin"),
+        )
+
+        val all = listOf(ISNET, DENOISE)
 
         /** The pack whose file has checksum [sha256], or null if the file is not a known pack. */
         fun bySha256(sha256: String): ModelPack? = all.firstOrNull { it.sha256.equals(sha256, ignoreCase = true) }

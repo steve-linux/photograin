@@ -27,6 +27,11 @@ data class Adjustments(
     val dehaze: Float = 0f,
     val noiseReduction: Float = 0f,
     val colorNoiseReduction: Float = 0f,
+    /**
+     * Strength of the AI noise reduction (0..1), applied to the photo before every other edit;
+     * 0 leaves the model off. It needs the model pack: without it the value is kept but unused.
+     */
+    val aiDenoise: Float = 0f,
     // Effects
     val vignette: Float = 0f,
     val grain: Float = 0f,
@@ -96,6 +101,7 @@ object Params {
         ParamSpec("texture", ToolGroup.DETAIL, -1f, 1f, { it.texture }, { a, v -> a.copy(texture = v) }),
         ParamSpec("clarity", ToolGroup.DETAIL, -1f, 1f, { it.clarity }, { a, v -> a.copy(clarity = v) }),
         ParamSpec("dehaze", ToolGroup.DETAIL, -1f, 1f, { it.dehaze }, { a, v -> a.copy(dehaze = v) }),
+        ParamSpec("aiDenoise", ToolGroup.DETAIL, 0f, 1f, { it.aiDenoise }, { a, v -> a.copy(aiDenoise = v) }),
         ParamSpec("noiseReduction", ToolGroup.DETAIL, 0f, 1f, { it.noiseReduction }, { a, v -> a.copy(noiseReduction = v) }),
         ParamSpec("colorNoiseReduction", ToolGroup.DETAIL, 0f, 1f, { it.colorNoiseReduction }, { a, v -> a.copy(colorNoiseReduction = v) }),
         ParamSpec("vignette", ToolGroup.EFFECTS, -1f, 1f, { it.vignette }, { a, v -> a.copy(vignette = v) }),

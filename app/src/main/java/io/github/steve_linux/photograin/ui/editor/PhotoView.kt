@@ -124,7 +124,7 @@ internal fun PhotoView(
         }
         val frame = PreviewFrame(
             // Holding the photo shows it untouched, spots included.
-            bitmap = if (state.showOriginal) image.preview else state.retouchedPreview ?: image.preview,
+            bitmap = if (state.showOriginal) image.preview else state.retouchedPreview ?: state.basePreview ?: image.preview,
             base = image.base,
             geometry = displayGeometry,
             adjustments = state.edit.adjustments,

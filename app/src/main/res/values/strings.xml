@@ -93,6 +93,9 @@
 
     <string name="param_noise_reduction">Noise reduction</string>
     <string name="param_color_noise_reduction">Color noise reduction</string>
+    <string name="param_ai_denoise">AI noise reduction</string>
+    <string name="ai_denoise_missing">AI noise reduction needs its model pack: download photograin-denoise.zip with the browser and import it in Settings → AI models.</string>
+    <string name="ai_denoise_working">Removing noise with AI… %1$d%%</string>
     <string name="mode_basic">Basic</string>
     <string name="optics_title">Optics</string>
     <string name="optics_correct_lens">Correct lens</string>
@@ -235,6 +238,8 @@
     <string name="settings_models_download">Download model packs</string>
     <string name="settings_model_isnet">Precise cutout (IS-Net)</string>
     <string name="settings_model_isnet_desc">Finer edges on hair and fur for the Subject mask and Remove background. Slower: up to half a minute per photo. %1$s</string>
+    <string name="settings_model_denoise">AI noise reduction (SCUNet)</string>
+    <string name="settings_model_denoise_desc">Removes the noise of low-light photos while keeping detail, in Detail → Noise. Slow: from several seconds to a few minutes per photo. %1$s</string>
     <string name="settings_model_installed">Installed, in use</string>
     <string name="settings_model_import">Import file…</string>
     <string name="settings_model_remove">Remove</string>
@@ -387,6 +392,8 @@
     <string name="background_transparent_hint">PNG and WebP keep the transparency; other formats get a white background.</string>
     <string name="msg_subject_failed">Could not find the subject</string>
     <string name="msg_remove_failed">Could not remove the object</string>
+    <string name="msg_denoise_failed">Could not reduce the noise with AI</string>
+    <string name="msg_denoise_memory">Not enough free memory for AI noise reduction: close other apps and try again</string>
     <string name="range_title">Range</string>
     <string name="range_none">None</string>
     <string name="range_luminance">Luminance</string>
@@ -438,6 +445,7 @@
     <string name="help_param_dehaze">Removes haze and fog from landscapes and brings back depth; left adds a dreamy mist.</string>
     <string name="help_param_noise_reduction">Smooths the grainy speckles of photos taken in low light. Too much makes surfaces look plastic.</string>
     <string name="help_param_color_noise_reduction">Removes the colored blotches that appear in dark areas, without blurring detail.</string>
+    <string name="help_param_ai_denoise">A neural network trained on real photos removes grain and color blotches while keeping edges and detail. It works on the photo once (it can take a while), then the slider sets how much of the result you see. Offline, on the phone.</string>
     <string name="help_param_vignette">Darkens the corners to draw the eye to the center; right lightens them instead.</string>
     <string name="help_param_vignette_midpoint">Move left to extend the vignette toward the center, or right to keep it near the corners.</string>
     <string name="help_param_vignette_feather">Increase to soften the transition between the center and the edges.</string>
