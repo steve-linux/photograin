@@ -3,6 +3,32 @@ package io.github.steve_linux.photograin.ui.home
 
 import android.graphics.Bitmap
 import android.net.Uri
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Collections
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Smartphone
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material3.Button
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.ui.semantics.Role
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import io.github.steve_linux.photograin.data.DevicePhotos
+import io.github.steve_linux.photograin.model.DevicePhoto
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -29,7 +55,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
 import androidx.compose.material.icons.outlined.Compare
 import androidx.compose.material.icons.outlined.FilterList
@@ -48,7 +77,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -58,6 +86,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -90,11 +119,12 @@ import io.github.steve_linux.photograin.data.RecipeStore
 import io.github.steve_linux.photograin.data.RecipeVersion
 import io.github.steve_linux.photograin.ui.editor.versionLabel
 import io.github.steve_linux.photograin.ui.editor.QuickAction
-import io.github.steve_linux.photograin.ui.editor.QuickActionsCard
-import io.github.steve_linux.photograin.ui.guide.GuideEntry
+import io.github.steve_linux.photograin.ui.guide.guideHighlights
 import io.github.steve_linux.photograin.ui.theme.PhotoWorkspaceTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+/** The three places of the start screen, as tabs along the bottom like Lightroom's. */
+enum class HomeTab { HOME, LIBRARY, GALLERY }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -107,39 +137,404 @@ fun HomeScreen(
     onQuickAction: (QuickAction) -> Unit,
     onBatch: () -> Unit,
     onHdr: () -> Unit,
+    onBatchPhotos: (List<Uri>) -> Unit,
     showTip: Boolean,
     onDismissTip: () -> Unit,
     onSettings: () -> Unit,
-    onGuide: () -> Unit,
+    onGuide: (topic: Int?) -> Unit,
 ) {
     PhotoWorkspaceTheme {
-        PhotoLibrary(
-            recents, minimumRating, onMinimumRating, onOpenPicker, onOpen,
-            onQuickAction, onBatch, onHdr, showTip, onDismissTip, onSettings, onGuide,
-        )
+        // A first start lands on Home; once there are edits, on them, like Lightroom's library.
+        var tab by rememberSaveable { mutableStateOf(HomeTab.HOME) }
+        var comparing by rememberSaveable { mutableStateOf(false) }
+        Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
+            topBar = {
+                TopAppBar(
+                    expandedHeight = 52.dp,
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                    title = {
+                        Text(
+                            stringResource(
+                                when (tab) {
+                                    HomeTab.HOME -> R.string.app_name
+                                    HomeTab.LIBRARY -> R.string.home_tab_library
+                                    HomeTab.GALLERY -> R.string.home_tab_gallery
+                                },
+                            ),
+                            style = MaterialTheme.typography.titleLarge,
+                        )
+                    },
+                    actions = {
+                        if (tab == HomeTab.LIBRARY && recents.isNotEmpty()) {
+                            IconButton(onClick = { comparing = !comparing }) {
+                                Icon(
+                                    if (comparing) Icons.Outlined.GridView else Icons.Outlined.Compare,
+                                    contentDescription = stringResource(
+                                        if (comparing) R.string.home_show_grid else R.string.home_show_compare,
+                                    ),
+                                )
+                            }
+                        }
+                        IconButton(onClick = onSettings) {
+                            Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.settings_title))
+                        }
+                        // The less used actions wait in a menu, so the bar stays as light as Lightroom's.
+                        var menu by remember { mutableStateOf(false) }
+                        Box {
+                            IconButton(onClick = { menu = true }) {
+                                Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.more))
+                            }
+                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.home_batch)) },
+                                    leadingIcon = { Icon(Icons.Outlined.Collections, contentDescription = null) },
+                                    onClick = { menu = false; onBatch() },
+                                )
+                                if (HdrMerger.available) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.home_hdr)) },
+                                        leadingIcon = { Icon(Icons.Outlined.HdrStrong, contentDescription = null) },
+                                        onClick = { menu = false; onHdr() },
+                                    )
+                                }
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.guide_title)) },
+                                    leadingIcon = { Icon(Icons.AutoMirrored.Outlined.HelpOutline, contentDescription = null) },
+                                    onClick = { menu = false; onGuide(null) },
+                                )
+                            }
+                        }
+                    },
+                )
+            },
+            bottomBar = { HomeTabBar(tab) { tab = it } },
+            floatingActionButton = {
+                // One round "+" that adds a photo from anywhere, as in Lightroom.
+                FloatingActionButton(
+                    onClick = onOpenPicker,
+                    shape = CircleShape,
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                ) {
+                    Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.open_photo))
+                }
+            },
+        ) { padding ->
+            val content = Modifier.fillMaxSize().padding(padding)
+            when (tab) {
+                HomeTab.HOME -> HomeOverview(
+                    modifier = content,
+                    recents = recents,
+                    onOpen = onOpen,
+                    onOpenPicker = onOpenPicker,
+                    onQuickAction = onQuickAction,
+                    onShowTab = { tab = it },
+                    showTip = showTip,
+                    onDismissTip = onDismissTip,
+                    onGuide = onGuide,
+                )
+                HomeTab.LIBRARY -> if (recents.isEmpty()) {
+                    EmptyLibrary(content, onOpenPicker)
+                } else {
+                    LibraryTab(content, recents, minimumRating, onMinimumRating, onOpen, comparing)
+                }
+                HomeTab.GALLERY -> GalleryTab(
+                    modifier = content,
+                    onOpen = { onOpen(it, 1) },
+                    onOpenPicker = onOpenPicker,
+                    onBatch = onBatchPhotos,
+                )
+            }
+        }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PhotoLibrary(
+private fun HomeTabBar(selected: HomeTab, onSelect: (HomeTab) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth().background(colors.surface).navigationBarsPadding()) {
+        HorizontalDivider(color = colors.outlineVariant)
+        Row(Modifier.fillMaxWidth().selectableGroup()) {
+            for (tab in HomeTab.entries) {
+                val active = tab == selected
+                val (icon, label) = when (tab) {
+                    HomeTab.HOME -> Icons.Outlined.Home to R.string.home_tab_home
+                    HomeTab.LIBRARY -> Icons.Outlined.PhotoLibrary to R.string.home_tab_library
+                    HomeTab.GALLERY -> Icons.Outlined.Smartphone to R.string.home_tab_gallery
+                }
+                Column(
+                    Modifier.weight(1f).heightIn(min = 56.dp)
+                        .selectable(selected = active, role = Role.Tab, onClick = { onSelect(tab) })
+                        .padding(vertical = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Icon(icon, contentDescription = null, tint = if (active) colors.primary else colors.onSurfaceVariant)
+                    Text(
+                        stringResource(label),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (active) colors.onSurface else colors.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The start page, laid out like Lightroom's Home: your edits, the photos just taken, ways to
+ * start an edit, then short lessons. Each row ends with an arrow tile that opens the full list.
+ */
+@Composable
+private fun HomeOverview(
+    modifier: Modifier,
+    recents: List<Uri>,
+    onOpen: (uri: Uri, version: Int) -> Unit,
+    onOpenPicker: () -> Unit,
+    onQuickAction: (QuickAction) -> Unit,
+    onShowTab: (HomeTab) -> Unit,
+    showTip: Boolean,
+    onDismissTip: () -> Unit,
+    onGuide: (topic: Int?) -> Unit,
+) {
+    val context = LocalContext.current
+    // Only shown when access was already given: the Gallery tab is where it is asked.
+    var access by remember { mutableStateOf(DevicePhotos.access(context)) }
+    LifecycleResumeEffect(Unit) {
+        access = DevicePhotos.access(context)
+        onPauseOrDispose { }
+    }
+    val latest by produceState<List<DevicePhoto>>(emptyList(), access) {
+        value = withContext(Dispatchers.IO) { DevicePhotos.query(context, HOME_STRIP) }
+    }
+    Column(
+        modifier.verticalScroll(rememberScrollState()).padding(top = 4.dp, bottom = 96.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
+        // Your edits.
+        Column {
+            SectionHeader(R.string.home_continue, onMore = if (recents.isEmpty()) null else ({ onShowTab(HomeTab.LIBRARY) }))
+            if (recents.isEmpty()) {
+                FirstEditCard(onOpenPicker, Modifier.padding(horizontal = 16.dp))
+            } else {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    items(recents.take(HOME_STRIP), key = { it.toString() }) { uri ->
+                        RecentThumbnail(
+                            uri,
+                            onClick = { onOpen(uri, 1) },
+                            modifier = Modifier.width(HOME_TILE).clip(RoundedCornerShape(4.dp)),
+                        )
+                    }
+                    item(key = "more") { MoreTile { onShowTab(HomeTab.LIBRARY) } }
+                }
+            }
+        }
+        // Recent photos on the phone.
+        Column {
+            val shown = access != DevicePhotos.Access.NONE && latest.isNotEmpty()
+            SectionHeader(R.string.home_from_phone, onMore = { onShowTab(HomeTab.GALLERY) })
+            if (shown) {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    items(latest, key = { it.uri }) { photo ->
+                        DeviceThumbnail(
+                            Uri.parse(photo.uri), selected = false, description = photo.name,
+                            modifier = Modifier.width(HOME_TILE).clip(RoundedCornerShape(4.dp))
+                                .clickable { onOpen(Uri.parse(photo.uri), 1) },
+                        )
+                    }
+                    item(key = "more") { MoreTile { onShowTab(HomeTab.GALLERY) } }
+                }
+            } else {
+                // Points at the Gallery rather than asking from here.
+                Card(
+                    onClick = { onShowTab(HomeTab.GALLERY) },
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                ) {
+                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Outlined.Smartphone, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(16.dp))
+                        Column {
+                            Text(stringResource(R.string.home_gallery_title), style = MaterialTheme.typography.titleSmall)
+                            Text(stringResource(R.string.home_gallery_body), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+        }
+        // Ways to start an edit: each asks for the photo next.
+        Column {
+            SectionHeader(R.string.home_start_editing, onMore = null)
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                item(key = "open") {
+                    StartCard(Icons.Outlined.AddPhotoAlternate, R.string.open_photo, onOpenPicker)
+                }
+                items(QuickAction.availableEntries(), key = { it.name }) { action ->
+                    StartCard(action.icon, action.label) { onQuickAction(action) }
+                }
+            }
+        }
+        // Short lessons, each opening the guide on its topic.
+        Column {
+            SectionHeader(R.string.home_learn, onMore = { onGuide(null) })
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(guideHighlights(), key = { it.second }) { (icon, title) ->
+                    LessonCard(icon, title) { onGuide(title) }
+                }
+            }
+        }
+        if (showTip) Box(Modifier.padding(horizontal = 16.dp)) { PresetTip(onDismissTip) }
+    }
+}
+
+/** A row title; with [onMore], a chevron that opens the whole list, as in Lightroom. */
+@Composable
+private fun SectionHeader(@StringRes title: Int, onMore: (() -> Unit)?) {
+    Row(
+        Modifier.fillMaxWidth()
+            .then(if (onMore != null) Modifier.clickable(onClick = onMore) else Modifier)
+            .padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(stringResource(title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+        if (onMore != null) {
+            Icon(
+                Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                contentDescription = stringResource(R.string.home_see_all),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** The last tile of a row: an arrow to the full list. */
+@Composable
+private fun MoreTile(onClick: () -> Unit) {
+    Box(
+        Modifier.width(HOME_TILE).aspectRatio(1f).clip(RoundedCornerShape(4.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null)
+            Spacer(Modifier.height(4.dp))
+            Text(stringResource(R.string.home_see_all), style = MaterialTheme.typography.labelMedium)
+        }
+    }
+}
+
+/** What Your edits shows before the first edit: one button to pick a photo. */
+@Composable
+private fun FirstEditCard(onOpenPicker: () -> Unit, modifier: Modifier = Modifier) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text(stringResource(R.string.home_empty_title), style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                stringResource(R.string.home_empty_body),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(12.dp))
+            Button(onClick = onOpenPicker) {
+                Icon(Icons.Outlined.AddPhotoAlternate, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.open_photo))
+            }
+        }
+    }
+}
+
+/** A way to start an edit: a large icon over its name. */
+@Composable
+private fun StartCard(icon: ImageVector, @StringRes label: Int, onClick: () -> Unit) {
+    Card(
+        onClick = onClick,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        modifier = Modifier.width(128.dp).height(96.dp),
+    ) {
+        Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Text(stringResource(label), style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** A lesson of the guide. */
+@Composable
+private fun LessonCard(icon: ImageVector, @StringRes title: Int, onClick: () -> Unit) {
+    Card(
+        onClick = onClick,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        modifier = Modifier.width(168.dp).height(112.dp),
+    ) {
+        Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Box(
+                Modifier.size(36.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
+            }
+            Text(stringResource(title), style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+private val HOME_TILE = 112.dp
+
+@Composable
+private fun EmptyLibrary(modifier: Modifier, onOpenPicker: () -> Unit) {
+    Column(
+        modifier.padding(32.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(stringResource(R.string.library_none_title), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            stringResource(R.string.library_none_body),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(24.dp))
+        Button(onClick = onOpenPicker) { Text(stringResource(R.string.open_photo)) }
+    }
+}
+
+private const val HOME_STRIP = 15
+
+/** Every edited photo, each version its own tile, with search, filters and sorting. */
+@Composable
+private fun LibraryTab(
+    modifier: Modifier,
     recents: List<Uri>,
     minimumRating: Int,
     onMinimumRating: (Int) -> Unit,
-    onOpenPicker: () -> Unit,
     onOpen: (uri: Uri, version: Int) -> Unit,
-    onQuickAction: (QuickAction) -> Unit,
-    onBatch: () -> Unit,
-    onHdr: () -> Unit,
-    showTip: Boolean,
-    onDismissTip: () -> Unit,
-    onSettings: () -> Unit,
-    onGuide: () -> Unit,
+    comparing: Boolean,
 ) {
-    var comparing by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var sort by rememberSaveable { mutableStateOf(PhotoLibraryQuery.Sort.RECENT) }
     var status by rememberSaveable { mutableStateOf(PhotoLibraryQuery.Status.ALL) }
+    var flagFilter by rememberSaveable { mutableStateOf(PhotoLibraryQuery.FlagFilter.ALL) }
     val context = LocalContext.current
     // Each version of a photo gets its own tile, as Darktable shows duplicates.
     val loadedEntries by produceState<List<HomeEntry>?>(null, recents) {
@@ -160,166 +555,112 @@ private fun PhotoLibrary(
         val preferences = Preferences(context)
         recents.associateWith(preferences::rating)
     }
+    val flags = remember(context, recents) {
+        val preferences = Preferences(context)
+        recents.associateWith(preferences::flag)
+    }
     val entries = loadedEntries.orEmpty()
     val versionNames = entries.map { it.version.name ?: stringResource(R.string.version_number, it.version.id) }
-    val metadata = remember(entries, ratings, versionNames) {
-        entries.mapIndexed { i, entry -> PhotoLibraryQuery.Entry(entry.key, entry.name, versionNames[i], ratings[entry.uri] ?: 0, entry.edited) }
+    val metadata = remember(entries, ratings, flags, versionNames) {
+        entries.mapIndexed { i, entry ->
+            PhotoLibraryQuery.Entry(
+                entry.key, entry.name, versionNames[i], ratings[entry.uri] ?: 0, entry.edited,
+                flags[entry.uri] ?: PhotoLibraryQuery.Flag.NONE,
+            )
+        }
     }
-    val visible = remember(entries, metadata, query, minimumRating, status, sort) {
+    val visible = remember(entries, metadata, query, minimumRating, status, sort, flagFilter) {
         val byKey = entries.associateBy { it.key }
-        PhotoLibraryQuery.apply(metadata, query, minimumRating, status, sort).map { byKey.getValue(it.key) }
+        PhotoLibraryQuery.apply(metadata, query, minimumRating, status, sort, flagFilter).map { byKey.getValue(it.key) }
     }
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.surface,
-        topBar = {
-            TopAppBar(
-                expandedHeight = 52.dp,
-                title = { Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleMedium) },
-                actions = {
-                    if (recents.isNotEmpty()) {
-                        IconButton(onClick = { comparing = !comparing }) {
-                            Icon(
-                                if (comparing) Icons.Outlined.GridView else Icons.Outlined.Compare,
-                                contentDescription = stringResource(
-                                    if (comparing) R.string.home_show_grid else R.string.home_show_compare,
-                                ),
-                            )
-                        }
-                    }
-                    if (HdrMerger.available) {
-                        IconButton(onClick = onHdr) {
-                            Icon(Icons.Outlined.HdrStrong, contentDescription = stringResource(R.string.home_hdr))
-                        }
-                    }
-                    TextButton(onClick = onBatch) {
-                        Icon(Icons.Outlined.PhotoLibrary, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.home_batch))
-                    }
-                    IconButton(onClick = onSettings) {
-                        Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.settings_title))
-                    }
-                },
-            )
-        },
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = onOpenPicker,
-                icon = { Icon(Icons.Outlined.AddPhotoAlternate, contentDescription = null) },
-                text = { Text(stringResource(R.string.open_photo)) },
-            )
-        },
-    ) { padding ->
-        if (recents.isEmpty()) {
-            Column(
-                Modifier.fillMaxSize().padding(padding).padding(32.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
+    // Three photos a row to start, like Lightroom; two fingers change it.
+    val columns = rememberSaveable { mutableIntStateOf(3) }
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(columns.intValue),
+        contentPadding = PaddingValues(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 88.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+        modifier = modifier.pinchColumns(columns),
+    ) {
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    stringResource(R.string.home_empty_title),
-                    style = MaterialTheme.typography.headlineSmall,
-                    textAlign = TextAlign.Center,
+                    stringResource(R.string.recent_edits),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f),
                 )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    stringResource(R.string.home_empty_body),
-                    style = MaterialTheme.typography.bodyMedium,
-                    textAlign = TextAlign.Center,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                RatingFilter(minimumRating, onMinimumRating)
+            }
+        }
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Column(Modifier.padding(horizontal = 8.dp)) {
+                OutlinedTextField(
+                    value = query, onValueChange = { query = it }, singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(R.string.library_search)) },
+                    leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                    trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) {
+                        Icon(Icons.Outlined.Close, stringResource(R.string.library_clear_search))
+                    } },
                 )
-                Spacer(Modifier.height(24.dp))
-                QuickActionsCard(onQuickAction)
-                Spacer(Modifier.height(12.dp))
-                GuideEntry(onGuide)
-                if (showTip) {
-                    Spacer(Modifier.height(12.dp))
-                    PresetTip(onDismissTip)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LibraryStatusFilter(status) { status = it }
+                    LibraryFlagFilter(flagFilter) { flagFilter = it }
+                    LibrarySortFilter(sort) { sort = it }
+                    if (query.isNotBlank() || minimumRating > 0 || status != PhotoLibraryQuery.Status.ALL ||
+                        sort != PhotoLibraryQuery.Sort.RECENT || flagFilter != PhotoLibraryQuery.FlagFilter.ALL
+                    ) {
+                        TextButton(onClick = {
+                            query = ""
+                            status = PhotoLibraryQuery.Status.ALL
+                            sort = PhotoLibraryQuery.Sort.RECENT
+                            flagFilter = PhotoLibraryQuery.FlagFilter.ALL
+                            onMinimumRating(0)
+                        }) {
+                            Text(stringResource(R.string.library_reset_filters))
+                        }
+                    }
                 }
+                if (loadedEntries != null) Text(stringResource(R.string.library_results, visible.size, entries.size),
+                    style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(bottom = 8.dp))
+            }
+        }
+        if (loadedEntries == null) {
+            item(span = { GridItemSpan(maxLineSpan) }) { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+        } else if (visible.isEmpty()) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Text(
+                    stringResource(R.string.library_empty),
+                    Modifier.padding(12.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        } else if (comparing) {
+            item(span = { GridItemSpan(maxLineSpan) }) { CompareHeader() }
+            items(visible, key = { "compare ${it.key}" }, span = { GridItemSpan(maxLineSpan) }) { entry ->
+                CompareRow(entry, ratings[entry.uri] ?: 0) { onOpen(entry.uri, entry.version.id) }
             }
         } else {
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(104.dp),
-                contentPadding = PaddingValues(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 88.dp),
-                horizontalArrangement = Arrangement.spacedBy(3.dp),
-                verticalArrangement = Arrangement.spacedBy(3.dp),
-                modifier = Modifier.fillMaxSize().padding(padding),
-            ) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            stringResource(R.string.recent_edits),
-                            style = MaterialTheme.typography.titleMedium,
-                            modifier = Modifier.weight(1f),
-                        )
-                        RatingFilter(minimumRating, onMinimumRating)
+            items(visible, key = { it.key }) { entry ->
+                val stars = ratings[entry.uri] ?: 0
+                val flag = flags[entry.uri] ?: PhotoLibraryQuery.Flag.NONE
+                Column {
+                    if (entry.count > 1) {
+                        VersionTile(entry, stars, flag) { onOpen(entry.uri, entry.version.id) }
+                    } else {
+                        RecentThumbnail(entry.uri, onClick = { onOpen(entry.uri, 1) }, modifier = Modifier, rating = stars, flag = flag)
                     }
-                }
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    Column(Modifier.padding(horizontal = 8.dp)) {
-                        OutlinedTextField(
-                            value = query, onValueChange = { query = it }, singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text(stringResource(R.string.library_search)) },
-                            leadingIcon = { Icon(Icons.Outlined.Search, null) },
-                            trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) {
-                                Icon(Icons.Outlined.Close, stringResource(R.string.library_clear_search))
-                            } },
-                        )
-                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            LibraryStatusFilter(status) { status = it }
-                            LibrarySortFilter(sort) { sort = it }
-                            if (query.isNotBlank() || minimumRating > 0 || status != PhotoLibraryQuery.Status.ALL || sort != PhotoLibraryQuery.Sort.RECENT) {
-                                TextButton(onClick = { query = ""; status = PhotoLibraryQuery.Status.ALL; sort = PhotoLibraryQuery.Sort.RECENT; onMinimumRating(0) }) {
-                                    Text(stringResource(R.string.library_reset_filters))
-                                }
-                            }
-                        }
-                        if (loadedEntries != null) Text(stringResource(R.string.library_results, visible.size, entries.size),
-                            style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(bottom = 8.dp))
-                    }
-                }
-                if (loadedEntries == null) {
-                    item(span = { GridItemSpan(maxLineSpan) }) { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-                } else if (visible.isEmpty()) {
-                    item(span = { GridItemSpan(maxLineSpan) }) {
-                        Text(
-                            stringResource(R.string.library_empty),
-                            Modifier.padding(12.dp),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
-                } else if (comparing) {
-                    item(span = { GridItemSpan(maxLineSpan) }) { CompareHeader() }
-                    items(visible, key = { "compare ${it.key}" }, span = { GridItemSpan(maxLineSpan) }) { entry ->
-                        CompareRow(entry, ratings[entry.uri] ?: 0) { onOpen(entry.uri, entry.version.id) }
-                    }
-                } else {
-                    items(visible, key = { it.key }) { entry ->
-                        val stars = ratings[entry.uri] ?: 0
-                        Column {
-                            if (entry.count > 1) {
-                                VersionTile(entry, stars) { onOpen(entry.uri, entry.version.id) }
-                            } else {
-                                RecentThumbnail(entry.uri, onClick = { onOpen(entry.uri, 1) }, modifier = Modifier, rating = stars)
-                            }
-                            Text(entry.name, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(4.dp))
-                        }
-                    }
-                }
-                item(span = { GridItemSpan(maxLineSpan) }) { QuickActionsCard(onQuickAction) }
-                item(span = { GridItemSpan(maxLineSpan) }) { GuideEntry(onGuide) }
-                if (showTip) {
-                    item(span = { GridItemSpan(maxLineSpan) }) { PresetTip(onDismissTip) }
+                    Text(entry.name, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(4.dp))
                 }
             }
         }
     }
 }
+
 
 @Composable
 private fun RatingFilter(minimumRating: Int, onMinimumRating: (Int) -> Unit) {
@@ -353,9 +694,15 @@ private fun RatingFilter(minimumRating: Int, onMinimumRating: (Int) -> Unit) {
 }
 
 @Composable
-private fun RatingBadge(rating: Int, modifier: Modifier = Modifier) {
-    if (rating == 0) return
-    val description = pluralStringResource(R.plurals.photo_rating_stars, rating, rating)
+private fun RatingBadge(rating: Int, modifier: Modifier = Modifier, flag: PhotoLibraryQuery.Flag = PhotoLibraryQuery.Flag.NONE) {
+    if (rating == 0 && flag == PhotoLibraryQuery.Flag.NONE) return
+    val stars = if (rating == 0) "" else pluralStringResource(R.plurals.photo_rating_stars, rating, rating)
+    val flagged = when (flag) {
+        PhotoLibraryQuery.Flag.NONE -> ""
+        PhotoLibraryQuery.Flag.PICK -> stringResource(R.string.photo_flag_pick)
+        PhotoLibraryQuery.Flag.REJECT -> stringResource(R.string.photo_flag_reject)
+    }
+    val description = listOf(flagged, stars).filter { it.isNotEmpty() }.joinToString(", ")
     Row(
         modifier.clip(RoundedCornerShape(4.dp))
             .background(MaterialTheme.colorScheme.surface)
@@ -364,8 +711,17 @@ private fun RatingBadge(rating: Int, modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        Icon(Icons.Filled.Star, contentDescription = null, modifier = Modifier.size(12.dp), tint = MaterialTheme.colorScheme.primary)
-        Text(stringResource(R.string.photo_rating_number, rating), style = MaterialTheme.typography.labelSmall)
+        when (flag) {
+            PhotoLibraryQuery.Flag.PICK ->
+                Icon(Icons.Filled.Flag, contentDescription = null, modifier = Modifier.size(12.dp), tint = MaterialTheme.colorScheme.primary)
+            PhotoLibraryQuery.Flag.REJECT ->
+                Icon(Icons.Outlined.Block, contentDescription = null, modifier = Modifier.size(12.dp), tint = MaterialTheme.colorScheme.error)
+            PhotoLibraryQuery.Flag.NONE -> Unit
+        }
+        if (rating > 0) {
+            Icon(Icons.Filled.Star, contentDescription = null, modifier = Modifier.size(12.dp), tint = MaterialTheme.colorScheme.primary)
+            Text(stringResource(R.string.photo_rating_number, rating), style = MaterialTheme.typography.labelSmall)
+        }
     }
 }
 
@@ -419,10 +775,13 @@ internal fun RecentThumbnail(
     onClick: () -> Unit,
     modifier: Modifier = Modifier.clip(RoundedCornerShape(8.dp)),
     rating: Int = 0,
+    flag: PhotoLibraryQuery.Flag = PhotoLibraryQuery.Flag.NONE,
 ) {
     val context = LocalContext.current
+    // The edited photo, as Lightroom shows it; the original until that is ready or without edits.
     val thumb: Bitmap? by produceState<Bitmap?>(null, uri) {
         value = withContext(Dispatchers.IO) { ImageLoader.thumbnail(context, uri, 384) }
+        EditedThumbnails.load(context, uri, 384, 1)?.let { value = it }
     }
     Box(
         modifier
@@ -439,7 +798,7 @@ internal fun RecentThumbnail(
                 modifier = Modifier.fillMaxSize(),
             )
         }
-        RatingBadge(rating, Modifier.align(Alignment.TopEnd).padding(4.dp))
+        RatingBadge(rating, Modifier.align(Alignment.TopEnd).padding(4.dp), flag)
     }
 }
 
@@ -450,7 +809,7 @@ private data class HomeEntry(val uri: Uri, val version: RecipeVersion, val count
 
 /** A version of a photo with several: its own edit, and its name in a corner. */
 @Composable
-private fun VersionTile(entry: HomeEntry, rating: Int, onClick: () -> Unit) {
+private fun VersionTile(entry: HomeEntry, rating: Int, flag: PhotoLibraryQuery.Flag, onClick: () -> Unit) {
     val context = LocalContext.current
     val thumb: Bitmap? by produceState<Bitmap?>(null, entry.uri, entry.version.id) {
         value = EditedThumbnails.load(context, entry.uri, 384, entry.version.id)
@@ -472,7 +831,7 @@ private fun VersionTile(entry: HomeEntry, rating: Int, onClick: () -> Unit) {
             )
         }
         VersionBadge(entry.version, Modifier.align(Alignment.BottomStart).padding(4.dp))
-        RatingBadge(rating, Modifier.align(Alignment.TopEnd).padding(4.dp))
+        RatingBadge(rating, Modifier.align(Alignment.TopEnd).padding(4.dp), flag)
     }
 }
 
@@ -564,6 +923,29 @@ private fun LibrarySortFilter(value: PhotoLibraryQuery.Sort, onSelect: (PhotoLib
         DropdownMenu(open, { open = false }) {
             PhotoLibraryQuery.Sort.entries.forEach { sort ->
                 DropdownMenuItem(text = { Text(stringResource(label(sort))) }, onClick = { onSelect(sort); open = false })
+            }
+        }
+    }
+}
+
+@Composable
+private fun LibraryFlagFilter(value: PhotoLibraryQuery.FlagFilter, onSelect: (PhotoLibraryQuery.FlagFilter) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    fun label(filter: PhotoLibraryQuery.FlagFilter) = when (filter) {
+        PhotoLibraryQuery.FlagFilter.ALL -> R.string.library_flag_all
+        PhotoLibraryQuery.FlagFilter.PICKED -> R.string.library_flag_picked
+        PhotoLibraryQuery.FlagFilter.UNFLAGGED -> R.string.library_flag_unflagged
+        PhotoLibraryQuery.FlagFilter.REJECTED -> R.string.library_flag_rejected
+    }
+    Box {
+        FilterChip(
+            value != PhotoLibraryQuery.FlagFilter.ALL, { open = true },
+            label = { Text(stringResource(label(value))) },
+            leadingIcon = { Icon(Icons.Outlined.Flag, contentDescription = null, Modifier.size(18.dp)) },
+        )
+        DropdownMenu(open, { open = false }) {
+            PhotoLibraryQuery.FlagFilter.entries.forEach { filter ->
+                DropdownMenuItem(text = { Text(stringResource(label(filter))) }, onClick = { onSelect(filter); open = false })
             }
         }
     }

@@ -7,6 +7,8 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Rect
 import android.opengl.GLES30
+import io.github.steve_linux.photograin.data.AiDenoiseSource
+import io.github.steve_linux.photograin.data.AiDenoiser
 import io.github.steve_linux.photograin.data.AiUpscaleSource
 import io.github.steve_linux.photograin.data.ColorSpaces
 import io.github.steve_linux.photograin.data.ExportOptions
@@ -16,6 +18,7 @@ import io.github.steve_linux.photograin.data.Retoucher
 import io.github.steve_linux.photograin.math.Affine
 import io.github.steve_linux.photograin.math.Homography
 import io.github.steve_linux.photograin.model.LensCorrection
+import io.github.steve_linux.photograin.model.lensCorrection
 import io.github.steve_linux.photograin.model.LensMapping
 import io.github.steve_linux.photograin.math.then
 import io.github.steve_linux.photograin.math.Vec2
@@ -25,6 +28,7 @@ import io.github.steve_linux.photograin.model.CubeLut
 import io.github.steve_linux.photograin.model.EditState
 import io.github.steve_linux.photograin.model.FrameStyle
 import io.github.steve_linux.photograin.model.GeometryMapper
+import io.github.steve_linux.photograin.model.LocalAdjustment
 import io.github.steve_linux.photograin.model.PxSize
 import io.github.steve_linux.photograin.model.RetouchSpot
 import io.github.steve_linux.photograin.model.Subjects
@@ -46,8 +50,8 @@ object Exporter {
     private const val TILE = 1024
 
     /**
-     * Larger tiles for AI enlargement: every tile also runs the model on its margin, which at
-     * 1024 px roughly doubles the work.
+     * Larger tiles for AI enlargement and noise reduction: every tile also runs the model on its
+     * margin, which at 1024 px roughly doubles the work.
      */
     private const val AI_TILE = 2048
 
@@ -78,16 +82,20 @@ object Exporter {
     }
 
     /**
-     * The source to render and the options to render it with: for an AI enlargement, [source]
-     * already enlarged by Real-ESRGAN, rendered at its own size.
+     * The source to render and the options to render it with: [original] without its noise when
+     * the edit asks for the AI noise reduction (and its pack is installed), and for an AI
+     * enlargement already enlarged by Real-ESRGAN, rendered at its own size.
      */
     fun prepare(
         context: Context,
-        source: RegionSource,
+        original: RegionSource,
         base: BaseOrientation,
         edit: EditState,
         options: ExportOptions,
     ): Pair<RegionSource, ExportOptions> {
+        // The AI noise reduction comes first: the enlargement and every edit start from its result.
+        val amount = edit.adjustments.aiDenoise
+        val source = if (amount > 0f && AiDenoiser.isAvailable(context)) AiDenoiseSource(context, original, amount) else original
         if (!options.aiUpscale || options.upscale <= 1) return source to options
         val full = GeometryMapper(source.width, source.height, base, edit.geometry).outputSize
         val factor = scaleFor(full, null, options.upscale)
@@ -107,7 +115,8 @@ object Exporter {
      * Renders [edit] of [source]. [subjects] is what its subject masks cover (see
      * SubjectSegmenter.forEdit). With [opaque], for formats without transparency, what a
      * cutout leaves transparent turns white. [inpaint] fills the object removal spots (see
-     * ObjectRemover.with); without it they are left out.
+     * ObjectRemover.with); without it they are left out. [backdrop] is the picture behind a
+     * cutout whose background is a photo (see Backdrops.forEdit).
      */
     fun render(
         source: RegionSource,
@@ -122,10 +131,11 @@ object Exporter {
         opaque: Boolean = false,
         inpaint: Retoucher.Inpaint? = null,
         lensCorrection: LensCorrection? = null,
+        backdrop: Bitmap? = null,
         onProgress: (Float) -> Unit,
     ): Bitmap {
-        val mapper = GeometryMapper(source.width, source.height, base, edit.geometry)
-        val lens = lensCorrection?.takeIf { edit.correctLens }?.mapping(source.width, source.height)
+        val mapper = GeometryMapper(source.width, source.height, base, edit.geometry, LocalAdjustment.subjectPlacement(edit.masks))
+        val lens = edit.lensCorrection(lensCorrection)?.mapping(source.width, source.height)
         val full = mapper.outputSize
         val scale = scaleFor(full, maxLongEdge, upscale)
         val out = imageSize(PxSize(source.width, source.height), base, edit, maxLongEdge, upscale)
@@ -160,7 +170,7 @@ object Exporter {
                 // Decoding at a lower sample size is enough when the export itself is downscaled.
                 var sample = 1
                 while (sample * 2 <= 1.0 / scale) sample *= 2
-                var tile = if (source is AiUpscaleSource) AI_TILE else TILE
+                var tile = if (source is AiUpscaleSource || source is AiDenoiseSource) AI_TILE else TILE
                 val stretch = mapper.perspectiveStretch()
                 fun fitsTexture(tileSize: Int): Boolean {
                     if (lens == null) return regionSpan(tileSize, margin, scale, sample) * stretch <= maxTex
@@ -244,11 +254,13 @@ object Exporter {
                         working = source.profile,
                         output = output,
                         masks = edit.masks,
+                        backdrop = backdrop,
                         posToSource = mapper.normalizedOutputToSource(),
                         sourceWidth = source.width,
                         sourceHeight = source.height,
                         subjects = subjects,
                         lens = lens,
+                        removeFringes = edit.removeChromaticAberration,
                     )
 
                     pixels.clear()

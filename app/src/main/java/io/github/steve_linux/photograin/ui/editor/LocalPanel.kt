@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.steve_linux.photograin.ui.editor
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -31,6 +35,8 @@ import androidx.compose.material.icons.outlined.Colorize
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Gesture
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.OpenWith
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
@@ -71,6 +77,7 @@ import io.github.steve_linux.photograin.model.Mask
 import io.github.steve_linux.photograin.model.MaskOperation
 import io.github.steve_linux.photograin.model.MaskRange
 import io.github.steve_linux.photograin.model.MaskType
+import io.github.steve_linux.photograin.model.SceneRegion
 import io.github.steve_linux.photograin.model.RangeType
 import java.util.Locale
 
@@ -108,10 +115,17 @@ fun LocalPanel(
     onPicking: (Boolean) -> Unit,
     findingSubject: Boolean,
     findingSky: Boolean,
+    findingRegions: Boolean,
     selectingObject: Boolean,
     onClearObject: () -> Unit,
     onRemoveBackground: () -> Unit,
     onBackground: (Background, Int?) -> Unit,
+    /** Picks a picture to put behind the subject; see EditorViewModel.setMaskBackgroundImage. */
+    onBackgroundImage: (Uri) -> Unit = {},
+    importingBackdrop: Boolean = false,
+    placing: PlaceTarget? = null,
+    onPlacing: (PlaceTarget?) -> Unit = {},
+    onResetPlacement: (PlaceTarget) -> Unit = {},
 ) {
     var renaming by rememberSaveable(selected) { mutableStateOf(false) }
     var showNewMask by rememberSaveable(selected) { mutableStateOf(false) }
@@ -223,6 +237,22 @@ fun LocalPanel(
                             modifier = Modifier.padding(bottom = 4.dp),
                         )
                     }
+                    val regions = SceneRegion.of(local.mask.type)
+                    if (regions.isNotEmpty()) {
+                        RegionPicker(regions, local.mask.sceneRegion) {
+                            onShape(local.mask.copy(region = it))
+                            onChangeFinished()
+                        }
+                        if (findingRegions) {
+                            Text(
+                                stringResource(R.string.local_finding_regions),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(bottom = 4.dp),
+                            )
+                            LinearProgressIndicator(Modifier.fillMaxWidth().padding(bottom = 8.dp))
+                        }
+                    }
                     val tapped = local.mask.points.isNotEmpty()
                     if (local.mask.type == MaskType.SUBJECT && (if (tapped) selectingObject else findingSubject)) {
                         Text(
@@ -238,7 +268,11 @@ fun LocalPanel(
                             TextButton(onClick = onClearObject) { Text(stringResource(R.string.local_clear_object)) }
                         } else if (local.mask.strokes.isEmpty()) {
                             Text(
-                                stringResource(if (local.mask.type == MaskType.SUBJECT) R.string.local_hint_subject else R.string.local_hint_brush),
+                                stringResource(when {
+                                    local.mask.type == MaskType.SUBJECT -> R.string.local_hint_subject
+                                    regions.isNotEmpty() -> R.string.local_hint_region
+                                    else -> R.string.local_hint_brush
+                                }),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(bottom = 4.dp),
@@ -310,7 +344,7 @@ fun LocalPanel(
                             },
                         )
                     }
-                    BackgroundSection(local, onBackground)
+                    BackgroundSection(local, onBackground, onBackgroundImage, importingBackdrop, placing, onPlacing, onResetPlacement)
                     RangeSection(local.mask, onShape, onChangeFinished, picking, onPicking)
                 }
                 val ids = when (activeSection) {
@@ -350,7 +384,20 @@ private fun formatLocal(spec: LocalParamSpec, value: Float): String {
 /** Cuts the photo out along the mask: outside it, transparency or a color. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun BackgroundSection(local: LocalAdjustment, onBackground: (Background, Int?) -> Unit) {
+private fun BackgroundSection(
+    local: LocalAdjustment,
+    onBackground: (Background, Int?) -> Unit,
+    onBackgroundImage: (Uri) -> Unit,
+    importing: Boolean,
+    placing: PlaceTarget?,
+    onPlacing: (PlaceTarget?) -> Unit,
+    onResetPlacement: (PlaceTarget) -> Unit,
+) {
+    // The system photo picker: no permission needed, and the picture is copied into the app.
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) onBackgroundImage(uri)
+    }
+    fun pickPhoto() = pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
     Text(
         stringResource(R.string.background_title),
         style = MaterialTheme.typography.labelLarge,
@@ -360,7 +407,10 @@ private fun BackgroundSection(local: LocalAdjustment, onBackground: (Background,
         for (b in Background.entries) {
             FilterChip(
                 selected = local.background == b,
-                onClick = { onBackground(b, null) },
+                onClick = {
+                    // A photo background needs a picture: the first time, choose one.
+                    if (b == Background.IMAGE && local.backgroundImage == null) pickPhoto() else onBackground(b, null)
+                },
                 label = { Text(stringResource(backgroundLabel(b))) },
             )
         }
@@ -373,13 +423,73 @@ private fun BackgroundSection(local: LocalAdjustment, onBackground: (Background,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Background.COLOR -> ColorRow(local.backgroundColor) { onBackground(Background.COLOR, it) }
+        Background.IMAGE -> Column {
+            Text(
+                stringResource(R.string.background_image_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            AssistChip(
+                onClick = { pickPhoto() },
+                enabled = !importing,
+                label = { Text(stringResource(R.string.background_image_change)) },
+                leadingIcon = { Icon(Icons.Outlined.Image, contentDescription = null, Modifier.size(18.dp)) },
+            )
+        }
     }
+    if (importing) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 4.dp))
+    if (local.background != Background.KEEP) PlacementSection(local, placing, onPlacing, onResetPlacement)
+}
+
+/**
+ * Moving the cut-out subject, or the picture behind it, with gestures on the photo: one finger
+ * moves it, two fingers also resize and turn it.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PlacementSection(
+    local: LocalAdjustment,
+    placing: PlaceTarget?,
+    onPlacing: (PlaceTarget?) -> Unit,
+    onResetPlacement: (PlaceTarget) -> Unit,
+) {
+    val targets = if (local.background == Background.IMAGE) PlaceTarget.entries else listOf(PlaceTarget.SUBJECT)
+    val active = placing?.takeIf { it in targets }
+    Text(
+        stringResource(R.string.place_title),
+        style = MaterialTheme.typography.labelLarge,
+        modifier = Modifier.padding(top = 8.dp),
+    )
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (t in targets) {
+            FilterChip(
+                selected = active == t,
+                onClick = { onPlacing(if (active == t) null else t) },
+                label = { Text(stringResource(if (t == PlaceTarget.SUBJECT) R.string.place_subject else R.string.place_background)) },
+                leadingIcon = { Icon(Icons.Outlined.OpenWith, contentDescription = null, Modifier.size(18.dp)) },
+            )
+        }
+        val moved = active != null &&
+            !(if (active == PlaceTarget.SUBJECT) local.subjectPlacement else local.backgroundPlacement).isIdentity
+        if (moved) {
+            AssistChip(
+                onClick = { onResetPlacement(active!!) },
+                label = { Text(stringResource(R.string.place_reset)) },
+            )
+        }
+    }
+    Text(
+        stringResource(if (active != null) R.string.place_hint_active else R.string.place_hint),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 private fun backgroundLabel(b: Background): Int = when (b) {
     Background.KEEP -> R.string.background_keep
     Background.TRANSPARENT -> R.string.background_transparent
     Background.COLOR -> R.string.background_color
+    Background.IMAGE -> R.string.background_image
 }
 
 /** Narrows the mask to a brightness or color range; the color comes from a tap on the photo. */
@@ -494,6 +604,8 @@ private fun maskName(type: MaskType): Int = when (type) {
     MaskType.FULL -> R.string.local_full_n
     MaskType.SUBJECT -> R.string.local_subject_n
     MaskType.SKY -> R.string.local_sky_n
+    MaskType.PEOPLE -> R.string.local_people_n
+    MaskType.LANDSCAPE -> R.string.local_landscape_n
 }
 
 private fun addLabel(type: MaskType): Int = when (type) {
@@ -503,6 +615,37 @@ private fun addLabel(type: MaskType): Int = when (type) {
     MaskType.FULL -> R.string.local_add_full
     MaskType.SUBJECT -> R.string.local_add_subject
     MaskType.SKY -> R.string.local_add_sky
+    MaskType.PEOPLE -> R.string.local_add_people
+    MaskType.LANDSCAPE -> R.string.local_add_landscape
+}
+
+private fun regionName(region: SceneRegion): Int = when (region) {
+    SceneRegion.FACE_SKIN -> R.string.region_face_skin
+    SceneRegion.BODY_SKIN -> R.string.region_body_skin
+    SceneRegion.HAIR -> R.string.region_hair
+    SceneRegion.CLOTHES -> R.string.region_clothes
+    SceneRegion.EYES -> R.string.region_eyes
+    SceneRegion.IRISES -> R.string.region_irises
+    SceneRegion.EYEBROWS -> R.string.region_eyebrows
+    SceneRegion.LIPS -> R.string.region_lips
+    SceneRegion.TEETH -> R.string.region_teeth
+    SceneRegion.WATER -> R.string.region_water
+    SceneRegion.VEGETATION -> R.string.region_vegetation
+    SceneRegion.MOUNTAINS -> R.string.region_mountains
+    SceneRegion.ARCHITECTURE -> R.string.region_architecture
+    SceneRegion.NATURAL_GROUND -> R.string.region_natural_ground
+    SceneRegion.ARTIFICIAL_GROUND -> R.string.region_artificial_ground
+}
+
+/** What a people or landscape mask selects, one chip each; one is chosen. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun RegionPicker(regions: List<SceneRegion>, selected: SceneRegion?, onPick: (SceneRegion) -> Unit) {
+    FlowRow(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (region in regions) {
+            FilterChip(selected = region == selected, onClick = { onPick(region) }, label = { Text(stringResource(regionName(region))) })
+        }
+    }
 }
 
 /** Keep the component picker collapsed until a combination operation is requested. */

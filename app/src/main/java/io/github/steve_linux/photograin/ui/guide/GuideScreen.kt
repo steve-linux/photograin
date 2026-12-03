@@ -80,15 +80,24 @@ private val TOPICS = listOf(
 
 private const val INLINE_ICON = "icon"
 
+/** Lessons shown on the start screen, as (icon, topic title): the tools people look for first. */
+fun guideHighlights(): List<Pair<ImageVector, Int>> {
+    val picked = listOf(
+        R.string.guide_light_title, R.string.guide_color_title, R.string.guide_local_title,
+        R.string.guide_heal_title, R.string.guide_crop_title, R.string.guide_decor_title,
+    )
+    return picked.mapNotNull { title -> TOPICS.firstOrNull { it.title == title }?.let { it.icon to it.title } }
+}
+
 /** The guide topic that explains [tool]; [healing] picks spot healing over masks in the Local tool. */
 fun guideTopicFor(tool: ToolGroup, healing: Boolean): Int = when (tool) {
     ToolGroup.LOOK -> R.string.guide_look_title
     ToolGroup.LIGHT -> R.string.guide_light_title
     ToolGroup.COLOR -> R.string.guide_color_title
     ToolGroup.DETAIL -> R.string.guide_detail_title
-    ToolGroup.EFFECTS -> R.string.guide_decor_title
+    ToolGroup.EFFECTS, ToolGroup.DECOR -> R.string.guide_decor_title
     ToolGroup.LOCAL -> if (healing) R.string.guide_heal_title else R.string.guide_local_title
-    ToolGroup.CROP -> R.string.guide_crop_title
+    ToolGroup.CROP, ToolGroup.OPTICS -> R.string.guide_crop_title
 }
 
 /**

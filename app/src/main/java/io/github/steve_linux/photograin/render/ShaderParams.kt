@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.steve_linux.photograin.render
 
+import io.github.steve_linux.photograin.math.Affine
 import io.github.steve_linux.photograin.model.Adjustments
 import io.github.steve_linux.photograin.model.Background
 import io.github.steve_linux.photograin.model.ColorProfile
@@ -8,6 +9,8 @@ import io.github.steve_linux.photograin.model.HslBand
 import io.github.steve_linux.photograin.model.LocalAdjustment
 import io.github.steve_linux.photograin.model.MaskRange
 import io.github.steve_linux.photograin.model.MaskType
+import io.github.steve_linux.photograin.model.Placement
+import io.github.steve_linux.photograin.model.PointColor
 import io.github.steve_linux.photograin.model.Mat3
 import io.github.steve_linux.photograin.model.RangeType
 import kotlin.math.ceil
@@ -68,6 +71,34 @@ object ShaderParams {
         return out
     }
 
+    /**
+     * Point colors packed for the shader: per point, the sample (hue, saturation, value, range)
+     * in [samples] and the shifts (hue in turns, saturation, luminance) in [shifts]. Points that
+     * change nothing are left out, except the one whose range is [shown] (its packed index, or -1).
+     */
+    class PointColorUniforms(val count: Int, val samples: FloatArray, val shifts: FloatArray, val shown: Int)
+
+    fun pointColorUniforms(points: List<PointColor>, show: Int = -1): PointColorUniforms {
+        val samples = FloatArray(PointColor.MAX * 4)
+        val shifts = FloatArray(PointColor.MAX * 3)
+        var n = 0
+        var shown = -1
+        for ((index, p) in points.withIndex()) {
+            if (n == PointColor.MAX) break
+            if (p.isNeutral && index != show) continue
+            if (index == show) shown = n
+            samples[n * 4] = p.hue
+            samples[n * 4 + 1] = p.saturation
+            samples[n * 4 + 2] = p.value
+            samples[n * 4 + 3] = p.range.coerceIn(0f, 1f)
+            shifts[n * 3] = p.hueShift.coerceIn(-1f, 1f) * PointColor.HUE_DEGREES / 360f
+            shifts[n * 3 + 1] = p.saturationShift.coerceIn(-1f, 1f)
+            shifts[n * 3 + 2] = p.luminanceShift.coerceIn(-1f, 1f)
+            n++
+        }
+        return PointColorUniforms(n, samples, shifts, shown)
+    }
+
     /** Geometry, ranges and per-mask adjustments packed for the color shader. */
     class MaskUniforms(
         val count: Int,
@@ -100,7 +131,7 @@ object ShaderParams {
                 MaskType.LINEAR -> 0f
                 MaskType.RADIAL -> 1f
                 // A subject mask is a brush mask seeded with the model's result.
-                MaskType.BRUSH, MaskType.SUBJECT, MaskType.SKY -> 2f
+                MaskType.BRUSH, MaskType.SUBJECT, MaskType.SKY, MaskType.PEOPLE, MaskType.LANDSCAPE -> 2f
                 MaskType.FULL -> 3f
             }
             // A brush mask is drawn into the layer of the brush texture matching its index.
@@ -144,5 +175,34 @@ object ShaderParams {
             ColorProfile.SRGB.encode(linear[2]).toFloat(),
             1f,
         )
+    }
+
+    /**
+     * How the shader samples a backdrop of [backdropWidth] x [backdropHeight] behind an output
+     * of [outputWidth] x [outputHeight]: offset (x, y) and scale (z, w) around the centre, so
+     * the picture fills the whole frame without stretching and is cropped evenly ("cover").
+     */
+    fun backdropMap(outputWidth: Int, outputHeight: Int, backdropWidth: Int, backdropHeight: Int): FloatArray {
+        val out = outputWidth.toFloat() / max(1, outputHeight)
+        val pic = backdropWidth.toFloat() / max(1, backdropHeight)
+        return if (pic > out) floatArrayOf(0f, 0f, out / pic, 1f) else floatArrayOf(0f, 0f, 1f, pic / out)
+    }
+
+    /**
+     * Output position (0..1) -> backdrop UV: the "cover" fit of [backdropMap], after undoing
+     * where [placement] moved the picture in the frame.
+     */
+    fun backdropUv(
+        outputWidth: Int, outputHeight: Int, backdropWidth: Int, backdropHeight: Int, placement: Placement,
+    ): Affine {
+        val map = backdropMap(outputWidth, outputHeight, backdropWidth, backdropHeight)
+        val w = max(1, outputWidth).toDouble()
+        val h = max(1, outputHeight).toDouble()
+        return Affine.scale(w, h)
+            .then(placement.toFrame(w, h).inverse())
+            .then(Affine.scale(1 / w, 1 / h))
+            .then(Affine.translate(-0.5, -0.5))
+            .then(Affine.scale(map[2].toDouble(), map[3].toDouble()))
+            .then(Affine.translate(0.5 + map[0], 0.5 + map[1]))
     }
 }

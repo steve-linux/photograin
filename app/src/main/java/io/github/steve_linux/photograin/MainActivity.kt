@@ -122,14 +122,15 @@ class MainActivity : ComponentActivity() {
                         },
                         onBatch = { multiPicker.launch(OPEN_TYPES) },
                         onHdr = { hdrPicker.launch(OPEN_TYPES) },
+                        onBatchPhotos = { uris -> batch.start(uris) },
                         showTip = showTip,
                         onDismissTip = {
                             prefs.presetTipDismissed = true
                             showTip = false
                         },
                         onSettings = { showSettings = true },
-                        onGuide = {
-                            guideFocus = null
+                        onGuide = { topic ->
+                            guideFocus = topic
                             showGuide = true
                         },
                     )
