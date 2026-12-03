@@ -462,6 +462,7 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                         selectingObject = state.selectingObject,
                         onClearObject = viewModel::clearObject,
                         onRemoveBackground = viewModel::removeBackground,
+                        onBlurBackground = viewModel::blurBackground,
                         onBackground = viewModel::setMaskBackground,
                         onBackgroundImage = viewModel::setMaskBackgroundImage,
                         importingBackdrop = state.importingBackdrop,
