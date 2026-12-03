@@ -63,6 +63,7 @@ internal fun MonochromePanel(mix: MonochromeMix, onChange: (MonochromeMix) -> Un
                 onChange = { onChange(mix.withBand(band, it)) },
                 onChangeFinished = onCommit,
                 onReset = { onChange(mix.withBand(band, 0f)); onCommit() },
+                gradient = SliderGradients.luminance,
             )
             TextButton(
                 enabled = HslBand.entries.any { mix[it] != 0f },
