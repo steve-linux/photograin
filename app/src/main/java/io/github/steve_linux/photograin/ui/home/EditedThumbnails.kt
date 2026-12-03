@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.util.Log
 import android.util.LruCache
+import io.github.steve_linux.photograin.data.Backdrops
 import io.github.steve_linux.photograin.data.ImageLoader
 import io.github.steve_linux.photograin.data.LookLibrary
 import io.github.steve_linux.photograin.data.ObjectRemover
@@ -45,13 +46,19 @@ object EditedThumbnails {
             try {
                 val base = ImageLoader.baseOrientation(context, uri)
                 val lut = edit.adjustments.look.lutId?.let { LookLibrary(context).loadLut(it) }
-                RegionSource.open(context, uri).use {
-                    val subjects = SubjectSegmenter.forEdit(context, it, base, edit)
-                    Exporter.render(
-                        it, base, edit, lut, size, ColorProfile.SRGB, subjects = subjects, inpaint = ObjectRemover.with(context),
-                        lensCorrection = if (edit.correctLens) LensProfiles.read(context, uri) else null,
-                    ) {}
-                }.also { cache.put(key, it) }
+                val backdrop = Backdrops.forEdit(context, edit, size)
+                try {
+                    RegionSource.open(context, uri).use {
+                        val subjects = SubjectSegmenter.forEdit(context, it, base, edit)
+                        Exporter.render(
+                            it, base, edit, lut, size, ColorProfile.SRGB, subjects = subjects, inpaint = ObjectRemover.with(context),
+                            lensCorrection = if (edit.correctLens) LensProfiles.read(context, uri) else null,
+                            backdrop = backdrop,
+                        ) {}
+                    }.also { cache.put(key, it) }
+                } finally {
+                    backdrop?.recycle()
+                }
             } catch (e: Exception) {
                 Log.w(TAG, "Cannot render $uri", e)
                 null

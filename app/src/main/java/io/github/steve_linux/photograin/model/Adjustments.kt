@@ -61,7 +61,7 @@ data class Look(
     val isActive get() = lutId != null && amount > 0f
 }
 
-enum class ToolGroup { LOOK, LIGHT, COLOR, DETAIL, EFFECTS, LOCAL, CROP, OPTICS }
+enum class ToolGroup { LOOK, LIGHT, COLOR, DETAIL, EFFECTS, LOCAL, CROP, OPTICS, DECOR }
 
 /** Describes one slider: its range, default and how it reads/writes [Adjustments]. */
 class ParamSpec(

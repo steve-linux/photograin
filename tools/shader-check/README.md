@@ -2,7 +2,7 @@
 
 Compiles the app's GLSL ES 3.00 shaders (`render/Shaders.kt`) in WebGL2 through headless
 Chromium, and renders a few small images through the color shader to check Point Color and
-chromatic aberration removal. No Android device or SDK needed.
+chromatic aberration removal, and a photo behind a cutout. No Android device or SDK needed.
 
 ```sh
 python3 tools/shader-check/extract.py app/src/main/java/io/github/steve_linux/photograin/render/Shaders.kt /tmp/shaders.json

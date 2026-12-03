@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.steve_linux.photograin.render
 
+import io.github.steve_linux.photograin.math.Affine
 import io.github.steve_linux.photograin.model.Adjustments
 import io.github.steve_linux.photograin.model.Background
 import io.github.steve_linux.photograin.model.ColorProfile
@@ -8,6 +9,7 @@ import io.github.steve_linux.photograin.model.HslBand
 import io.github.steve_linux.photograin.model.LocalAdjustment
 import io.github.steve_linux.photograin.model.MaskRange
 import io.github.steve_linux.photograin.model.MaskType
+import io.github.steve_linux.photograin.model.Placement
 import io.github.steve_linux.photograin.model.PointColor
 import io.github.steve_linux.photograin.model.Mat3
 import io.github.steve_linux.photograin.model.RangeType
@@ -173,5 +175,34 @@ object ShaderParams {
             ColorProfile.SRGB.encode(linear[2]).toFloat(),
             1f,
         )
+    }
+
+    /**
+     * How the shader samples a backdrop of [backdropWidth] x [backdropHeight] behind an output
+     * of [outputWidth] x [outputHeight]: offset (x, y) and scale (z, w) around the centre, so
+     * the picture fills the whole frame without stretching and is cropped evenly ("cover").
+     */
+    fun backdropMap(outputWidth: Int, outputHeight: Int, backdropWidth: Int, backdropHeight: Int): FloatArray {
+        val out = outputWidth.toFloat() / max(1, outputHeight)
+        val pic = backdropWidth.toFloat() / max(1, backdropHeight)
+        return if (pic > out) floatArrayOf(0f, 0f, out / pic, 1f) else floatArrayOf(0f, 0f, 1f, pic / out)
+    }
+
+    /**
+     * Output position (0..1) -> backdrop UV: the "cover" fit of [backdropMap], after undoing
+     * where [placement] moved the picture in the frame.
+     */
+    fun backdropUv(
+        outputWidth: Int, outputHeight: Int, backdropWidth: Int, backdropHeight: Int, placement: Placement,
+    ): Affine {
+        val map = backdropMap(outputWidth, outputHeight, backdropWidth, backdropHeight)
+        val w = max(1, outputWidth).toDouble()
+        val h = max(1, outputHeight).toDouble()
+        return Affine.scale(w, h)
+            .then(placement.toFrame(w, h).inverse())
+            .then(Affine.scale(1 / w, 1 / h))
+            .then(Affine.translate(-0.5, -0.5))
+            .then(Affine.scale(map[2].toDouble(), map[3].toDouble()))
+            .then(Affine.translate(0.5 + map[0], 0.5 + map[1]))
     }
 }

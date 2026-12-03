@@ -234,6 +234,14 @@ uniform int uShowMask;
 // (working space, sRGB curve) when uCutoutFill.a is 1, or transparent when it is 0.
 uniform int uCutout;
 uniform vec4 uCutoutFill;
+// A picture behind the cutout instead: sampled at uBackdropUv * pos, which fills the frame like
+// "cover" before the picture is moved, and turned from sRGB into the working space by uBackdropM.
+// Where a moved picture leaves the frame uncovered it is black.
+uniform bool uBackdropOn;
+uniform sampler2D uBackdrop;
+uniform mat3 uBackdropUv;
+uniform bool uBackdropConvert;
+uniform mat3 uBackdropM;
 
 // Pixels left of this x (0..1 in the output) show the original. -1 disables comparison.
 uniform float uCompare;
@@ -716,8 +724,16 @@ void main() {
     bool original = pos.x < uCompare;
     vec3 rgb = original ? src.rgb : process(src.rgb, pos);
     // How much of the photo the cutout keeps; the original side of the comparison keeps it all.
-    float keep = uCutout >= 0 && !original ? maskWeight(uCutout, pos, src.rgb) : 1.0;
-    if (uCutoutFill.a > 0.5) {
+    // A moved subject leaves part of the frame without photo (alpha 0): the background shows there.
+    float keep = uCutout >= 0 && !original ? maskWeight(uCutout, pos, src.rgb) * src.a : 1.0;
+    if (uBackdropOn && uCutout >= 0) {
+        vec2 bu = (uBackdropUv * vec3(pos, 1.0)).xy;
+        vec3 b = texture(uBackdrop, bu).rgb;
+        if (any(lessThan(bu, vec2(0.0))) || any(greaterThan(bu, vec2(1.0)))) b = vec3(0.0);
+        if (uBackdropConvert) b = toSrgb(clamp(uBackdropM * toLinear(b), 0.0, 1.0));
+        rgb = mix(b, rgb, keep);
+        keep = 1.0;
+    } else if (uCutoutFill.a > 0.5) {
         rgb = mix(uCutoutFill.rgb, rgb, keep);
         keep = 1.0;
     }
