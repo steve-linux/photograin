@@ -63,6 +63,7 @@ import androidx.compose.material.icons.outlined.AddPhotoAlternate
 import androidx.compose.material.icons.outlined.Compare
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.HdrStrong
 import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Settings
@@ -111,6 +112,7 @@ import androidx.compose.ui.unit.em
 import io.github.steve_linux.photograin.R
 import io.github.steve_linux.photograin.model.PhotoLibraryQuery
 import io.github.steve_linux.photograin.model.EditState
+import io.github.steve_linux.photograin.data.HdrMerger
 import io.github.steve_linux.photograin.data.ImageLoader
 import io.github.steve_linux.photograin.data.Preferences
 import io.github.steve_linux.photograin.data.RecipeStore
@@ -134,6 +136,7 @@ fun HomeScreen(
     onOpen: (uri: Uri, version: Int) -> Unit,
     onQuickAction: (QuickAction) -> Unit,
     onBatch: () -> Unit,
+    onHdr: () -> Unit,
     onBatchPhotos: (List<Uri>) -> Unit,
     showTip: Boolean,
     onDismissTip: () -> Unit,
@@ -188,6 +191,13 @@ fun HomeScreen(
                                     leadingIcon = { Icon(Icons.Outlined.Collections, contentDescription = null) },
                                     onClick = { menu = false; onBatch() },
                                 )
+                                if (HdrMerger.available) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.home_hdr)) },
+                                        leadingIcon = { Icon(Icons.Outlined.HdrStrong, contentDescription = null) },
+                                        onClick = { menu = false; onHdr() },
+                                    )
+                                }
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.guide_title)) },
                                     leadingIcon = { Icon(Icons.AutoMirrored.Outlined.HelpOutline, contentDescription = null) },
