@@ -22,6 +22,10 @@ Editor fotografico non distruttivo per Android, libero (GPL-3.0-or-later) e pens
   tocco per pupilla (il cerchio si adatta da solo al rosso).
 - **Confronto prima/dopo**: tieni premuto sulla foto, oppure vista divisa con cursore.
 - **Copia/incolla** delle regolazioni tra foto.
+- **Interfaccia in stile Lightroom**: grigi neutri e un solo accento blu in tutta l'app; cursori con pallino
+  bianco e tracce colorate per temperatura, tinta, saturazione, miscelatore colori e color grading;
+  annulla e ripeti sempre a vista; ogni pannello ha il suo pulsante Ripristina, e dal menu ⋮ si ripristinano
+  le sole regolazioni (il ritaglio resta), tutto, o la modifica com'era all'apertura.
 - **Esportazione a piena risoluzione**, elaborata a tasselli per foto più grandi del limite della GPU;
   JPEG, PNG, WebP, AVIF, JPEG XL e TIFF a 16 bit per canale; scegli quali dati EXIF mantenere
   (data, fotocamera, impostazioni, autore, posizione), con il GPS rimosso per impostazione predefinita.
@@ -44,7 +48,9 @@ Editor fotografico non distruttivo per Android, libero (GPL-3.0-or-later) e pens
   ([U²-Net](https://github.com/xuebinqin/U-2-Net), versione leggera, eseguito da ncnn sul telefono)
   e si rifinisce col pennello; con un tocco sulla foto seleziona invece l'oggetto toccato
   ([MobileSAM](https://github.com/ChaoningZhang/MobileSAM)). Serve per regolare solo il soggetto o solo lo sfondo, oppure per
-  rimuovere lo sfondo: trasparente (PNG, WebP) o a tinta unita. Funziona anche nell'elaborazione
+  rimuovere lo sfondo: trasparente (PNG, WebP), a tinta unita o sostituito da un'altra foto, che
+  riempie la cornice dietro al soggetto. Soggetto e foto di sfondo si spostano, ridimensionano e
+  ruotano con le dita, in Posizione. Funziona anche nell'elaborazione
   in serie, dove ogni foto trova il proprio soggetto. Nessuna connessione. Per bordi più fini si
   può importare dalle Impostazioni il pacchetto [IS-Net](https://github.com/xuebinqin/DIS) (88 MB),
   scaricato col browser dalle [release](https://github.com/steve-linux/photograin/releases/tag/models-1).
@@ -63,8 +69,13 @@ Editor fotografico non distruttivo per Android, libero (GPL-3.0-or-later) e pens
 - **Impostazioni**: le foto si salvano in `Immagini/Photograin` (o in una cartella a scelta, o chiedendo
   ogni volta), con nome originale o data e ora; formato, qualità, dimensione, profilo colore e dati
   EXIF/GPS predefiniti; tema chiaro, scuro o di sistema; lingua.
-- **Nessun permesso** richiesto: si apre tramite le finestre di sistema e si salva in `Immagini`
-  tramite MediaStore (da Android 10) o nella cartella scelta.
+- **Schermata iniziale in stile Lightroom**: schede Home (continua a modificare, strumenti rapidi,
+  ultime foto del telefono), Libreria (tutte le modifiche, con ricerca, filtri e confronto) e Galleria
+  (le foto del telefono per giorno e per album, con selezione multipla per la modifica in serie);
+  il pulsante + apre una foto da ovunque.
+- **Un solo permesso, facoltativo**: leggere le foto del telefono, chiesto solo aprendo la Galleria
+  (da Android 14 si possono condividere solo alcune foto). Senza, si apre tramite le finestre di
+  sistema come sempre, e si salva in `Immagini` tramite MediaStore (da Android 10) o nella cartella scelta.
 
 ## Architettura
 

@@ -32,6 +32,7 @@
     <string name="tool_color">Color</string>
     <string name="tool_detail">Detail</string>
     <string name="tool_effects">Effects</string>
+    <string name="tool_decor">Graphics</string>
     <string name="tool_crop">Crop</string>
 
     <string name="param_exposure">Exposure</string>
@@ -376,7 +377,7 @@
     <string name="font_casual">Casual</string>
     <string name="font_serif_mono">Typewriter</string>
     <string name="guide_decor_title">Frames and text</string>
-    <string name="guide_decor_body">In Effects, Frame adds a border around the photo, or a polaroid with room for a caption. Text adds captions, dates or a signature: drag them on the photo to place them, and pick size, font and color. In Shapes you add lines, arrows, rectangles and ellipses. A text with Repeat as watermark covers the whole photo, see-through and slanted.</string>
+    <string name="guide_decor_body">In Graphics, Frame adds a border around the photo, or a polaroid with room for a caption. Text adds captions, dates or a signature: drag them on the photo to place them, and pick size, font and color. In Shapes you add lines, arrows, rectangles and ellipses. A text with Repeat as watermark covers the whole photo, see-through and slanted.</string>
     <string name="local_add_full">Whole photo</string>
     <string name="local_full_n">Whole photo %1$d</string>
     <string name="local_add_subject">Subject</string>
@@ -547,4 +548,81 @@
     <string name="preset_copy_name">Copy of %1$s</string>
     <string name="preset_delete_hint">Delete this saved preset? Existing photo edits will stay unchanged.</string>
     <string name="msg_preset_failed">Could not save the preset library. Existing presets were kept.</string>
+    <!-- Point Color -->
+    <string name="panel_point_color">Point color</string>
+    <string name="point_color_pick">Pick color</string>
+    <string name="point_color_hint">Tap a color on the photo to add it, then shift its hue, saturation and luminance.</string>
+    <string name="point_color_full">You can pick up to 8 colors. Delete one to pick another.</string>
+    <string name="point_color_show_range">Show range</string>
+    <string name="point_color_delete">Delete this color</string>
+    <string name="point_color_range">Range</string>
+    <string name="point_color_swatch">Picked color</string>
+    <string name="help_point_color_range">How many similar colors are changed with the one picked. Turn on Show range to see what is reached: the rest of the photo turns gray.</string>
+    <!-- Optics -->
+    <string name="optics_remove_ca">Remove chromatic aberration</string>
+    <string name="optics_distortion">Distortion</string>
+    <string name="optics_vignetting">Vignetting</string>
+    <string name="help_optics_distortion">Straightens lines bent by the lens. Move right when straight lines bulge outward (barrel, common with wide angles), left when they curve inward (pincushion).</string>
+    <string name="help_optics_vignetting">Evens out light the lens loses toward the corners. Move right to brighten dark corners, left to darken them.</string>
+    <!-- Parametric curve -->
+    <string name="curve_parametric">Parametric</string>
+    <string name="curve_highlights">Highlights</string>
+    <string name="curve_lights">Lights</string>
+    <string name="curve_darks">Darks</string>
+    <string name="curve_shadows">Shadows</string>
+    <!-- Flags -->
+    <string name="photo_flag">Flag</string>
+    <string name="photo_flag_pick">Picked</string>
+    <string name="photo_flag_reject">Rejected</string>
+    <string name="library_flag_all">All flags</string>
+    <string name="library_flag_picked">Picked</string>
+    <string name="library_flag_unflagged">Unflagged</string>
+    <string name="library_flag_rejected">Rejected</string>
+    <string name="reset_menu">Reset…</string>
+    <string name="reset_title">Reset</string>
+    <string name="reset_adjustments">Adjustments</string>
+    <string name="reset_adjustments_summary">Every edit goes back to default; the crop stays.</string>
+    <string name="reset_all_summary">Every edit, crop included, goes back to the original photo.</string>
+    <string name="reset_to_open">To open</string>
+    <string name="reset_to_open_summary">Back to the edit as it was when you opened the photo.</string>
+    <string name="reset_panel">Reset %1$s</string>
+    <string name="reset_undo_hint">You can always undo a reset.</string>
+    <string name="background_image">Photo</string>
+    <string name="background_image_hint">The photo fills the frame behind the subject, cropped evenly to fit.</string>
+    <string name="background_image_change">Choose another photo</string>
+    <string name="place_title">Position</string>
+    <string name="place_subject">Move subject</string>
+    <string name="place_background">Move background</string>
+    <string name="place_reset">Reset position</string>
+    <string name="place_hint">Choose what to move, then drag it on the photo.</string>
+    <string name="place_hint_active">Drag with one finger to move it. With two fingers, pinch to resize it and twist to turn it.</string>
+    <string name="msg_backdrop_failed">Cannot read that photo</string>
+    <string name="home_tab_home">Home</string>
+    <string name="home_tab_library">Library</string>
+    <string name="home_tab_gallery">Gallery</string>
+    <string name="home_continue">Continue editing</string>
+    <string name="home_from_phone">On this phone</string>
+    <string name="home_see_all">See all</string>
+    <string name="home_gallery_title">Your phone\'s photos, here</string>
+    <string name="home_gallery_body">Open the Gallery to browse them by day and edit one with a tap.</string>
+    <string name="library_none_title">No edits yet</string>
+    <string name="library_none_body">Photos you edit appear here, with their versions, ratings and flags. The original is never changed.</string>
+    <string name="gallery_access_title">See your photos here</string>
+    <string name="gallery_access_body">Allow Photograin to read your photos to browse them by day and album and open one with a tap. Nothing leaves the phone. You can also open photos one at a time without giving access.</string>
+    <string name="gallery_access_denied">Access was not given. You can allow it in the app\'s settings, or keep opening photos one at a time.</string>
+    <string name="gallery_allow">Allow access</string>
+    <string name="gallery_ask_again">Ask again</string>
+    <string name="gallery_open_settings">Open settings</string>
+    <string name="gallery_use_picker">Open a photo without access</string>
+    <string name="gallery_partial">You shared only some photos.</string>
+    <string name="gallery_choose_more">Choose more</string>
+    <string name="gallery_all">All</string>
+    <string name="gallery_empty">No photos here.</string>
+    <string name="gallery_today">Today</string>
+    <string name="gallery_yesterday">Yesterday</string>
+    <string name="gallery_edit_together">Edit together</string>
+    <plurals name="gallery_selected">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
 </resources>

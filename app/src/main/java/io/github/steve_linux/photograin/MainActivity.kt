@@ -101,6 +101,7 @@ class MainActivity : ComponentActivity() {
                             picker.launch(OPEN_TYPES)
                         },
                         onBatch = { multiPicker.launch(OPEN_TYPES) },
+                        onBatchPhotos = { uris -> batch.start(uris) },
                         showTip = showTip,
                         onDismissTip = {
                             prefs.presetTipDismissed = true
