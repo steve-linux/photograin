@@ -87,6 +87,7 @@ private val LIBRARIES = listOf(
     "MI-GAN (Picsart AI Research)" to "MIT",
     "MobileSAM (Segment Anything)" to "Apache-2.0",
     "IS-Net (DIS), model pack" to "Apache-2.0",
+    "SCUNet (AI noise reduction), model pack" to "Apache-2.0",
     "AndroidX, Jetpack Compose, Material" to "Apache-2.0",
     "Kotlin, kotlinx.coroutines, kotlinx.serialization" to "Apache-2.0",
     "Source Sans 3" to "SIL Open Font License 1.1",
@@ -304,15 +305,26 @@ private fun ModelsSection() {
     for (pack in ModelPack.all) {
         val isInstalled = installed?.contains(pack.id) == true
         val size = String.format(Locale.getDefault(), "%.0f MB", pack.bytes / 1e6)
+        val (title, description) = when (pack) {
+            ModelPack.DENOISE -> R.string.settings_model_denoise to R.string.settings_model_denoise_desc
+            else -> R.string.settings_model_isnet to R.string.settings_model_isnet_desc
+        }
         InfoRow(
-            title = stringResource(R.string.settings_model_isnet),
+            title = stringResource(title),
             subtitle = if (isInstalled) {
                 stringResource(R.string.settings_model_installed)
             } else {
-                stringResource(R.string.settings_model_isnet_desc, size)
+                stringResource(description, size)
             },
         )
         Row(Modifier.padding(horizontal = 16.dp)) {
+            if (!isInstalled) {
+                // Opened in the browser, which downloads the file: the app itself never goes online.
+                OutlinedButton(onClick = { open(context, Intent(Intent.ACTION_VIEW, Uri.parse(pack.downloadUrl))) }) {
+                    Text(stringResource(R.string.settings_model_download))
+                }
+                Spacer(Modifier.width(8.dp))
+            }
             OutlinedButton(enabled = !importing, onClick = { picker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }) {
                 Text(stringResource(R.string.settings_model_import))
             }

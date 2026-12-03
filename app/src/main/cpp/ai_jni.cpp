@@ -1,20 +1,24 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // JNI glue between the AI models and io.github.steve_linux.photograin.data: upscaler for
 // AiUpscaler, segmenter for SubjectSegmenter, inpainter for ObjectRemover, selector for
-// ObjectSelector.
+// ObjectSelector, denoiser for AiDenoiser.
 #include <android/asset_manager_jni.h>
 #include <android/bitmap.h>
 #include <jni.h>
 
 #include <algorithm>
+#include <cmath>
 #include <string>
 #include <vector>
 
+#include "denoiser.h"
 #include "inpainter.h"
+#include "mat.h"
 #include "segmenter.h"
 #include "selector.h"
 #include "upscaler.h"
 
+using photograin::Denoiser;
 using photograin::Inpainter;
 using photograin::Segmenter;
 using photograin::Selector;
@@ -65,6 +69,68 @@ bool readModel(JNIEnv* env, jobject assetManager, jstring param, jstring model,
     bool read = readAsset(env, assets, param, paramData) && readAsset(env, assets, model, modelData);
     if (!read) throwIo(env, "Cannot read the model from the app");
     return read;
+}
+
+/** Locks an RGBA_8888 or RGBA_F16 [bitmap]; throws and returns null on failure. */
+uint8_t* lockAny(JNIEnv* env, jobject bitmap, AndroidBitmapInfo* info) {
+    void* pixels = nullptr;
+    if (AndroidBitmap_getInfo(env, bitmap, info) != ANDROID_BITMAP_RESULT_SUCCESS ||
+        (info->format != ANDROID_BITMAP_FORMAT_RGBA_8888 && info->format != ANDROID_BITMAP_FORMAT_RGBA_F16)) {
+        throwIo(env, "Expected an ARGB_8888 or RGBA_F16 bitmap");
+        return nullptr;
+    }
+    if (AndroidBitmap_lockPixels(env, bitmap, &pixels) != ANDROID_BITMAP_RESULT_SUCCESS) {
+        throwIo(env, "Cannot lock bitmap pixels");
+        return nullptr;
+    }
+    return static_cast<uint8_t*>(pixels);
+}
+
+/** The RGB of a locked bitmap as interleaved floats, 0..1 for 8 bits, as stored for half floats. */
+std::vector<float> toFloats(const uint8_t* pixels, const AndroidBitmapInfo& info) {
+    const int w = static_cast<int>(info.width), h = static_cast<int>(info.height);
+    std::vector<float> out(static_cast<size_t>(w) * h * 3);
+    for (int y = 0; y < h; y++) {
+        const uint8_t* row = pixels + static_cast<size_t>(y) * info.stride;
+        float* dst = out.data() + static_cast<size_t>(y) * w * 3;
+        if (info.format == ANDROID_BITMAP_FORMAT_RGBA_F16) {
+            const auto* half = reinterpret_cast<const unsigned short*>(row);
+            for (int x = 0; x < w; x++) {
+                for (int c = 0; c < 3; c++) dst[x * 3 + c] = ncnn::float16_to_float32(half[x * 4 + c]);
+            }
+        } else {
+            for (int x = 0; x < w; x++) {
+                for (int c = 0; c < 3; c++) dst[x * 3 + c] = row[x * 4 + c] / 255.f;
+            }
+        }
+    }
+    return out;
+}
+
+/** Writes interleaved RGB floats into a locked bitmap of the same size, keeping its alpha. */
+void fromFloats(const float* rgb, uint8_t* pixels, const AndroidBitmapInfo& info) {
+    const int w = static_cast<int>(info.width), h = static_cast<int>(info.height);
+    for (int y = 0; y < h; y++) {
+        uint8_t* row = pixels + static_cast<size_t>(y) * info.stride;
+        const float* src = rgb + static_cast<size_t>(y) * w * 3;
+        if (info.format == ANDROID_BITMAP_FORMAT_RGBA_F16) {
+            auto* half = reinterpret_cast<unsigned short*>(row);
+            for (int x = 0; x < w; x++) {
+                for (int c = 0; c < 3; c++) half[x * 4 + c] = ncnn::float32_to_float16(src[x * 3 + c]);
+            }
+        } else {
+            for (int x = 0; x < w; x++) {
+                for (int c = 0; c < 3; c++) {
+                    row[x * 4 + c] = static_cast<uint8_t>(std::lround(std::clamp(src[x * 3 + c], 0.f, 1.f) * 255.f));
+                }
+            }
+        }
+    }
+}
+
+/** Whether two locked bitmaps have the same size and format. */
+bool sameShape(const AndroidBitmapInfo& a, const AndroidBitmapInfo& b) {
+    return a.width == b.width && a.height == b.height && a.format == b.format;
 }
 
 }  // namespace
@@ -326,6 +392,109 @@ Java_io_github_steve_1linux_photograin_data_ObjectSelector_nativeSelect(
     jfloatArray out = env->NewFloatArray(static_cast<jsize>(mask.size()));
     if (out != nullptr) env->SetFloatArrayRegion(out, 0, static_cast<jsize>(mask.size()), mask.data());
     return out;
+}
+
+/** Loads SCUNet from the files of its model pack; returns a handle, or 0 after throwing. */
+JNIEXPORT jlong JNICALL
+Java_io_github_steve_1linux_photograin_data_AiDenoiser_nativeLoadFile(
+        JNIEnv* env, jobject, jstring param, jstring model, jboolean gpu) {
+    auto* denoiser = new Denoiser();
+    const char* paramPath = env->GetStringUTFChars(param, nullptr);
+    const char* modelPath = env->GetStringUTFChars(model, nullptr);
+    std::string error;
+    bool ok = denoiser->loadFiles(paramPath, modelPath, gpu, &error);
+    env->ReleaseStringUTFChars(param, paramPath);
+    env->ReleaseStringUTFChars(model, modelPath);
+    if (!ok) {
+        delete denoiser;
+        throwIo(env, error);
+        return 0;
+    }
+    return reinterpret_cast<jlong>(denoiser);
+}
+
+JNIEXPORT jboolean JNICALL
+Java_io_github_steve_1linux_photograin_data_AiDenoiser_nativeUsesGpu(JNIEnv*, jobject, jlong handle) {
+    return reinterpret_cast<Denoiser*>(handle)->gpu();
+}
+
+JNIEXPORT void JNICALL
+Java_io_github_steve_1linux_photograin_data_AiDenoiser_nativeFree(JNIEnv*, jobject, jlong handle) {
+    delete reinterpret_cast<Denoiser*>(handle);
+}
+
+/**
+ * Removes the noise of [input] into [output], a bitmap of the same size and format (ARGB_8888
+ * or RGBA_F16). [progress]'s step(done, total) is called after each tile; when it returns false
+ * the work stops and this returns false. Throws on failure.
+ */
+JNIEXPORT jboolean JNICALL
+Java_io_github_steve_1linux_photograin_data_AiDenoiser_nativeRun(
+        JNIEnv* env, jobject, jlong handle, jobject input, jobject output, jobject progress) {
+    jclass progressClass = env->GetObjectClass(progress);
+    jmethodID step = env->GetMethodID(progressClass, "step", "(II)Z");
+    if (step == nullptr) return JNI_FALSE;
+    AndroidBitmapInfo inInfo, outInfo;
+    uint8_t* in = lockAny(env, input, &inInfo);
+    if (in == nullptr) return JNI_FALSE;
+    std::vector<float> rgb = toFloats(in, inInfo);
+    AndroidBitmap_unlockPixels(env, input);
+
+    std::string error;
+    // No bitmap stays locked while the model runs: the callback goes back into Kotlin.
+    bool ok = reinterpret_cast<Denoiser*>(handle)->run(
+            rgb.data(), static_cast<int>(inInfo.width), static_cast<int>(inInfo.height), rgb.data(),
+            [&](int done, int total) {
+                if (env->ExceptionCheck()) return false;
+                return env->CallBooleanMethod(progress, step, done, total) == JNI_TRUE && !env->ExceptionCheck();
+            },
+            &error);
+    if (env->ExceptionCheck()) return JNI_FALSE;
+    if (!ok) {
+        if (!error.empty()) throwIo(env, error);
+        return JNI_FALSE;
+    }
+    uint8_t* out = lockAny(env, output, &outInfo);
+    if (out == nullptr) return JNI_FALSE;
+    if (!sameShape(inInfo, outInfo)) {
+        AndroidBitmap_unlockPixels(env, output);
+        throwIo(env, "Output bitmap does not match the input");
+        return JNI_FALSE;
+    }
+    fromFloats(rgb.data(), out, outInfo);
+    AndroidBitmap_unlockPixels(env, output);
+    return JNI_TRUE;
+}
+
+/**
+ * Writes [original] + ([denoised] - [original]) * [amount] into [output]; all three have the same
+ * size and format (ARGB_8888 or RGBA_F16), and [output] may be either of the others.
+ */
+JNIEXPORT void JNICALL
+Java_io_github_steve_1linux_photograin_data_AiDenoiser_nativeBlend(
+        JNIEnv* env, jobject, jobject original, jobject denoised, jobject output, jfloat amount) {
+    AndroidBitmapInfo aInfo, bInfo, oInfo;
+    uint8_t* a = lockAny(env, original, &aInfo);
+    if (a == nullptr) return;
+    std::vector<float> from = toFloats(a, aInfo);
+    AndroidBitmap_unlockPixels(env, original);
+    uint8_t* b = lockAny(env, denoised, &bInfo);
+    if (b == nullptr) return;
+    std::vector<float> to = toFloats(b, bInfo);
+    AndroidBitmap_unlockPixels(env, denoised);
+    if (!sameShape(aInfo, bInfo)) {
+        throwIo(env, "The bitmaps to blend do not match");
+        return;
+    }
+    for (size_t i = 0; i < from.size(); i++) from[i] += (to[i] - from[i]) * amount;
+    uint8_t* o = lockAny(env, output, &oInfo);
+    if (o == nullptr) return;
+    if (sameShape(aInfo, oInfo)) {
+        fromFloats(from.data(), o, oInfo);
+    } else {
+        throwIo(env, "Output bitmap does not match the input");
+    }
+    AndroidBitmap_unlockPixels(env, output);
 }
 
 }  // extern "C"

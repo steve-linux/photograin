@@ -87,6 +87,9 @@
 
     <string name="param_noise_reduction">Riduzione rumore</string>
     <string name="param_color_noise_reduction">Riduzione rumore colore</string>
+    <string name="param_ai_denoise">Riduzione rumore IA</string>
+    <string name="ai_denoise_missing">La riduzione rumore con l\'IA richiede il suo pacchetto: scarica photograin-denoise.zip col browser e importalo in Impostazioni → Modelli IA.</string>
+    <string name="ai_denoise_working">Riduzione rumore con l\'IA… %1$d%%</string>
     <string name="mode_basic">Base</string>
     <string name="optics_title">Ottica</string>
     <string name="optics_correct_lens">Correggi obiettivo</string>
@@ -222,7 +225,10 @@
     <string name="settings_models_download">Scarica i pacchetti di modelli</string>
     <string name="settings_model_isnet">Scontorno preciso (IS-Net)</string>
     <string name="settings_model_isnet_desc">Bordi più fini su capelli e pelo per la maschera Soggetto e Rimuovi sfondo. Più lento: fino a mezzo minuto per foto. %1$s</string>
+    <string name="settings_model_denoise">Riduzione rumore IA (SCUNet)</string>
+    <string name="settings_model_denoise_desc">Toglie il rumore delle foto scattate con poca luce mantenendo i dettagli, in Dettagli → Rumore. Lenta: da qualche secondo a qualche minuto per foto. %1$s</string>
     <string name="settings_model_installed">Installato, in uso</string>
+    <string name="settings_model_download">Scarica</string>
     <string name="settings_model_import">Importa file…</string>
     <string name="settings_model_remove">Rimuovi</string>
     <string name="settings_model_importing">Importo il modello…</string>
@@ -374,6 +380,8 @@
     <string name="background_transparent_hint">PNG e WebP mantengono la trasparenza; gli altri formati ricevono uno sfondo bianco.</string>
     <string name="msg_subject_failed">Impossibile trovare il soggetto</string>
     <string name="msg_remove_failed">Impossibile rimuovere l\'oggetto</string>
+    <string name="msg_denoise_failed">Impossibile ridurre il rumore con l\'IA</string>
+    <string name="msg_denoise_memory">Memoria libera insufficiente per la riduzione rumore con l\'IA: chiudi altre app e riprova</string>
     <string name="range_title">Intervallo</string>
     <string name="range_none">Nessuno</string>
     <string name="range_luminance">Luminosità</string>
@@ -425,6 +433,7 @@
     <string name="help_param_dehaze">Toglie foschia e nebbia dai paesaggi e restituisce profondità; a sinistra aggiunge un velo sognante.</string>
     <string name="help_param_noise_reduction">Leviga i puntini granulosi delle foto scattate con poca luce. Se esageri le superfici sembrano di plastica.</string>
     <string name="help_param_color_noise_reduction">Elimina le macchioline colorate che compaiono nelle zone scure, senza sfocare i dettagli.</string>
+    <string name="help_param_ai_denoise">Una rete neurale addestrata su foto vere toglie grana e macchie di colore mantenendo bordi e dettagli. Elabora la foto una volta (può volerci un po\'), poi il cursore sceglie quanto del risultato vedere. Offline, sul telefono.</string>
     <string name="help_param_vignette">Scurisce gli angoli per portare lo sguardo al centro; a destra invece li schiarisce.</string>
     <string name="help_param_vignette_midpoint">Sposta a sinistra per estendere la vignettatura verso il centro, o a destra per limitarla agli angoli.</string>
     <string name="help_param_vignette_feather">Aumenta il valore per ammorbidire il passaggio tra il centro e i bordi.</string>

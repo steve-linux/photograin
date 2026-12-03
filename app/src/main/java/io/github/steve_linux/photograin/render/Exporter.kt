@@ -7,6 +7,8 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Rect
 import android.opengl.GLES30
+import io.github.steve_linux.photograin.data.AiDenoiseSource
+import io.github.steve_linux.photograin.data.AiDenoiser
 import io.github.steve_linux.photograin.data.AiUpscaleSource
 import io.github.steve_linux.photograin.data.ColorSpaces
 import io.github.steve_linux.photograin.data.ExportOptions
@@ -48,8 +50,8 @@ object Exporter {
     private const val TILE = 1024
 
     /**
-     * Larger tiles for AI enlargement: every tile also runs the model on its margin, which at
-     * 1024 px roughly doubles the work.
+     * Larger tiles for AI enlargement and noise reduction: every tile also runs the model on its
+     * margin, which at 1024 px roughly doubles the work.
      */
     private const val AI_TILE = 2048
 
@@ -80,16 +82,20 @@ object Exporter {
     }
 
     /**
-     * The source to render and the options to render it with: for an AI enlargement, [source]
-     * already enlarged by Real-ESRGAN, rendered at its own size.
+     * The source to render and the options to render it with: [original] without its noise when
+     * the edit asks for the AI noise reduction (and its pack is installed), and for an AI
+     * enlargement already enlarged by Real-ESRGAN, rendered at its own size.
      */
     fun prepare(
         context: Context,
-        source: RegionSource,
+        original: RegionSource,
         base: BaseOrientation,
         edit: EditState,
         options: ExportOptions,
     ): Pair<RegionSource, ExportOptions> {
+        // The AI noise reduction comes first: the enlargement and every edit start from its result.
+        val amount = edit.adjustments.aiDenoise
+        val source = if (amount > 0f && AiDenoiser.isAvailable(context)) AiDenoiseSource(context, original, amount) else original
         if (!options.aiUpscale || options.upscale <= 1) return source to options
         val full = GeometryMapper(source.width, source.height, base, edit.geometry).outputSize
         val factor = scaleFor(full, null, options.upscale)
@@ -164,7 +170,7 @@ object Exporter {
                 // Decoding at a lower sample size is enough when the export itself is downscaled.
                 var sample = 1
                 while (sample * 2 <= 1.0 / scale) sample *= 2
-                var tile = if (source is AiUpscaleSource) AI_TILE else TILE
+                var tile = if (source is AiUpscaleSource || source is AiDenoiseSource) AI_TILE else TILE
                 val stretch = mapper.perspectiveStretch()
                 fun fitsTexture(tileSize: Int): Boolean {
                     if (lens == null) return regionSpan(tileSize, margin, scale, sample) * stretch <= maxTex
