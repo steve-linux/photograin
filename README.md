@@ -60,6 +60,14 @@ Editor fotografico non distruttivo per Android, libero (GPL-3.0-or-later) e pens
   architettura, terreno naturale o artificiale. Modelli MediaPipe e DeepLab (Apache-2.0) eseguiti da
   ncnn sul telefono, senza connessione; si combinano con le altre maschere e si rifiniscono col
   pennello. Dettagli in [docs/AI_MASKS.md](docs/AI_MASKS.md).
+- **Riduzione rumore con l'IA**: in Dettagli → Rumore, il cursore «Riduzione rumore IA» toglie grana
+  e macchie di colore delle foto scattate con poca luce mantenendo bordi e dettagli, come Denoise di
+  Lightroom. Usa [SCUNet](https://github.com/cszn/SCUNet) (Apache-2.0), addestrato sul rumore di foto
+  vere, eseguito da ncnn sul telefono (sulla GPU con Vulkan quando c'è): elabora l'anteprima una volta,
+  poi il cursore sceglie quanto del risultato vedere; all'esportazione lavora a piena risoluzione,
+  prima di ogni altra regolazione, anche in serie. Si importa dalle Impostazioni il pacchetto
+  `photograin-denoise.zip` (39 MB) dalle [release](https://github.com/steve-linux/photograin/releases/tag/models-1).
+  Nessuna connessione.
 - **Rimozione oggetti con l'IA**: nel Ritocco, il pennello "Rimuovi" cancella persone, cavi o
   scritte dipingendoci sopra; [MI-GAN](https://github.com/Picsart-AI-Research/MI-GAN), eseguito
   da ncnn sul telefono, ricostruisce lo sfondo. Le pennellate restano nella ricetta e si ricalcolano
@@ -127,5 +135,5 @@ compatibile con la GPL-3.0.
 libjxl (con highway, brotli e skcms), libavif e libaom sono BSD, compatibili con la GPL-3.0.
 ncnn (BSD-3-Clause) con glslang (licenze BSD/MIT/Apache-2.0), il modello Real-ESRGAN (BSD-3-Clause)
 il modello U²-Net (Apache-2.0), il modello MI-GAN (MIT) e il modello MobileSAM (Apache-2.0) sono
-compatibili con la GPL-3.0, come il pacchetto facoltativo IS-Net (Apache-2.0).
+compatibili con la GPL-3.0, come i pacchetti facoltativi IS-Net e SCUNet (Apache-2.0).
 Nessuna dipendenza da Google Play Services o servizi proprietari.

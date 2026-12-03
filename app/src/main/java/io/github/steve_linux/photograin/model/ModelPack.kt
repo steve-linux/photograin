@@ -18,9 +18,15 @@ data class ModelPack(
     /** What the zip holds, by name. */
     val files: List<String>,
 ) {
+    /** The direct link to the file in the releases, for the browser to download. */
+    val downloadUrl: String get() = "$DOWNLOAD_URL/$fileName"
+
     companion object {
         /** Where the packs are published. */
         const val RELEASES_URL = "https://github.com/steve-linux/photograin/releases/tag/models-1"
+
+        /** Where the files of the packs are downloaded from, by name. */
+        const val DOWNLOAD_URL = "https://github.com/steve-linux/photograin/releases/download/models-1"
 
         /** IS-Net: cuts out the main subject with finer edges than the bundled U^2-Net-p, slowly. */
         val ISNET = ModelPack(
@@ -29,6 +35,15 @@ data class ModelPack(
             sha256 = "bfbde8053f32c2fdcd5115a0d7818ee1b2d0c49f3ec935028e7453ce6b180e73",
             bytes = 88_095_161,
             files = listOf("isnet.ncnn.param", "isnet.ncnn.bin"),
+        )
+
+        /** SCUNet: removes the noise of real photos, for the AI noise reduction. */
+        val DENOISE = ModelPack(
+            id = "denoise",
+            fileName = "photograin-denoise.zip",
+            sha256 = "9a791008cadfebc43798a99994d5212117d86dbc49f4b222c098e8be9fadad0d",
+            bytes = 39_438_813,
+            files = listOf("scunet.ncnn.param", "scunet.ncnn.bin"),
         )
 
         /**
@@ -46,7 +61,7 @@ data class ModelPack(
             ),
         )
 
-        val all = listOf(ISNET, MASKS)
+        val all = listOf(ISNET, DENOISE, MASKS)
 
         /** The pack whose file has checksum [sha256], or null if the file is not a known pack. */
         fun bySha256(sha256: String): ModelPack? = all.firstOrNull { it.sha256.equals(sha256, ignoreCase = true) }

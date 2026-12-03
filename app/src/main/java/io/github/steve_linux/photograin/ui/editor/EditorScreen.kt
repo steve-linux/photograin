@@ -562,6 +562,9 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                             onCommit = viewModel::commit,
                         )
                         else -> {
+                            if (state.tool == ToolGroup.DETAIL && detailMode == 1) {
+                                AiDenoiseStatus(available = state.denoiseAvailable, progress = state.denoiseProgress)
+                            }
                             if (state.tool == ToolGroup.COLOR) {
                                 WhiteBalancePicker(
                                     picking = state.picker == Picker.WHITE_BALANCE,
@@ -574,7 +577,7 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                                 group = state.tool,
                                 parameterIds = if (state.tool == ToolGroup.DETAIL) {
                                     if (detailMode == 0) setOf("sharpness", "sharpnessRadius", "sharpnessMasking")
-                                    else if (detailMode == 1) setOf("noiseReduction")
+                                    else if (detailMode == 1) setOfNotNull("aiDenoise".takeIf { state.denoiseAvailable }, "noiseReduction")
                                     else setOf("colorNoiseReduction")
                                 } else null,
                                 adjustments = state.edit.adjustments,
@@ -692,6 +695,8 @@ private fun messageText(m: Message): Int = when (m) {
     Message.REGION_FAILED -> R.string.msg_region_failed
     Message.MASKS_PACK_MISSING -> R.string.msg_masks_pack_missing
     Message.REMOVE_FAILED -> R.string.msg_remove_failed
+    Message.DENOISE_FAILED -> R.string.msg_denoise_failed
+    Message.DENOISE_MEMORY -> R.string.msg_denoise_memory
     Message.BACKDROP_FAILED -> R.string.msg_backdrop_failed
 }
 
