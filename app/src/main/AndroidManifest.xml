@@ -1,8 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- No permissions: photos are opened through the system picker and saved through
-         the system "save as" dialog, so Photograin never sees anything else. -->
+    <!-- One optional permission, asked only when the Gallery tab is opened: reading the phone's
+         photos so the tab can show them. Without it photos are opened through the system picker
+         and saved through the system "save as" dialog, as before. -->
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
 
     <uses-feature
         android:glEsVersion="0x00030000"

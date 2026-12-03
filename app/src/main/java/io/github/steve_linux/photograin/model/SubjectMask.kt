@@ -140,17 +140,20 @@ class SubjectMask(val width: Int, val height: Int, val data: ByteArray) {
 }
 
 /**
- * Automatic selections before brush refinements: the main subject, tapped objects, and sky.
+ * Automatic selections before brush refinements: the main subject, tapped objects, sky, and
+ * the parts of people and landscape (see [SceneRegion]).
  */
 data class Subjects(
     val main: SubjectMask? = null,
     val objects: Map<List<Float>, SubjectMask> = emptyMap(),
     val sky: SubjectMask? = null,
+    val regions: Map<SceneRegion, SubjectMask> = emptyMap(),
 ) {
     /** The base of the subject mask [mask], or null until it is known. */
     fun of(mask: Mask): SubjectMask? = when (mask.type) {
         MaskType.SKY -> sky
         MaskType.SUBJECT -> if (mask.points.isEmpty()) main else objects[mask.points]
+        MaskType.PEOPLE, MaskType.LANDSCAPE -> mask.sceneRegion?.let { regions[it] }
         else -> null
     }
 }

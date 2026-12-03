@@ -25,6 +25,10 @@ Editor fotografico non distruttivo per Android, libero (GPL-3.0-or-later) e pens
   tocco per pupilla (il cerchio si adatta da solo al rosso).
 - **Confronto prima/dopo**: tieni premuto sulla foto, oppure vista divisa con cursore.
 - **Copia/incolla** delle regolazioni tra foto.
+- **Interfaccia in stile Lightroom**: grigi neutri e un solo accento blu in tutta l'app; cursori con pallino
+  bianco e tracce colorate per temperatura, tinta, saturazione, miscelatore colori e color grading;
+  annulla e ripeti sempre a vista; ogni pannello ha il suo pulsante Ripristina, e dal menu ⋮ si ripristinano
+  le sole regolazioni (il ritaglio resta), tutto, o la modifica com'era all'apertura.
 - **Esportazione a piena risoluzione**, elaborata a tasselli per foto più grandi del limite della GPU;
   JPEG, PNG, WebP, AVIF, JPEG XL e TIFF a 16 bit per canale; scegli quali dati EXIF mantenere
   (data, fotocamera, impostazioni, autore, posizione), con il GPS rimosso per impostazione predefinita.
@@ -47,10 +51,26 @@ Editor fotografico non distruttivo per Android, libero (GPL-3.0-or-later) e pens
   ([U²-Net](https://github.com/xuebinqin/U-2-Net), versione leggera, eseguito da ncnn sul telefono)
   e si rifinisce col pennello; con un tocco sulla foto seleziona invece l'oggetto toccato
   ([MobileSAM](https://github.com/ChaoningZhang/MobileSAM)). Serve per regolare solo il soggetto o solo lo sfondo, oppure per
-  rimuovere lo sfondo: trasparente (PNG, WebP) o a tinta unita. Funziona anche nell'elaborazione
+  rimuovere lo sfondo: trasparente (PNG, WebP), a tinta unita o sostituito da un'altra foto, che
+  riempie la cornice dietro al soggetto. Soggetto e foto di sfondo si spostano, ridimensionano e
+  ruotano con le dita, in Posizione. Funziona anche nell'elaborazione
   in serie, dove ogni foto trova il proprio soggetto. Nessuna connessione. Per bordi più fini si
   può importare dalle Impostazioni il pacchetto [IS-Net](https://github.com/xuebinqin/DIS) (88 MB),
   scaricato col browser dalle [release](https://github.com/steve-linux/photograin/releases/tag/models-1).
+- **Maschere Persone e Paesaggio con l'IA**: con il pacchetto «Maschere IA» (23 MB, da importare
+  dalle Impostazioni come IS-Net) una maschera seleziona da sola pelle del viso o del corpo, capelli,
+  abiti, occhi, iride e pupilla, sopracciglia, labbra o denti, oppure acqua, vegetazione, montagne,
+  architettura, terreno naturale o artificiale. Modelli MediaPipe e DeepLab (Apache-2.0) eseguiti da
+  ncnn sul telefono, senza connessione; si combinano con le altre maschere e si rifiniscono col
+  pennello. Dettagli in [docs/AI_MASKS.md](docs/AI_MASKS.md).
+- **Riduzione rumore con l'IA**: in Dettagli → Rumore, il cursore «Riduzione rumore IA» toglie grana
+  e macchie di colore delle foto scattate con poca luce mantenendo bordi e dettagli, come Denoise di
+  Lightroom. Usa [SCUNet](https://github.com/cszn/SCUNet) (Apache-2.0), addestrato sul rumore di foto
+  vere, eseguito da ncnn sul telefono (sulla GPU con Vulkan quando c'è): elabora l'anteprima una volta,
+  poi il cursore sceglie quanto del risultato vedere; all'esportazione lavora a piena risoluzione,
+  prima di ogni altra regolazione, anche in serie. Si importa dalle Impostazioni il pacchetto
+  `photograin-denoise.zip` (39 MB) dalle [release](https://github.com/steve-linux/photograin/releases/tag/models-1).
+  Nessuna connessione.
 - **Rimozione oggetti con l'IA**: nel Ritocco, il pennello "Rimuovi" cancella persone, cavi o
   scritte dipingendoci sopra; [MI-GAN](https://github.com/Picsart-AI-Research/MI-GAN), eseguito
   da ncnn sul telefono, ricostruisce lo sfondo. Le pennellate restano nella ricetta e si ricalcolano
@@ -58,8 +78,14 @@ Editor fotografico non distruttivo per Android, libero (GPL-3.0-or-later) e pens
 - **Impostazioni**: le foto si salvano in `Immagini/Photograin` (o in una cartella a scelta, o chiedendo
   ogni volta), con nome originale o data e ora; formato, qualità, dimensione, profilo colore e dati
   EXIF/GPS predefiniti; tema chiaro, scuro o di sistema; lingua.
-- **Nessun permesso** richiesto: si apre tramite le finestre di sistema e si salva in `Immagini`
-  tramite MediaStore (da Android 10) o nella cartella scelta.
+- **Schermata iniziale in stile Lightroom**: schede Home (righe Le tue modifiche e Foto recenti
+  che finiscono con una freccia verso l'elenco completo, poi Inizia a modificare e Impara), Tutte le
+  foto (tutte le modifiche, con ricerca, filtri e confronto) e Galleria (le foto del telefono per
+  giorno e per album, con selezione multipla per la modifica in serie); nelle griglie due dita
+  cambiano quante foto stanno in una riga; il pulsante + apre una foto da ovunque.
+- **Un solo permesso, facoltativo**: leggere le foto del telefono, chiesto solo aprendo la Galleria
+  (da Android 14 si possono condividere solo alcune foto). Senza, si apre tramite le finestre di
+  sistema come sempre, e si salva in `Immagini` tramite MediaStore (da Android 10) o nella cartella scelta.
 
 ## Architettura
 
@@ -113,5 +139,5 @@ compatibile con la GPL-3.0.
 libjxl (con highway, brotli e skcms), libavif e libaom sono BSD, compatibili con la GPL-3.0.
 ncnn (BSD-3-Clause) con glslang (licenze BSD/MIT/Apache-2.0), il modello Real-ESRGAN (BSD-3-Clause)
 il modello U²-Net (Apache-2.0), il modello MI-GAN (MIT) e il modello MobileSAM (Apache-2.0) sono
-compatibili con la GPL-3.0, come il pacchetto facoltativo IS-Net (Apache-2.0).
+compatibili con la GPL-3.0, come i pacchetti facoltativi IS-Net e SCUNet (Apache-2.0).
 Nessuna dipendenza da Google Play Services o servizi proprietari.

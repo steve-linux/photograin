@@ -27,6 +27,11 @@ data class Adjustments(
     val dehaze: Float = 0f,
     val noiseReduction: Float = 0f,
     val colorNoiseReduction: Float = 0f,
+    /**
+     * Strength of the AI noise reduction (0..1), applied to the photo before every other edit;
+     * 0 leaves the model off. It needs the model pack: without it the value is kept but unused.
+     */
+    val aiDenoise: Float = 0f,
     // Effects
     val vignette: Float = 0f,
     val grain: Float = 0f,
@@ -45,6 +50,8 @@ data class Adjustments(
     val vignetteFeather: Float = 0.5f,
     val vignetteRoundness: Float = 1f,
     val vignetteHighlights: Float = 0f,
+    /** Colors picked on the photo and shifted on their own ("Point Color"), at most [PointColor.MAX]. */
+    val pointColors: List<PointColor> = emptyList(),
 )
 
 /** An imported .cube LUT applied after the other color adjustments, blended by [amount]. */
@@ -59,7 +66,7 @@ data class Look(
     val isActive get() = lutId != null && amount > 0f
 }
 
-enum class ToolGroup { LOOK, LIGHT, COLOR, DETAIL, EFFECTS, LOCAL, CROP }
+enum class ToolGroup { LOOK, LIGHT, COLOR, DETAIL, EFFECTS, LOCAL, CROP, OPTICS, DECOR }
 
 /** Describes one slider: its range, default and how it reads/writes [Adjustments]. */
 class ParamSpec(
@@ -96,6 +103,7 @@ object Params {
         ParamSpec("texture", ToolGroup.DETAIL, -1f, 1f, { it.texture }, { a, v -> a.copy(texture = v) }),
         ParamSpec("clarity", ToolGroup.DETAIL, -1f, 1f, { it.clarity }, { a, v -> a.copy(clarity = v) }),
         ParamSpec("dehaze", ToolGroup.DETAIL, -1f, 1f, { it.dehaze }, { a, v -> a.copy(dehaze = v) }),
+        ParamSpec("aiDenoise", ToolGroup.DETAIL, 0f, 1f, { it.aiDenoise }, { a, v -> a.copy(aiDenoise = v) }),
         ParamSpec("noiseReduction", ToolGroup.DETAIL, 0f, 1f, { it.noiseReduction }, { a, v -> a.copy(noiseReduction = v) }),
         ParamSpec("colorNoiseReduction", ToolGroup.DETAIL, 0f, 1f, { it.colorNoiseReduction }, { a, v -> a.copy(colorNoiseReduction = v) }),
         ParamSpec("vignette", ToolGroup.EFFECTS, -1f, 1f, { it.vignette }, { a, v -> a.copy(vignette = v) }),

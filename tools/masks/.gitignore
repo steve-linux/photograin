@@ -1,0 +1,11 @@
+*.tflite
+*.task
+*.tar.gz
+*.onnx
+*.ncnn.*
+*.pnnx.*
+*_ncnn.py
+*_pnnx.py
+*.zip
+deeplabv3_mnv2_ade20k_train_2018_12_03/
+build/
