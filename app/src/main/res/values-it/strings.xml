@@ -31,6 +31,7 @@
     <string name="tool_color">Colore</string>
     <string name="tool_detail">Dettagli</string>
     <string name="tool_effects">Effetti</string>
+    <string name="tool_decor">Grafica</string>
     <string name="tool_crop">Ritaglio</string>
 
     <string name="param_exposure">Esposizione</string>
@@ -356,7 +357,7 @@
     <string name="font_casual">Informale</string>
     <string name="font_serif_mono">Macchina da scrivere</string>
     <string name="guide_decor_title">Cornici e testo</string>
-    <string name="guide_decor_body">In Effetti, Cornice aggiunge un bordo intorno alla foto, o una polaroid con lo spazio per una didascalia. Testo aggiunge didascalie, date o una firma: trascinale sulla foto per posizionarle e scegli dimensione, carattere e colore. In Forme aggiungi linee, frecce, rettangoli ed ellissi. Un testo con Ripeti come filigrana copre tutta la foto, trasparente e inclinato.</string>
+    <string name="guide_decor_body">In Grafica, Cornice aggiunge un bordo intorno alla foto, o una polaroid con lo spazio per una didascalia. Testo aggiunge didascalie, date o una firma: trascinale sulla foto per posizionarle e scegli dimensione, carattere e colore. In Forme aggiungi linee, frecce, rettangoli ed ellissi. Un testo con Ripeti come filigrana copre tutta la foto, trasparente e inclinato.</string>
     <string name="local_add_full">Foto intera</string>
     <string name="local_full_n">Foto intera %1$d</string>
     <string name="local_add_subject">Soggetto</string>

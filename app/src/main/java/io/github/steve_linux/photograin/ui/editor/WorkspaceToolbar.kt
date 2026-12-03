@@ -30,6 +30,7 @@ import androidx.compose.material.icons.outlined.Camera
 import androidx.compose.material.icons.outlined.Crop
 import androidx.compose.material.icons.outlined.Details
 import androidx.compose.material.icons.outlined.Filter
+import androidx.compose.material.icons.outlined.FormatShapes
 import androidx.compose.material.icons.outlined.Healing
 import androidx.compose.material.icons.outlined.LensBlur
 import androidx.compose.material.icons.outlined.Palette
@@ -55,7 +56,7 @@ import androidx.compose.ui.unit.sp
 import io.github.steve_linux.photograin.R
 import io.github.steve_linux.photograin.model.ToolGroup
 
-internal val colorAndToneTools = listOf(ToolGroup.LIGHT, ToolGroup.COLOR, ToolGroup.EFFECTS, ToolGroup.DETAIL, ToolGroup.OPTICS)
+internal val colorAndToneTools = listOf(ToolGroup.LIGHT, ToolGroup.COLOR, ToolGroup.EFFECTS, ToolGroup.DETAIL, ToolGroup.OPTICS, ToolGroup.DECOR)
 
 @Composable
 internal fun WorkspaceToolbar(
@@ -104,6 +105,7 @@ internal fun EditCategoryBar(selected: ToolGroup, onSelect: (ToolGroup) -> Unit,
                 ToolGroup.COLOR -> Icons.Outlined.Palette
                 ToolGroup.EFFECTS -> Icons.Outlined.AutoAwesome
                 ToolGroup.OPTICS -> Icons.Outlined.Camera
+                ToolGroup.DECOR -> Icons.Outlined.FormatShapes
                 else -> Icons.Outlined.Details
             }
             WorkspaceItem(Modifier.weight(1f), toolLabel(tool), icon, selected == tool, { onSelect(tool) }, tool in edited)

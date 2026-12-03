@@ -495,6 +495,7 @@ fun toolLabel(t: ToolGroup): Int = when (t) {
     ToolGroup.LOCAL -> R.string.tool_local
     ToolGroup.CROP -> R.string.tool_crop
     ToolGroup.OPTICS -> R.string.optics_title
+    ToolGroup.DECOR -> R.string.tool_decor
 }
 
 /** The explanation shown on a long press of the slider named [label], if there is one. */

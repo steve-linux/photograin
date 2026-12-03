@@ -44,7 +44,12 @@ class PanelResetTest {
         val effects = PanelReset.panel(edited, ToolGroup.EFFECTS)
         assertEquals(0f, effects.adjustments.texture)
         assertEquals(0.35f, effects.adjustments.grainSize)
-        assertTrue(effects.texts.isEmpty())
+        // The frame and texts have their own panel now.
+        assertEquals(edited.texts, effects.texts)
+        val graphics = PanelReset.panel(edited, ToolGroup.DECOR)
+        assertTrue(graphics.texts.isEmpty())
+        assertEquals(Frame(), graphics.frame)
+        assertEquals(edited.adjustments, graphics.adjustments)
     }
 
     @Test fun resetAdjustmentsKeepsOnlyTheCrop() {

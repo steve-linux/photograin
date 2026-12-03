@@ -87,8 +87,8 @@ internal fun PhotoView(
     // The frame is left out while cropping, so the crop handles sit on the photo's edges.
     val decorFrame = if (cropMode) Frame() else state.edit.frame
     val layout = decorFrame.layout(content)
-    val textMode = state.tool == ToolGroup.EFFECTS && state.effectsMode == 2
-    val shapeMode = state.tool == ToolGroup.EFFECTS && state.effectsMode == 3
+    val textMode = state.tool == ToolGroup.DECOR && state.effectsMode == 2
+    val shapeMode = state.tool == ToolGroup.DECOR && state.effectsMode == 3
 
     val lens = remember(image, state.edit.correctLens, state.edit.lensDistortion, state.edit.lensVignetting) {
         state.edit.lensCorrection(image.lens)?.mapping(image.preview.width, image.preview.height)

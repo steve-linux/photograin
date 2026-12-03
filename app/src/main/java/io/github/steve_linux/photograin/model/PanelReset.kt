@@ -10,7 +10,7 @@ object PanelReset {
     private val effectsSliders = setOf("texture", "clarity", "dehaze")
 
     /** Panels that a reset button can clear. */
-    val resettable = setOf(ToolGroup.LIGHT, ToolGroup.COLOR, ToolGroup.EFFECTS, ToolGroup.DETAIL, ToolGroup.OPTICS, ToolGroup.CROP)
+    val resettable = setOf(ToolGroup.LIGHT, ToolGroup.COLOR, ToolGroup.EFFECTS, ToolGroup.DETAIL, ToolGroup.OPTICS, ToolGroup.DECOR, ToolGroup.CROP)
 
     /** [edit] with everything shown in [panel] back to its default; other panels stay as they are. */
     fun panel(edit: EditState, panel: ToolGroup): EditState {
@@ -29,12 +29,8 @@ object PanelReset {
                     pointColors = defaults.pointColors,
                 ),
             )
-            ToolGroup.EFFECTS -> edit.copy(
-                adjustments = sliders(ids(ToolGroup.EFFECTS) + effectsSliders),
-                frame = Frame(),
-                texts = emptyList(),
-                shapes = emptyList(),
-            )
+            ToolGroup.EFFECTS -> edit.copy(adjustments = sliders(ids(ToolGroup.EFFECTS) + effectsSliders))
+            ToolGroup.DECOR -> edit.copy(frame = Frame(), texts = emptyList(), shapes = emptyList())
             ToolGroup.DETAIL -> edit.copy(adjustments = sliders(ids(ToolGroup.DETAIL) - effectsSliders))
             ToolGroup.OPTICS -> edit.copy(
                 correctLens = false,

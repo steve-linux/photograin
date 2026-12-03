@@ -32,6 +32,7 @@
     <string name="tool_color">Color</string>
     <string name="tool_detail">Detail</string>
     <string name="tool_effects">Effects</string>
+    <string name="tool_decor">Graphics</string>
     <string name="tool_crop">Crop</string>
 
     <string name="param_exposure">Exposure</string>
@@ -370,7 +371,7 @@
     <string name="font_casual">Casual</string>
     <string name="font_serif_mono">Typewriter</string>
     <string name="guide_decor_title">Frames and text</string>
-    <string name="guide_decor_body">In Effects, Frame adds a border around the photo, or a polaroid with room for a caption. Text adds captions, dates or a signature: drag them on the photo to place them, and pick size, font and color. In Shapes you add lines, arrows, rectangles and ellipses. A text with Repeat as watermark covers the whole photo, see-through and slanted.</string>
+    <string name="guide_decor_body">In Graphics, Frame adds a border around the photo, or a polaroid with room for a caption. Text adds captions, dates or a signature: drag them on the photo to place them, and pick size, font and color. In Shapes you add lines, arrows, rectangles and ellipses. A text with Repeat as watermark covers the whole photo, see-through and slanted.</string>
     <string name="local_add_full">Whole photo</string>
     <string name="local_full_n">Whole photo %1$d</string>
     <string name="local_add_subject">Subject</string>

@@ -106,6 +106,9 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
     fun selectTool(tool: ToolGroup) {
         showActions = false
         viewModel.selectTool(tool)
+        // Effects and Graphics share one mode id; each opens on a tab of its own.
+        if (tool == ToolGroup.EFFECTS && state.effectsMode !in EFFECTS_MODES) viewModel.setEffectsMode(0)
+        if (tool == ToolGroup.DECOR && state.effectsMode !in DECOR_MODES) viewModel.setEffectsMode(1)
         if (tool in colorAndToneTools) editTool = tool
     }
     var lightCurves by rememberSaveable { mutableStateOf(false) }
@@ -366,8 +369,21 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                     )
                 } else if (state.tool == ToolGroup.EFFECTS) {
                     EffectsModeSelector(state.effectsMode, viewModel::setEffectsMode)
+                    AdjustmentPanel(
+                        group = ToolGroup.EFFECTS,
+                        parameterIds = when (state.effectsMode) {
+                            4 -> Params.all.filter { it.id.startsWith("vignette") }.map { it.id }.toSet()
+                            5 -> setOf("grain", "grainSize")
+                            else -> setOf("texture", "clarity", "dehaze")
+                        },
+                        adjustments = state.edit.adjustments,
+                        onChange = viewModel::setParam,
+                        onChangeFinished = viewModel::commit,
+                        onReset = viewModel::resetParam,
+                    )
+                } else if (state.tool == ToolGroup.DECOR) {
+                    DecorModeSelector(state.effectsMode, viewModel::setEffectsMode)
                     when (state.effectsMode) {
-                        1 -> FramePanel(state.edit.frame, viewModel::setFrame, viewModel::commit)
                         3 -> ShapesPanel(
                             shapes = state.edit.shapes,
                             selected = state.activeShape,
@@ -386,18 +402,7 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                             onDelete = viewModel::deleteText,
                             onChangeFinished = viewModel::commit,
                         )
-                        else -> AdjustmentPanel(
-                            group = ToolGroup.EFFECTS,
-                            parameterIds = when (state.effectsMode) {
-                                4 -> Params.all.filter { it.id.startsWith("vignette") }.map { it.id }.toSet()
-                                5 -> setOf("grain", "grainSize")
-                                else -> setOf("texture", "clarity", "dehaze")
-                            },
-                            adjustments = state.edit.adjustments,
-                            onChange = viewModel::setParam,
-                            onChangeFinished = viewModel::commit,
-                            onReset = viewModel::resetParam,
-                        )
+                        else -> FramePanel(state.edit.frame, viewModel::setFrame, viewModel::commit)
                     }
                 } else if (state.tool == ToolGroup.LOCAL) {
                     if (state.retouchMode) {
