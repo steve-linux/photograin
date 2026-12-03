@@ -84,9 +84,9 @@ fun guideTopicFor(tool: ToolGroup, healing: Boolean): Int = when (tool) {
     ToolGroup.LIGHT -> R.string.guide_light_title
     ToolGroup.COLOR -> R.string.guide_color_title
     ToolGroup.DETAIL -> R.string.guide_detail_title
-    ToolGroup.EFFECTS -> R.string.guide_decor_title
+    ToolGroup.EFFECTS, ToolGroup.DECOR -> R.string.guide_decor_title
     ToolGroup.LOCAL -> if (healing) R.string.guide_heal_title else R.string.guide_local_title
-    ToolGroup.CROP -> R.string.guide_crop_title
+    ToolGroup.CROP, ToolGroup.OPTICS -> R.string.guide_crop_title
 }
 
 /**

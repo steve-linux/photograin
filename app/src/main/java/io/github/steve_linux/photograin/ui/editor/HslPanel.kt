@@ -80,13 +80,13 @@ internal fun HslPanel(
             style = MaterialTheme.typography.titleSmall,
             modifier = Modifier.padding(top = 8.dp),
         )
-        HslSlider(R.string.hsl_hue, hsl.hue.getOrElse(i) { 0f }, { onChange(hsl.withHue(band, it)) }, onChangeFinished) {
+        HslSlider(R.string.hsl_hue, SliderGradients.bandHueShift(band), hsl.hue.getOrElse(i) { 0f }, { onChange(hsl.withHue(band, it)) }, onChangeFinished) {
             onChange(hsl.withHue(band, 0f)); onChangeFinished()
         }
-        HslSlider(R.string.hsl_saturation, hsl.saturation.getOrElse(i) { 0f }, { onChange(hsl.withSaturation(band, it)) }, onChangeFinished) {
+        HslSlider(R.string.hsl_saturation, SliderGradients.bandSaturation(band), hsl.saturation.getOrElse(i) { 0f }, { onChange(hsl.withSaturation(band, it)) }, onChangeFinished) {
             onChange(hsl.withSaturation(band, 0f)); onChangeFinished()
         }
-        HslSlider(R.string.hsl_luminance, hsl.luminance.getOrElse(i) { 0f }, { onChange(hsl.withLuminance(band, it)) }, onChangeFinished) {
+        HslSlider(R.string.hsl_luminance, SliderGradients.bandLuminance(band), hsl.luminance.getOrElse(i) { 0f }, { onChange(hsl.withLuminance(band, it)) }, onChangeFinished) {
             onChange(hsl.withLuminance(band, 0f)); onChangeFinished()
         }
     }
@@ -115,7 +115,7 @@ internal fun HueBandPicker(band: HslBand, onSelect: (HslBand) -> Unit) {
 }
 
 @Composable
-private fun HslSlider(label: Int, value: Float, onChange: (Float) -> Unit, onChangeFinished: () -> Unit, onReset: () -> Unit) {
+private fun HslSlider(label: Int, gradient: List<Color>, value: Float, onChange: (Float) -> Unit, onChangeFinished: () -> Unit, onReset: () -> Unit) {
     val n = Math.round(value * 100)
     ParamSlider(
         label = stringResource(label),
@@ -126,6 +126,7 @@ private fun HslSlider(label: Int, value: Float, onChange: (Float) -> Unit, onCha
         onChange = onChange,
         onChangeFinished = onChangeFinished,
         onReset = onReset,
+        gradient = gradient,
     )
 }
 

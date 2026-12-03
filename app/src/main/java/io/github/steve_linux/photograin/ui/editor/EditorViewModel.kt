@@ -8,6 +8,8 @@ import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.steve_linux.photograin.data.AiDenoiser
+import io.github.steve_linux.photograin.data.Backdrops
 import io.github.steve_linux.photograin.data.ExportDestination
 import io.github.steve_linux.photograin.data.ExportOptions
 import io.github.steve_linux.photograin.data.ExportWriter
@@ -15,6 +17,7 @@ import io.github.steve_linux.photograin.data.ImageLoader
 import io.github.steve_linux.photograin.data.LoadedImage
 import io.github.steve_linux.photograin.data.LookLibrary
 import io.github.steve_linux.photograin.data.LutEntry
+import io.github.steve_linux.photograin.data.ModelPacks
 import io.github.steve_linux.photograin.data.ObjectRemover
 import io.github.steve_linux.photograin.data.Preferences
 import io.github.steve_linux.photograin.data.RecipeStore
@@ -24,6 +27,7 @@ import io.github.steve_linux.photograin.data.Retoucher
 import io.github.steve_linux.photograin.data.SaveLocation
 import io.github.steve_linux.photograin.data.SettingsStore
 import io.github.steve_linux.photograin.data.ObjectSelector
+import io.github.steve_linux.photograin.data.SceneSegmenter
 import io.github.steve_linux.photograin.data.SkySelector
 import io.github.steve_linux.photograin.data.SubjectSegmenter
 import io.github.steve_linux.photograin.model.AdjustmentGroup
@@ -39,6 +43,7 @@ import io.github.steve_linux.photograin.model.Curves
 import io.github.steve_linux.photograin.model.EditState
 import io.github.steve_linux.photograin.model.Frame
 import io.github.steve_linux.photograin.model.FrameStyle
+import io.github.steve_linux.photograin.model.ModelPack
 import io.github.steve_linux.photograin.model.ShapeItem
 import io.github.steve_linux.photograin.model.ShapeType
 import io.github.steve_linux.photograin.model.TextItem
@@ -62,7 +67,10 @@ import io.github.steve_linux.photograin.model.ColorGrade
 import io.github.steve_linux.photograin.model.Hsl
 import io.github.steve_linux.photograin.model.HslBand
 import io.github.steve_linux.photograin.model.Look
+import io.github.steve_linux.photograin.model.PanelReset
 import io.github.steve_linux.photograin.model.ParamSpec
+import io.github.steve_linux.photograin.model.PointColor
+import io.github.steve_linux.photograin.model.Placement
 import io.github.steve_linux.photograin.model.Preset
 import io.github.steve_linux.photograin.model.PxSize
 import io.github.steve_linux.photograin.model.Removal
@@ -71,12 +79,14 @@ import io.github.steve_linux.photograin.model.RetouchSpot
 import io.github.steve_linux.photograin.model.RetouchType
 import io.github.steve_linux.photograin.model.ToolGroup
 import io.github.steve_linux.photograin.model.flippedHorizontally
+import io.github.steve_linux.photograin.model.lensCorrection
 import io.github.steve_linux.photograin.model.flippedVertically
 import io.github.steve_linux.photograin.model.rotatedClockwise
 import io.github.steve_linux.photograin.model.Quad
 import io.github.steve_linux.photograin.math.Horizon
 import io.github.steve_linux.photograin.render.Exporter
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -93,8 +103,12 @@ import kotlin.math.roundToInt
 enum class Message {
     EXPORTED, EXPORTED_TO_PICTURES, EXPORTED_TO_DOWNLOADS, EXPORT_FAILED, LOAD_FAILED, ADJUSTMENTS_COPIED, ADJUSTMENTS_PASTED, OUT_OF_MEMORY,
     LUT_IMPORTED, LUT_INVALID, LUT_MISSING, PRESET_SAVED, PRESET_FAILED, HORIZON_NOT_FOUND, SUBJECT_FAILED, SKY_NOT_FOUND, SKY_FAILED,
-    REMOVE_FAILED, AUTO_LIGHT_UNAVAILABLE, HSL_COLOR_NOT_FOUND, AUTO_WB_UNAVAILABLE,
+    REGION_NOT_FOUND, REGION_FAILED, MASKS_PACK_MISSING,
+    REMOVE_FAILED, DENOISE_FAILED, DENOISE_MEMORY, AUTO_LIGHT_UNAVAILABLE, HSL_COLOR_NOT_FOUND, AUTO_WB_UNAVAILABLE, BACKDROP_FAILED,
 }
+
+/** What gestures on the photo move after a cut-out. */
+enum class PlaceTarget { SUBJECT, BACKGROUND }
 
 data class EditorUiState(
     val image: LoadedImage? = null,
@@ -121,6 +135,12 @@ data class EditorUiState(
     val hasCopiedAdjustments: Boolean = false,
     /** The parsed table for the edit's look, or null when there is none or it is missing. */
     val lut: CubeLut? = null,
+    /** The picture behind the cutout, when its background is a photo (see Backdrops). */
+    val backdrop: Bitmap? = null,
+    /** A picture for the background is being copied into the app. */
+    val importingBackdrop: Boolean = false,
+    /** What one- and two-finger gestures on the photo move, instead of zooming the view. */
+    val placing: PlaceTarget? = null,
     val luts: List<LutEntry> = emptyList(),
     val userPresets: List<Preset> = emptyList(),
     /** The local adjustment being edited, by index in [EditState.masks]. */
@@ -135,11 +155,21 @@ data class EditorUiState(
     val lassoDraft: List<Float>? = null,
     /** The preview with the healing and clone spots drawn in, or null when there are none. */
     val retouchedPreview: Bitmap? = null,
+    /** The AI noise reduction's pack is installed and the model can run. */
+    val denoiseAvailable: Boolean = false,
+    /** The preview with all its noise removed by the AI, kept while the strength changes. */
+    val denoised: DenoisedPreview? = null,
+    /** The preview with the AI noise reduction at the edit's strength, or null when it is off. */
+    val denoisedPreview: Bitmap? = null,
+    /** How far the AI noise reduction of the preview is (0..1), or null when it is not running. */
+    val denoiseProgress: Float? = null,
     /** What the subject masks cover: the photo's subject and the objects tapped, found once needed. */
     val subjects: Subjects = Subjects(),
     /** The segmentation model is looking for the subject. */
     val findingSubject: Boolean = false,
     val findingSky: Boolean = false,
+    /** The models of the masks pack are looking for the parts of people or landscape. */
+    val findingRegions: Boolean = false,
     /** The selection model is looking for an object tapped. */
     val selectingObject: Boolean = false,
     /** In the Retouch tab: false for masks, true for healing and clone. */
@@ -162,12 +192,19 @@ data class EditorUiState(
     /** A tap on the photo picks a color for this, instead of its usual meaning. */
     val picker: Picker = Picker.NONE,
     val hslBand: HslBand = HslBand.RED,
+    /** The point color being edited, by index in [Adjustments.pointColors]. */
+    val selectedPointColor: Int? = null,
+    /** Shows what the selected point color reaches, with the rest of the photo in gray. */
+    val showPointRange: Boolean = false,
     /** The four perspective points being placed, shown on the uncorrected photo; null when not placing them. */
     val quadDraft: Quad? = null,
     /** The version of the photo being edited, by id; see [RecipeStore.versions]. */
     val version: Int = 1,
     val versions: List<RecipeVersion> = listOf(RecipeVersion(1)),
 ) {
+    /** The photo the other edits start from: the preview, with the AI noise reduction when it is on. */
+    val basePreview: Bitmap? get() = denoisedPreview ?: image?.preview
+
     /** [selectedShape] if it still exists. */
     val activeShape: Int? get() = selectedShape?.takeIf { it in edit.shapes.indices }
 
@@ -183,9 +220,15 @@ data class EditorUiState(
         local.copy(mask = local.mask.selection(if (i == activeMask) activeMaskPart else 0))
     }
 
+    /** [selectedPointColor] if it still exists (undo can remove it). */
+    val activePointColor: Int? get() = selectedPointColor?.takeIf { it in edit.adjustments.pointColors.indices }
+
     /** [selectedMask] if it still exists (undo can remove it). */
     val activeMask: Int? get() = selectedMask?.takeIf { it in edit.masks.indices }
 }
+
+/** [full] is [of], a preview, with all of its noise removed by the AI. */
+class DenoisedPreview(val of: Bitmap, val full: Bitmap)
 
 /**
  * The brush used to paint masks. [size] (0..1) sets the radius relative to the screen, so
@@ -200,7 +243,7 @@ data class BrushSettings(
 )
 
 /** What a tap on the photo picks a color for. */
-enum class Picker { NONE, MASK_COLOR, WHITE_BALANCE, HSL }
+enum class Picker { NONE, MASK_COLOR, WHITE_BALANCE, HSL, POINT_COLOR }
 
 /** An export waiting for the user to pick where it goes. */
 data class SaveRequest(val options: ExportOptions, val fileName: String)
@@ -217,6 +260,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     /** The previews the main subject and the objects of [EditorUiState.subjects] were found in. */
     private var subjectFor: Bitmap? = null
     private var skyFor: Bitmap? = null
+    private var regionsFor: Bitmap? = null
     private var objectsFor: Bitmap? = null
 
     /** Recipe writes run one at a time, in order. */
@@ -231,9 +275,11 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             val presets = withContext(Dispatchers.IO) { library.userPresets() }
             _state.update { it.copy(luts = luts, userPresets = presets) }
         }
+        watchDenoise()
         watchRetouch()
         watchSubject()
         watchSky()
+        watchRegions()
         watchObjects()
         // Load the LUT whenever the edit points at a different one (open, undo, paste, preset).
         viewModelScope.launch {
@@ -241,6 +287,16 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                 val lut = id?.let { withContext(Dispatchers.IO) { library.loadLut(it) } }
                 _state.update { it.copy(lut = lut) }
                 if (id != null && lut == null) _state.update { it.copy(message = Message.LUT_MISSING) }
+            }
+        }
+        // Likewise the picture behind the cutout. Old bitmaps are left to the collector, since
+        // the preview may still be drawing them.
+        viewModelScope.launch {
+            _state.map { Backdrops.backdropId(it.edit) }.distinctUntilChanged().collectLatest { id ->
+                val bitmap = id?.let {
+                    withContext(Dispatchers.IO) { Backdrops.load(getApplication(), it, ImageLoader.PREVIEW_LONG_EDGE) }
+                }
+                _state.update { it.copy(backdrop = bitmap) }
             }
         }
     }
@@ -341,7 +397,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             QuickAction.REMOVE_BACKGROUND -> {
                 // A second tap shows the cut-out already made rather than stacking another one.
                 val existing = _state.value.edit.masks.indexOfFirst {
-                    it.mask.type == MaskType.SUBJECT && it.background == Background.TRANSPARENT
+                    it.mask.type == MaskType.SUBJECT && it.background != Background.KEEP
                 }
                 if (existing < 0) removeBackground()
                 else _state.update { it.copy(selectedMask = existing, tool = ToolGroup.LOCAL, retouchMode = false, picker = Picker.NONE) }
@@ -361,7 +417,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun selectTool(tool: ToolGroup) = _state.update { it.copy(tool = tool, picker = Picker.NONE, quadDraft = null) }
+    fun selectTool(tool: ToolGroup) = _state.update { it.copy(tool = tool, picker = Picker.NONE, quadDraft = null, showPointRange = false) }
 
     // --- Eyedropper ----------------------------------------------------------------------------
 
@@ -405,6 +461,16 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             Picker.WHITE_BALANCE -> {
                 val (temperature, tint) = WhiteBalance.neutralize(r, g, b) ?: return
                 updateLive { e -> e.copy(adjustments = e.adjustments.copy(temperature = temperature, tint = tint)) }
+            }
+            Picker.POINT_COLOR -> {
+                val point = PointColor.sample(r, g, b)
+                if (point == null) {
+                    _state.update { it.copy(message = Message.HSL_COLOR_NOT_FOUND) }
+                    return
+                }
+                if (s.edit.adjustments.pointColors.size >= PointColor.MAX) return
+                updateLive { e -> e.copy(adjustments = e.adjustments.copy(pointColors = e.adjustments.pointColors + point)) }
+                _state.update { it.copy(selectedPointColor = it.edit.adjustments.pointColors.lastIndex) }
             }
         }
         _state.update { it.copy(picker = Picker.NONE) }
@@ -476,7 +542,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     private fun readCropPreview(image: LoadedImage, edit: EditState): CropSamples {
         val preview = image.preview
         val mapper = GeometryMapper(preview.width, preview.height, image.base, edit.geometry)
-        val lens = image.lens?.takeIf { edit.correctLens }?.mapping(preview.width, preview.height)
+        val lens = edit.lensCorrection(image.lens)?.mapping(preview.width, preview.height)
         val scale = minOf(1.0, 384.0 / maxOf(preview.width, preview.height))
         val width = (preview.width * scale).roundToInt().coerceAtLeast(1)
         val height = (preview.height * scale).roundToInt().coerceAtLeast(1)
@@ -500,6 +566,30 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Live update of the HSL bands; [commit] when the slider is released. */
     fun setHsl(hsl: Hsl) = updateLive { it.copy(adjustments = it.adjustments.copy(hsl = hsl)) }
+
+    fun selectPointColor(index: Int?) = _state.update { it.copy(selectedPointColor = index) }
+
+    fun setShowPointRange(show: Boolean) = _state.update { it.copy(showPointRange = show) }
+
+    /** Live update of the selected point color; [commit] when the slider is released. */
+    fun setPointColor(point: PointColor) {
+        val index = _state.value.activePointColor ?: return
+        updateLive { e ->
+            e.copy(adjustments = e.adjustments.copy(pointColors = e.adjustments.pointColors.mapIndexed { i, p -> if (i == index) point else p }))
+        }
+    }
+
+    fun deletePointColor() {
+        val index = _state.value.activePointColor ?: return
+        updateLive { e ->
+            e.copy(adjustments = e.adjustments.copy(pointColors = e.adjustments.pointColors.filterIndexed { i, _ -> i != index }))
+        }
+        _state.update { s ->
+            val size = s.edit.adjustments.pointColors.size
+            s.copy(selectedPointColor = if (size == 0) null else minOf(index, size - 1), showPointRange = s.showPointRange && size > 0)
+        }
+        commit()
+    }
 
     fun setColorGrade(grade: ColorGrade) =
         updateLive { it.copy(adjustments = it.adjustments.copy(colorGrade = grade)) }
@@ -532,6 +622,27 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
 
     fun resetAll() {
         updateLive { EditState() }
+        commit()
+    }
+
+    /** Clears one editing panel, as its reset button in the panel header does. */
+    fun resetPanel(panel: ToolGroup) {
+        updateLive { PanelReset.panel(it, panel) }
+        commit()
+    }
+
+    /** Every adjustment back to default, keeping the crop: Lightroom's "Reset adjustments". */
+    fun resetAdjustments() {
+        updateLive { PanelReset.adjustments(it) }
+        _state.update { it.copy(selectedMask = null, selectedSpot = null, selectedText = null, selectedShape = null) }
+        commit()
+    }
+
+    /** Back to the edit as it was when this photo (or version) was opened, as a new undoable step. */
+    fun resetToOpen() {
+        val opened = history.states.firstOrNull() ?: return
+        updateLive { opened }
+        _state.update { it.copy(selectedMask = null, selectedSpot = null, selectedText = null, selectedShape = null) }
         commit()
     }
 
@@ -732,6 +843,65 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         commit()
     }
 
+    /**
+     * Puts the picture at [uri] behind the subject of the selected mask: it is copied into the
+     * app (see Backdrops) and fills the frame outside the mask.
+     */
+    fun setMaskBackgroundImage(uri: Uri) {
+        val index = _state.value.activeMask ?: return
+        _state.update { it.copy(importingBackdrop = true) }
+        viewModelScope.launch {
+            val id = withContext(Dispatchers.IO) { Backdrops.import(getApplication(), uri) }
+            _state.update { it.copy(importingBackdrop = false) }
+            if (id == null) {
+                _state.update { it.copy(message = Message.BACKDROP_FAILED) }
+                return@launch
+            }
+            // The mask list may have changed while the picture was copied.
+            if (index !in _state.value.edit.masks.indices) return@launch
+            updateLive { e ->
+                e.copy(masks = e.masks.mapIndexed { i, l ->
+                    when {
+                        i == index -> l.copy(background = Background.IMAGE, backgroundImage = id)
+                        l.background != Background.KEEP -> l.copy(background = Background.KEEP)
+                        else -> l
+                    }
+                })
+            }
+            commit()
+        }
+    }
+
+    /** Turns on (or off, with null) moving [target] with gestures on the photo. */
+    fun setPlacing(target: PlaceTarget?) = _state.update { it.copy(placing = target) }
+
+    /**
+     * Moves the subject or the picture behind it of the cutout by ([dx], [dy]) of the frame,
+     * scales it by [zoom] and turns it by [degrees]; [commit] when the gesture ends.
+     */
+    fun movePlacement(target: PlaceTarget, dx: Float, dy: Float, zoom: Float, degrees: Float) =
+        updatePlacement(target) { it.moved(dx, dy, zoom, degrees) }
+
+    /** Puts [target] back where it was. */
+    fun resetPlacement(target: PlaceTarget) {
+        updatePlacement(target) { Placement() }
+        commit()
+    }
+
+    private fun updatePlacement(target: PlaceTarget, transform: (Placement) -> Placement) {
+        updateLive { e ->
+            val index = LocalAdjustment.cutoutIndex(e.masks)
+            if (index < 0) return@updateLive e
+            e.copy(masks = e.masks.mapIndexed { i, l ->
+                when {
+                    i != index -> l
+                    target == PlaceTarget.SUBJECT -> l.copy(subjectPlacement = transform(l.subjectPlacement))
+                    else -> l.copy(backgroundPlacement = transform(l.backgroundPlacement))
+                }
+            })
+        }
+    }
+
     /** Adds a subject mask that removes the background, with no other change, and selects it. */
     fun removeBackground() {
         val s = _state.value
@@ -858,7 +1028,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         viewModelScope.launch {
-            val bitmap = s.retouchedPreview ?: image.preview
+            val bitmap = s.retouchedPreview ?: s.basePreview ?: image.preview
             val spot = withContext(Dispatchers.Default) {
                 if (type == RetouchType.RED_EYE) {
                     redEyeSpot(bitmap, x, y, radius)
@@ -990,7 +1160,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             }
             type == RetouchType.RED_EYE -> setSpot(spot.copy(type = type, sourceX = spot.x, sourceY = spot.y))
             spot.type == RetouchType.RED_EYE -> {
-                val bitmap = s.retouchedPreview ?: s.image?.preview ?: return
+                val bitmap = s.retouchedPreview ?: s.basePreview ?: return
                 viewModelScope.launch {
                     val (sx, sy) = withContext(Dispatchers.Default) { findSpotSource(bitmap, spot.x, spot.y, spot.radius, type) }
                     if (_state.value.activeSpot != index) return@launch
@@ -1006,13 +1176,83 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setSpotSize(size: Float) = _state.update { it.copy(spotSize = size) }
 
+    /**
+     * Keeps [EditorUiState.denoisedPreview] in step with the AI noise reduction. The model runs
+     * once per preview, the first time the strength is above 0, and is not stopped by the slider
+     * moving; a new strength only blends the result with the preview again.
+     */
+    private fun watchDenoise() {
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            ModelPacks.state.collect { installed ->
+                val available = installed?.contains(ModelPack.DENOISE.id) == true && AiDenoiser.available
+                _state.update { it.copy(denoiseAvailable = available) }
+            }
+        }
+        viewModelScope.launch(Dispatchers.IO) { ModelPacks.installed(app) }
+        viewModelScope.launch {
+            _state.map { s -> s.image?.preview?.takeIf { s.denoiseAvailable && s.edit.adjustments.aiDenoise > 0f } }
+                .distinctUntilChanged()
+                .collectLatest { preview ->
+                    if (preview == null) {
+                        // A cached result for an earlier photo only takes memory.
+                        _state.update { s -> if (s.denoised != null && s.denoised.of !== s.image?.preview) s.copy(denoised = null) else s }
+                        return@collectLatest
+                    }
+                    if (_state.value.denoised?.of === preview) return@collectLatest
+                    _state.update { it.copy(denoiseProgress = 0f) }
+                    val full = try {
+                        withContext(Dispatchers.Default) {
+                            val job = coroutineContext[Job]
+                            AiDenoiser.denoise(app, preview) { done, total ->
+                                _state.update { it.copy(denoiseProgress = done / total.toFloat()) }
+                                job?.isActive != false
+                            }
+                        }
+                    } catch (e: AiDenoiser.NotEnoughMemory) {
+                        Log.e(TAG, "Cannot reduce noise", e)
+                        _state.update { it.copy(message = Message.DENOISE_MEMORY) }
+                        null
+                    } catch (e: OutOfMemoryError) {
+                        Log.e(TAG, "Cannot reduce noise", e)
+                        _state.update { it.copy(message = Message.DENOISE_MEMORY) }
+                        null
+                    } catch (e: IOException) {
+                        Log.e(TAG, "Cannot reduce noise", e)
+                        _state.update { it.copy(message = Message.DENOISE_FAILED) }
+                        null
+                    } finally {
+                        _state.update { it.copy(denoiseProgress = null) }
+                    }
+                    if (full != null) {
+                        _state.update { if (it.image?.preview === preview) it.copy(denoised = DenoisedPreview(preview, full)) else it }
+                    }
+                }
+        }
+        viewModelScope.launch {
+            _state.map { s ->
+                val amount = s.edit.adjustments.aiDenoise.takeIf { s.denoiseAvailable } ?: 0f
+                Pair(s.denoised?.takeIf { it.of === s.image?.preview && amount > 0f }, amount)
+            }.distinctUntilChanged().collectLatest { (denoised, amount) ->
+                if (denoised == null) {
+                    _state.update { it.copy(denoisedPreview = null) }
+                    return@collectLatest
+                }
+                // While the slider moves, blend only once it rests for a moment.
+                delay(DENOISE_BLEND_DELAY_MS)
+                val blended = withContext(Dispatchers.Default) { AiDenoiser.blend(denoised.of, denoised.full, amount) }
+                _state.update { if (it.image?.preview === denoised.of) it.copy(denoisedPreview = blended) else it }
+            }
+        }
+    }
+
     /** Keeps [EditorUiState.retouchedPreview] in step with the spots, reusing unchanged ones. */
     private fun watchRetouch() {
         val patches = java.util.concurrent.ConcurrentHashMap<RetouchSpot, Retoucher.Patch>()
         var patchesFor: Bitmap? = null
         val inpaint = ObjectRemover.with(getApplication())
         viewModelScope.launch {
-            _state.map { it.image?.preview to it.edit.retouch }.distinctUntilChanged().collectLatest { (preview, spots) ->
+            _state.map { it.basePreview to it.edit.retouch }.distinctUntilChanged().collectLatest { (preview, spots) ->
                 if (preview == null || spots.isEmpty()) {
                     _state.update { it.copy(retouchedPreview = null) }
                     return@collectLatest
@@ -1052,7 +1292,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                 } finally {
                     if (removing) _state.update { it.copy(removing = false) }
                 }
-                _state.update { if (it.image?.preview === preview) it.copy(retouchedPreview = result) else it }
+                _state.update { if (it.basePreview === preview) it.copy(retouchedPreview = result) else it }
             }
         }
     }
@@ -1083,6 +1323,53 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                             message = when {
                                 sky == null -> Message.SKY_FAILED
                                 sky.data.none { value -> value.toInt() != 0 } -> Message.SKY_NOT_FOUND
+                                else -> it.message
+                            },
+                        )
+                    }
+                }
+        }
+    }
+
+    /**
+     * Finds the parts of people and landscape that the masks select, in the preview, with the
+     * masks pack: each region once per preview, kept while some mask selects it.
+     */
+    private fun watchRegions() {
+        viewModelScope.launch {
+            _state.map { s ->
+                val wanted = s.edit.masks.flatMap { it.mask.selections() }.mapNotNull { it.sceneRegion }.toSet()
+                s.image?.preview?.takeIf { wanted.isNotEmpty() }?.let { it to wanted }
+            }
+                .distinctUntilChanged()
+                .collectLatest { wanted ->
+                    val image = _state.value.image ?: return@collectLatest
+                    val (preview, regions) = wanted ?: run {
+                        _state.update { it.copy(findingRegions = false) }
+                        return@collectLatest
+                    }
+                    val known = if (regionsFor === preview) _state.value.subjects.regions.filterKeys { it in regions } else emptyMap()
+                    val missing = regions - known.keys
+                    if (missing.isEmpty()) {
+                        _state.update { it.copy(findingRegions = false, subjects = it.subjects.copy(regions = known)) }
+                        return@collectLatest
+                    }
+                    _state.update { it.copy(findingRegions = true) }
+                    val found = withContext(Dispatchers.Default) {
+                        runCatching { SceneSegmenter.segment(getApplication(), preview, image.base, missing) }
+                            .onFailure { if (it !is SceneSegmenter.MissingPack) Log.e(TAG, "Cannot find the parts of the photo", it) }
+                    }
+                    if (_state.value.image?.preview !== preview) return@collectLatest
+                    regionsFor = preview
+                    val result = found.getOrNull()
+                    _state.update {
+                        it.copy(
+                            subjects = it.subjects.copy(regions = known + result.orEmpty()),
+                            findingRegions = false,
+                            message = when {
+                                found.exceptionOrNull() is SceneSegmenter.MissingPack -> Message.MASKS_PACK_MISSING
+                                result == null -> Message.REGION_FAILED
+                                result.values.any { m -> m.data.none { v -> v.toInt() != 0 } } -> Message.REGION_NOT_FOUND
                                 else -> it.message
                             },
                         )
@@ -1135,7 +1422,9 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         val objects = masks.all { it.points.isEmpty() || it.points in subjects.objects } &&
             (masks.all { it.points.isEmpty() } || objectsFor === preview)
         val sky = edit.masks.filter { it.enabled }.none { it.mask.selections().any { m -> m.type == MaskType.SKY } } || (subjects.sky != null && skyFor === preview)
-        return subjects.takeIf { main && objects && sky }
+        val wantedRegions = SceneSegmenter.regionsOf(edit)
+        val regions = wantedRegions.isEmpty() || (regionsFor === preview && wantedRegions.all { it in subjects.regions })
+        return subjects.takeIf { main && objects && sky && regions }
     }
 
     /**
@@ -1271,12 +1560,23 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         commit()
     }
 
+    /** Live update of the manual distortion; [commit] when the slider is released. */
+    fun setLensDistortion(amount: Float) = updateLive { it.copy(lensDistortion = amount.coerceIn(-1f, 1f)) }
+
+    /** Live update of the manual vignetting; [commit] when the slider is released. */
+    fun setLensVignetting(amount: Float) = updateLive { it.copy(lensVignetting = amount.coerceIn(-1f, 1f)) }
+
+    fun setRemoveChromaticAberration(enabled: Boolean) {
+        updateLive { it.copy(removeChromaticAberration = enabled) }
+        commit()
+    }
+
     // --- Geometry ----------------------------------------------------------------------------
 
     /** Mapper for the preview bitmap and the given geometry; null until an image is loaded. */
-    fun mapper(geometry: Geometry = _state.value.edit.geometry): GeometryMapper? {
+    fun mapper(geometry: Geometry = _state.value.edit.geometry, placement: Placement = Placement()): GeometryMapper? {
         val image = _state.value.image ?: return null
-        return GeometryMapper(image.preview.width, image.preview.height, image.base, geometry)
+        return GeometryMapper(image.preview.width, image.preview.height, image.base, geometry, placement)
     }
 
     /** Frame size (rotated and straightened, before crop) of the preview. */
@@ -1464,14 +1764,19 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                         throw e
                     }
                     val (source, render) = Exporter.prepare(app, original, image.base, edit, options)
-                    val bitmap = source.use {
-                        Exporter.render(
-                            it, image.base, edit, lut, render.maxLongEdge, render.colorProfile, render.upscale, render.format.deep,
-                            subjects = subjects, opaque = !render.format.alpha, inpaint = ObjectRemover.with(app),
-                            lensCorrection = image.lens,
-                        ) { p ->
-                            _state.update { s -> s.copy(exportProgress = p) }
+                    val backdrop = Backdrops.forEdit(app, edit)
+                    val bitmap = try {
+                        source.use {
+                            Exporter.render(
+                                it, image.base, edit, lut, render.maxLongEdge, render.colorProfile, render.upscale, render.format.deep,
+                                subjects = subjects, opaque = !render.format.alpha, inpaint = ObjectRemover.with(app),
+                                lensCorrection = image.lens, backdrop = backdrop,
+                            ) { p ->
+                                _state.update { s -> s.copy(exportProgress = p) }
+                            }
                         }
+                    } finally {
+                        backdrop?.recycle()
                     }
                     ExportWriter.write(app, bitmap, image.uri, destination, options)
                     bitmap.recycle()
@@ -1517,6 +1822,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
 
     private companion object {
         const val TAG = "EditorViewModel"
+        const val DENOISE_BLEND_DELAY_MS = 80L
 
         /** Least distance between lasso points, source-normalized. */
         const val LASSO_STEP = 0.002f

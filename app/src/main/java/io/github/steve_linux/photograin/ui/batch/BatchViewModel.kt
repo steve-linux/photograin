@@ -6,6 +6,7 @@ import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.steve_linux.photograin.data.Backdrops
 import io.github.steve_linux.photograin.data.ExportDestination
 import io.github.steve_linux.photograin.data.ExportOptions
 import io.github.steve_linux.photograin.data.ExportWriter
@@ -166,12 +167,18 @@ class BatchViewModel(app: Application) : AndroidViewModel(app) {
             throw e
         }
         val (source, render) = Exporter.prepare(app, original, base, edit, options)
-        val bitmap = source.use {
-            Exporter.render(
-                it, base, edit, lut, render.maxLongEdge, render.colorProfile, render.upscale, render.format.deep,
-                subjects = subjects, opaque = !render.format.alpha, inpaint = ObjectRemover.with(app),
-                lensCorrection = if (edit.correctLens) LensProfiles.read(app, uri) else null,
-            ) {}
+        val backdrop = Backdrops.forEdit(app, edit)
+        val bitmap = try {
+            source.use {
+                Exporter.render(
+                    it, base, edit, lut, render.maxLongEdge, render.colorProfile, render.upscale, render.format.deep,
+                    subjects = subjects, opaque = !render.format.alpha, inpaint = ObjectRemover.with(app),
+                    lensCorrection = if (edit.correctLens) LensProfiles.read(app, uri) else null,
+                    backdrop = backdrop,
+                ) {}
+            }
+        } finally {
+            backdrop?.recycle()
         }
         try {
             val current = settings.value

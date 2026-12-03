@@ -131,7 +131,7 @@ IT = {
     "chk2": "Nessun accesso a internet", "chk2s": "Tutta l'IA gira sul telefono, con i modelli inclusi nell'app.",
     "chk3": "Nessun servizio Google", "chk3s": "Solo componenti liberi: LibRaw, libjxl, libavif, libaom, ncnn.",
     "src": "Codice sorgente su GitHub",
-    "foot_lic": "Distribuito con licenza", "foot_src": "Codice sorgente", "foot_issue": "Segnala un problema",
+    "foot_lic": "Distribuito con licenza", "foot_src": "Codice sorgente", "foot_issue": "Segnala un problema", "foot_privacy": "Privacy",
     "lb_label": "Immagine ingrandita",
 }
 
@@ -245,7 +245,7 @@ EN = {
     "chk2": "No internet access", "chk2s": "All the AI runs on the phone, with the models built into the app.",
     "chk3": "No Google services", "chk3s": "Only free components: LibRaw, libjxl, libavif, libaom, ncnn.",
     "src": "Source code on GitHub",
-    "foot_lic": "Released under the", "foot_src": "Source code", "foot_issue": "Report a problem",
+    "foot_lic": "Released under the", "foot_src": "Source code", "foot_issue": "Report a problem", "foot_privacy": "Privacy",
     "lb_label": "Enlarged image",
 }
 
@@ -750,6 +750,7 @@ def page(t):
     <nav aria-label="GitHub">
       <a href="{REPO}" rel="noopener">{t['foot_src']}</a>
       <a href="{REPO}/issues" rel="noopener">{t['foot_issue']}</a>
+      <a href="privacy.html">{t['foot_privacy']}</a>
     </nav>
     <nav class="foot-langs" aria-label="{t['lang_label']}">{foot_langs}</nav>
   </div>
@@ -812,6 +813,8 @@ def main():
     shutil.copytree(BASE / "img", OUT / "img", ignore=shutil.ignore_patterns("*.md"))
     (OUT / "index.html").write_text(page(IT), encoding="utf-8")
     (OUT / "en" / "index.html").write_text(page(EN), encoding="utf-8")
+    # pagine fisse (informativa privacy): si copiano così come sono
+    shutil.copytree(BASE / "pagine", OUT, dirs_exist_ok=True)
     (OUT / "robots.txt").write_text(f"User-agent: *\nAllow: /\n\nSitemap: {SITE}/sitemap.xml\n", encoding="utf-8")
     alt = (f'    <xhtml:link rel="alternate" hreflang="it" href="{SITE}/"/>\n'
            f'    <xhtml:link rel="alternate" hreflang="en" href="{SITE}/en/"/>\n'

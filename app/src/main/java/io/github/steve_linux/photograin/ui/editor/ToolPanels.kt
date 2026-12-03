@@ -53,6 +53,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
@@ -111,6 +113,7 @@ fun AdjustmentPanel(
                         onChange = { onChange(spec, it) },
                         onChangeFinished = onChangeFinished,
                         onReset = { onReset(spec) },
+                        gradient = SliderGradients.forParam(spec.id),
                     )
                 }
             }
@@ -163,6 +166,8 @@ internal fun ParamSlider(
     onChangeFinished: () -> Unit,
     onReset: () -> Unit,
     @StringRes help: Int? = null,
+    /** Colors painted along the track, left to right, as Lightroom does for color sliders. */
+    gradient: List<Color>? = null,
 ) {
     var showHelp by remember { mutableStateOf(false) }
     val resetValue by rememberUpdatedState(onReset)
@@ -206,14 +211,12 @@ internal fun ParamSlider(
             modifier = Modifier.fillMaxWidth().clearOfEdgeGestures()
                 .semantics { contentDescription = label },
             thumb = {
-                Canvas(Modifier.size(18.dp)) {
-                    if (dragging) drawCircle(colors.primary.copy(alpha = 0.20f), radius = 9.dp.toPx())
-                    drawCircle(colors.surface, radius = 6.dp.toPx())
-                    drawCircle(
-                        if (dragging) colors.primary else colors.onSurface,
-                        radius = 6.dp.toPx(),
-                        style = Stroke(1.5.dp.toPx()),
-                    )
+                // A solid white disc with a soft shadow, larger while it is held.
+                Canvas(Modifier.size(22.dp)) {
+                    val radius = (if (dragging) 9.dp else 7.5.dp).toPx()
+                    drawCircle(Color.Black.copy(alpha = 0.35f), radius = radius + 1.dp.toPx(), center = center + Offset(0f, 1.dp.toPx()))
+                    drawCircle(Color.White, radius = radius)
+                    drawCircle(colors.outline.copy(alpha = 0.35f), radius = radius, style = Stroke(0.75.dp.toPx()))
                 }
             },
             track = {
@@ -221,20 +224,28 @@ internal fun ParamSlider(
                     fun x(fraction: Float): Float = size.width *
                         if (direction == LayoutDirection.Rtl) 1f - fraction else fraction
                     val mid = size.height / 2
-                    drawLine(
-                        colors.onSurface.copy(alpha = 0.32f), Offset(0f, mid), Offset(size.width, mid),
-                        strokeWidth = 1.dp.toPx(), cap = StrokeCap.Round,
-                    )
-                    if (position != zero) {
+                    if (gradient != null && gradient.size >= 2) {
+                        val stops = if (direction == LayoutDirection.Rtl) gradient.asReversed() else gradient
                         drawLine(
-                            colors.primary, Offset(x(zero), mid), Offset(x(position), mid),
+                            Brush.horizontalGradient(stops), Offset(0f, mid), Offset(size.width, mid),
+                            strokeWidth = 4.dp.toPx(), cap = StrokeCap.Round,
+                        )
+                    } else {
+                        drawLine(
+                            colors.onSurface.copy(alpha = 0.28f), Offset(0f, mid), Offset(size.width, mid),
                             strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round,
                         )
+                        if (position != zero) {
+                            drawLine(
+                                colors.primary, Offset(x(zero), mid), Offset(x(position), mid),
+                                strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round,
+                            )
+                        }
                     }
                     if (bipolar) {
                         drawLine(
-                            colors.onSurfaceVariant, Offset(x(zero), mid - 3.dp.toPx()),
-                            Offset(x(zero), mid + 3.dp.toPx()), strokeWidth = 1.dp.toPx(),
+                            colors.onSurfaceVariant, Offset(x(zero), mid - 4.dp.toPx()),
+                            Offset(x(zero), mid + 4.dp.toPx()), strokeWidth = 1.dp.toPx(),
                         )
                     }
                 }
@@ -452,6 +463,7 @@ internal fun paramLabel(id: String): Int = when (id) {
     "clarity" -> R.string.param_clarity
     "dehaze" -> R.string.param_dehaze
     "blur" -> R.string.param_lens_blur
+    "aiDenoise" -> R.string.param_ai_denoise
     "noiseReduction" -> R.string.param_noise_reduction
     "colorNoiseReduction" -> R.string.param_color_noise_reduction
     "vignette" -> R.string.param_vignette
@@ -484,6 +496,8 @@ fun toolLabel(t: ToolGroup): Int = when (t) {
     ToolGroup.EFFECTS -> R.string.tool_effects
     ToolGroup.LOCAL -> R.string.tool_local
     ToolGroup.CROP -> R.string.tool_crop
+    ToolGroup.OPTICS -> R.string.optics_title
+    ToolGroup.DECOR -> R.string.tool_decor
 }
 
 /** The explanation shown on a long press of the slider named [label], if there is one. */
@@ -506,6 +520,7 @@ internal fun helpFor(@StringRes label: Int): Int? = when (label) {
     R.string.param_clarity -> R.string.help_param_clarity
     R.string.param_dehaze -> R.string.help_param_dehaze
     R.string.param_lens_blur -> R.string.help_param_lens_blur
+    R.string.param_ai_denoise -> R.string.help_param_ai_denoise
     R.string.param_noise_reduction -> R.string.help_param_noise_reduction
     R.string.param_color_noise_reduction -> R.string.help_param_color_noise_reduction
     R.string.param_vignette -> R.string.help_param_vignette
