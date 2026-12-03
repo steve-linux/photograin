@@ -108,8 +108,8 @@ class MainActivity : ComponentActivity() {
                             showTip = false
                         },
                         onSettings = { showSettings = true },
-                        onGuide = {
-                            guideFocus = null
+                        onGuide = { topic ->
+                            guideFocus = topic
                             showGuide = true
                         },
                     )
