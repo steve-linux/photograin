@@ -581,4 +581,32 @@
     <string name="background_image_hint">The photo fills the frame behind the subject, cropped evenly to fit.</string>
     <string name="background_image_change">Choose another photo</string>
     <string name="msg_backdrop_failed">Cannot read that photo</string>
+    <string name="home_tab_home">Home</string>
+    <string name="home_tab_library">Library</string>
+    <string name="home_tab_gallery">Gallery</string>
+    <string name="home_continue">Continue editing</string>
+    <string name="home_from_phone">On this phone</string>
+    <string name="home_see_all">See all</string>
+    <string name="home_gallery_title">Your phone\'s photos, here</string>
+    <string name="home_gallery_body">Open the Gallery to browse them by day and edit one with a tap.</string>
+    <string name="library_none_title">No edits yet</string>
+    <string name="library_none_body">Photos you edit appear here, with their versions, ratings and flags. The original is never changed.</string>
+    <string name="gallery_access_title">See your photos here</string>
+    <string name="gallery_access_body">Allow Photograin to read your photos to browse them by day and album and open one with a tap. Nothing leaves the phone. You can also open photos one at a time without giving access.</string>
+    <string name="gallery_access_denied">Access was not given. You can allow it in the app\'s settings, or keep opening photos one at a time.</string>
+    <string name="gallery_allow">Allow access</string>
+    <string name="gallery_ask_again">Ask again</string>
+    <string name="gallery_open_settings">Open settings</string>
+    <string name="gallery_use_picker">Open a photo without access</string>
+    <string name="gallery_partial">You shared only some photos.</string>
+    <string name="gallery_choose_more">Choose more</string>
+    <string name="gallery_all">All</string>
+    <string name="gallery_empty">No photos here.</string>
+    <string name="gallery_today">Today</string>
+    <string name="gallery_yesterday">Yesterday</string>
+    <string name="gallery_edit_together">Edit together</string>
+    <plurals name="gallery_selected">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
 </resources>

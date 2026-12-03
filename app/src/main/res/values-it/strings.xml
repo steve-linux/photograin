@@ -567,4 +567,32 @@
     <string name="background_image_hint">La foto riempie la cornice dietro al soggetto, ritagliata al centro per adattarsi.</string>
     <string name="background_image_change">Scegli un\'altra foto</string>
     <string name="msg_backdrop_failed">Impossibile leggere questa foto</string>
+    <string name="home_tab_home">Home</string>
+    <string name="home_tab_library">Libreria</string>
+    <string name="home_tab_gallery">Galleria</string>
+    <string name="home_continue">Continua a modificare</string>
+    <string name="home_from_phone">Sul telefono</string>
+    <string name="home_see_all">Vedi tutte</string>
+    <string name="home_gallery_title">Le foto del telefono, qui</string>
+    <string name="home_gallery_body">Apri la Galleria per sfogliarle per giorno e modificarne una con un tocco.</string>
+    <string name="library_none_title">Ancora nessuna modifica</string>
+    <string name="library_none_body">Qui trovi le foto che modifichi, con versioni, valutazioni e contrassegni. L\'originale non viene mai cambiato.</string>
+    <string name="gallery_access_title">Le tue foto, qui</string>
+    <string name="gallery_access_body">Consenti a Photograin di leggere le tue foto per sfogliarle per giorno e per album e aprirle con un tocco. Nulla lascia il telefono. Puoi anche aprire le foto una alla volta senza dare l\'accesso.</string>
+    <string name="gallery_access_denied">L\'accesso non è stato dato. Puoi consentirlo dalle impostazioni dell\'app, oppure continuare ad aprire le foto una alla volta.</string>
+    <string name="gallery_allow">Consenti l\'accesso</string>
+    <string name="gallery_ask_again">Chiedi di nuovo</string>
+    <string name="gallery_open_settings">Apri impostazioni</string>
+    <string name="gallery_use_picker">Apri una foto senza accesso</string>
+    <string name="gallery_partial">Hai condiviso solo alcune foto.</string>
+    <string name="gallery_choose_more">Scegline altre</string>
+    <string name="gallery_all">Tutte</string>
+    <string name="gallery_empty">Nessuna foto qui.</string>
+    <string name="gallery_today">Oggi</string>
+    <string name="gallery_yesterday">Ieri</string>
+    <string name="gallery_edit_together">Modifica in serie</string>
+    <plurals name="gallery_selected">
+        <item quantity="one">%d selezionata</item>
+        <item quantity="other">%d selezionate</item>
+    </plurals>
 </resources>

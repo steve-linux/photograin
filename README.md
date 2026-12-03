@@ -60,8 +60,13 @@ Editor fotografico non distruttivo per Android, libero (GPL-3.0-or-later) e pens
 - **Impostazioni**: le foto si salvano in `Immagini/Photograin` (o in una cartella a scelta, o chiedendo
   ogni volta), con nome originale o data e ora; formato, qualità, dimensione, profilo colore e dati
   EXIF/GPS predefiniti; tema chiaro, scuro o di sistema; lingua.
-- **Nessun permesso** richiesto: si apre tramite le finestre di sistema e si salva in `Immagini`
-  tramite MediaStore (da Android 10) o nella cartella scelta.
+- **Schermata iniziale in stile Lightroom**: schede Home (continua a modificare, strumenti rapidi,
+  ultime foto del telefono), Libreria (tutte le modifiche, con ricerca, filtri e confronto) e Galleria
+  (le foto del telefono per giorno e per album, con selezione multipla per la modifica in serie);
+  il pulsante + apre una foto da ovunque.
+- **Un solo permesso, facoltativo**: leggere le foto del telefono, chiesto solo aprendo la Galleria
+  (da Android 14 si possono condividere solo alcune foto). Senza, si apre tramite le finestre di
+  sistema come sempre, e si salva in `Immagini` tramite MediaStore (da Android 10) o nella cartella scelta.
 
 ## Architettura
 
