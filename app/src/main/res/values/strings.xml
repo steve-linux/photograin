@@ -568,4 +568,13 @@
     <string name="library_flag_picked">Picked</string>
     <string name="library_flag_unflagged">Unflagged</string>
     <string name="library_flag_rejected">Rejected</string>
+    <string name="reset_menu">Reset…</string>
+    <string name="reset_title">Reset</string>
+    <string name="reset_adjustments">Adjustments</string>
+    <string name="reset_adjustments_summary">Every edit goes back to default; the crop stays.</string>
+    <string name="reset_all_summary">Every edit, crop included, goes back to the original photo.</string>
+    <string name="reset_to_open">To open</string>
+    <string name="reset_to_open_summary">Back to the edit as it was when you opened the photo.</string>
+    <string name="reset_panel">Reset %1$s</string>
+    <string name="reset_undo_hint">You can always undo a reset.</string>
 </resources>

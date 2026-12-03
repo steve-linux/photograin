@@ -22,6 +22,10 @@ Editor fotografico non distruttivo per Android, libero (GPL-3.0-or-later) e pens
   tocco per pupilla (il cerchio si adatta da solo al rosso).
 - **Confronto prima/dopo**: tieni premuto sulla foto, oppure vista divisa con cursore.
 - **Copia/incolla** delle regolazioni tra foto.
+- **Interfaccia in stile Lightroom**: grigi neutri e un solo accento blu in tutta l'app; cursori con pallino
+  bianco e tracce colorate per temperatura, tinta, saturazione, miscelatore colori e color grading;
+  annulla e ripeti sempre a vista; ogni pannello ha il suo pulsante Ripristina, e dal menu ⋮ si ripristinano
+  le sole regolazioni (il ritaglio resta), tutto, o la modifica com'era all'apertura.
 - **Esportazione a piena risoluzione**, elaborata a tasselli per foto più grandi del limite della GPU;
   JPEG, PNG, WebP, AVIF, JPEG XL e TIFF a 16 bit per canale; scegli quali dati EXIF mantenere
   (data, fotocamera, impostazioni, autore, posizione), con il GPS rimosso per impostazione predefinita.

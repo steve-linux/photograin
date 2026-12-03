@@ -99,6 +99,7 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
     var showHistory by rememberSaveable { mutableStateOf(false) }
     var showVersions by rememberSaveable { mutableStateOf(false) }
     var showActions by rememberSaveable { mutableStateOf(false) }
+    var showReset by rememberSaveable { mutableStateOf(false) }
     var editTool by rememberSaveable { mutableStateOf(ToolGroup.LIGHT) }
     val edited = remember(state.edit) { EditedTools.of(state.edit) }
 
@@ -209,11 +210,12 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                     }
                 },
                 actions = {
-                    IconButton(onClick = { showInfo = true }, enabled = state.image != null) {
-                        Icon(Icons.Outlined.Info, stringResource(R.string.photo_info))
-                    }
+                    // Undo and redo side by side, then before/after, share and more, as in Lightroom.
                     IconButton(onClick = viewModel::undo, enabled = state.canUndo) {
                         Icon(Icons.AutoMirrored.Outlined.Undo, stringResource(R.string.undo))
+                    }
+                    IconButton(onClick = viewModel::redo, enabled = state.canRedo) {
+                        Icon(Icons.AutoMirrored.Outlined.Redo, stringResource(R.string.redo))
                     }
                     IconToggleButton(checked = state.split != null, onCheckedChange = { viewModel.toggleSplit() }) {
                         Icon(Icons.Outlined.Compare, stringResource(R.string.compare))
@@ -227,10 +229,10 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                         }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                             DropdownMenuItem(
-                                text = { Text(stringResource(R.string.redo)) },
-                                leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Redo, null) },
-                                enabled = state.canRedo,
-                                onClick = { menuOpen = false; viewModel.redo() },
+                                text = { Text(stringResource(R.string.photo_info)) },
+                                leadingIcon = { Icon(Icons.Outlined.Info, null) },
+                                enabled = state.image != null,
+                                onClick = { menuOpen = false; showInfo = true },
                             )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.photo_full)) },
@@ -267,9 +269,10 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                                 onClick = { menuOpen = false; viewModel.pasteAdjustments() },
                             )
                             DropdownMenuItem(
-                                text = { Text(stringResource(R.string.reset_all)) },
+                                text = { Text(stringResource(R.string.reset_menu)) },
                                 leadingIcon = { Icon(Icons.Outlined.RestartAlt, null) },
-                                onClick = { menuOpen = false; viewModel.resetAll() },
+                                enabled = state.image != null,
+                                onClick = { menuOpen = false; showReset = true },
                             )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.tool_help)) },
@@ -337,6 +340,10 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 if (!showActions && state.tool in colorAndToneTools) {
                     EditCategoryBar(selected = state.tool, onSelect = ::selectTool, edited = edited)
+                    PanelHeader(toolLabel(state.tool), edited = state.tool in edited) {
+                        viewModel.setPicker(Picker.NONE)
+                        viewModel.resetPanel(state.tool)
+                    }
                 }
                 if (showActions) {
                     QuickActionsBar(onAction = ::quickAction)
@@ -569,6 +576,22 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                 }
             }
         }
+    }
+
+    if (showReset && state.image != null) {
+        ResetDialog(
+            canResetToOpen = state.historyStates.firstOrNull()?.let { it != state.edit } == true,
+            onDismiss = { showReset = false },
+            onChoose = { choice ->
+                showReset = false
+                viewModel.setPicker(Picker.NONE)
+                when (choice) {
+                    ResetChoice.ADJUSTMENTS -> viewModel.resetAdjustments()
+                    ResetChoice.ALL -> viewModel.resetAll()
+                    ResetChoice.TO_OPEN -> viewModel.resetToOpen()
+                }
+            },
+        )
     }
 
     if (showCopy && state.image != null) {

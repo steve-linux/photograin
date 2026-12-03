@@ -62,6 +62,7 @@ import io.github.steve_linux.photograin.model.ColorGrade
 import io.github.steve_linux.photograin.model.Hsl
 import io.github.steve_linux.photograin.model.HslBand
 import io.github.steve_linux.photograin.model.Look
+import io.github.steve_linux.photograin.model.PanelReset
 import io.github.steve_linux.photograin.model.ParamSpec
 import io.github.steve_linux.photograin.model.PointColor
 import io.github.steve_linux.photograin.model.Preset
@@ -570,6 +571,27 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
 
     fun resetAll() {
         updateLive { EditState() }
+        commit()
+    }
+
+    /** Clears one editing panel, as its reset button in the panel header does. */
+    fun resetPanel(panel: ToolGroup) {
+        updateLive { PanelReset.panel(it, panel) }
+        commit()
+    }
+
+    /** Every adjustment back to default, keeping the crop: Lightroom's "Reset adjustments". */
+    fun resetAdjustments() {
+        updateLive { PanelReset.adjustments(it) }
+        _state.update { it.copy(selectedMask = null, selectedSpot = null, selectedText = null, selectedShape = null) }
+        commit()
+    }
+
+    /** Back to the edit as it was when this photo (or version) was opened, as a new undoable step. */
+    fun resetToOpen() {
+        val opened = history.states.firstOrNull() ?: return
+        updateLive { opened }
+        _state.update { it.copy(selectedMask = null, selectedSpot = null, selectedText = null, selectedShape = null) }
         commit()
     }
 
