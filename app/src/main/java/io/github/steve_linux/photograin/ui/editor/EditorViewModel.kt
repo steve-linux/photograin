@@ -479,7 +479,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                 val raw = s.image?.rawColor
                 if (raw != null) {
                     // A RAW file is balanced on its sensor data, as the camera would have done.
-                    val linear = doubleArrayOf(r, g, b).map { ColorProfile.SRGB.decode(it.toDouble()) }.toDoubleArray()
+                    val linear = floatArrayOf(r, g, b).map { ColorProfile.SRGB.decode(it.toDouble()) }.toDoubleArray()
                     val working = Mat3.apply(ColorProfile.SRGB.conversionTo(s.image?.profile ?: ColorProfile.SRGB), linear)
                     val multipliers = raw.neutralizing(working) ?: return
                     val wb = raw.whiteBalanceFor(multipliers, WbPreset.CUSTOM)
