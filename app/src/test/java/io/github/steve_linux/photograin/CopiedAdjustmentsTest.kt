@@ -5,6 +5,7 @@ import io.github.steve_linux.photograin.model.AdjustmentGroup
 import io.github.steve_linux.photograin.model.Adjustments
 import io.github.steve_linux.photograin.model.ColorGrade
 import io.github.steve_linux.photograin.model.CopiedAdjustments
+import io.github.steve_linux.photograin.model.EditState
 import io.github.steve_linux.photograin.model.Hsl
 import io.github.steve_linux.photograin.model.HslBand
 import io.github.steve_linux.photograin.model.Look
@@ -34,7 +35,7 @@ class CopiedAdjustmentsTest {
             colorGrade = source.colorGrade, monochrome = source.monochrome,
         )
         assertEquals(expected, copied.applyTo(destination))
-        assertEquals(expected, BatchSource.Copied(copied).applyTo(destination))
+        assertEquals(expected, BatchSource.Copied(copied).applyTo(EditState(adjustments = destination), "").adjustments)
     }
 
     @Test
