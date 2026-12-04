@@ -10,9 +10,9 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,6 +39,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -132,8 +133,12 @@ private fun VideoWorkspace(viewModel: VideoViewModel, onClose: () -> Unit) {
                 }
             }
 
-            override fun onIsPlayingChanged(isPlaying: Boolean) {
-                playing = isPlaying
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                playing = playWhenReady && player.playbackState != Player.STATE_ENDED
+            }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                playing = player.playWhenReady && playbackState != Player.STATE_ENDED
             }
         }
         player.addListener(listener)
@@ -165,12 +170,13 @@ private fun VideoWorkspace(viewModel: VideoViewModel, onClose: () -> Unit) {
 
     val range = state.edit.range(state.durationMs)
     val currentRange by rememberUpdatedState(range)
-    // Follow the playhead, and play the kept part in a loop.
+    // Follow the playhead; playback stops at the end of the kept part, ready to start again.
     LaunchedEffect(player) {
         while (true) {
             val now = player.currentPosition
             val r = currentRange
-            if (player.isPlaying && r.last > r.first && now >= r.last) {
+            if (player.playWhenReady && r.last > r.first && now >= r.last) {
+                player.pause()
                 player.seekTo(r.first)
             }
             position = player.currentPosition
@@ -195,13 +201,15 @@ private fun VideoWorkspace(viewModel: VideoViewModel, onClose: () -> Unit) {
     }
 
     fun togglePlay() {
-        if (player.isPlaying) {
+        // playWhenReady, not isPlaying: while buffering isPlaying is false and a tap must still pause.
+        if (player.playWhenReady && player.playbackState != Player.STATE_ENDED) {
             player.pause()
         } else {
             if (position < range.first || position >= range.last - 50) player.seekTo(range.first)
             player.play()
         }
     }
+    val togglePlayRef = rememberUpdatedState<() -> Unit>(::togglePlay)
 
     // --- Export ------------------------------------------------------------------------------
 
@@ -268,15 +276,17 @@ private fun VideoWorkspace(viewModel: VideoViewModel, onClose: () -> Unit) {
                 }
             }
 
-            // Preview: hold to see the original.
+            // Preview: a tap plays or pauses, holding shows the original.
             Box(
                 Modifier.weight(1f).fillMaxWidth().pointerInput(Unit) {
-                    awaitEachGesture {
-                        awaitFirstDown()
-                        holding = true
-                        waitForUpOrCancellation()
-                        holding = false
-                    }
+                    detectTapGestures(
+                        onTap = { togglePlayRef.value() },
+                        onLongPress = { holding = true },
+                        onPress = {
+                            tryAwaitRelease()
+                            holding = false
+                        },
+                    )
                 },
                 contentAlignment = Alignment.Center,
             ) {
@@ -287,6 +297,14 @@ private fun VideoWorkspace(viewModel: VideoViewModel, onClose: () -> Unit) {
                     modifier = Modifier.fillMaxSize(),
                 )
                 if (state.loading) CircularProgressIndicator()
+                if (!playing && !state.loading && !holding && state.durationMs > 0) {
+                    Icon(
+                        Icons.Outlined.PlayArrow,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(64.dp).background(Color.Black.copy(alpha = 0.4f), CircleShape).padding(8.dp),
+                    )
+                }
                 if (holding) {
                     Text(
                         stringResource(R.string.video_original),
@@ -299,7 +317,7 @@ private fun VideoWorkspace(viewModel: VideoViewModel, onClose: () -> Unit) {
 
             // Transport: play/pause and the playhead within the whole video.
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = ::togglePlay, enabled = state.durationMs > 0) {
+                FilledTonalIconButton(onClick = ::togglePlay, enabled = state.durationMs > 0) {
                     Icon(
                         if (playing) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
                         contentDescription = stringResource(if (playing) R.string.video_pause else R.string.video_play),
