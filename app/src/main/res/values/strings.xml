@@ -339,7 +339,7 @@
     <string name="quad_start">4-point perspective</string>
     <string name="quad_edit">Edit 4 points</string>
     <string name="quad_remove">Remove 4 points</string>
-    <string name="quad_hint">Drag the four corners onto the edges of something that should be rectangular, such as a facade, a window or a sheet of paper.</string>
+    <string name="quad_hint">Drag the four corners onto the edges of something that should be rectangular, such as a facade, a window or a sheet of paper. Pinch to zoom in for precision; double tap to zoom in or out.</string>
     <string name="quad_apply">Apply</string>
     <string name="mode_effects">Effects</string>
     <string name="mode_frame">Frame</string>

@@ -109,7 +109,7 @@ internal fun PhotoView(
     var zoom by remember { mutableFloatStateOf(1f) }
     var pan by remember { mutableStateOf(Offset.Zero) }
     // Reset zoom whenever what is displayed changes shape.
-    LaunchedEffect(image, cropMode, layout.size) {
+    LaunchedEffect(image, cropMode, quadDraft != null, layout.size) {
         zoom = 1f
         pan = Offset.Zero
     }
@@ -203,7 +203,30 @@ internal fun PhotoView(
         }
 
         if (quadDraft != null) {
-            QuadOverlay(quadDraft, rect, viewModel::setQuadDraft)
+            val center = Offset(viewW / 2, viewH / 2)
+            QuadOverlay(
+                quad = quadDraft,
+                imageRect = rect,
+                space = MaskSpace(rect, mapper.normalizedOutputToSource(), image.preview.width, image.preview.height, lens),
+                bitmap = state.retouchedPreview ?: state.basePreview ?: image.preview,
+                zoomed = zoom > 1f,
+                onChange = viewModel::setQuadDraft,
+                onTransform = { centroid, panChange, zoomChange ->
+                    val newZoom = (zoom * zoomChange).coerceIn(1f, 12f)
+                    val factor = newZoom / zoom
+                    pan = (pan - (centroid - center)) * factor + (centroid - center) + panChange
+                    zoom = newZoom
+                    if (zoom == 1f) pan = Offset.Zero
+                },
+                onDoubleTap = { tap ->
+                    if (zoom > 1f) {
+                        zoom = 1f; pan = Offset.Zero
+                    } else {
+                        zoom = 3f
+                        pan = (center - tap) * 2f
+                    }
+                },
+            )
         } else if (cropMode) {
             CropOverlay(
                 crop = geometry.crop,
