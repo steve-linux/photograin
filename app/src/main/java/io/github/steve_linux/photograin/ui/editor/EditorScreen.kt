@@ -122,6 +122,8 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
     }
     var lightCurves by rememberSaveable { mutableStateOf(false) }
     var colorMode by rememberSaveable { mutableStateOf(0) }
+    // Looks tool: 0 profiles, 1 presets and LUTs.
+    var lookMode by rememberSaveable { mutableStateOf(1) }
     var detailMode by rememberSaveable { mutableStateOf(0) }
     var hslControl by rememberSaveable { mutableStateOf(HslControl.SATURATION) }
     var histogramOpen by rememberSaveable { mutableStateOf(false) }
@@ -361,12 +363,28 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
             }
             if (showActions) {
                 QuickActionsBar(onAction = ::quickAction)
+            } else if (state.tool == ToolGroup.LOOK && lookMode == 0) {
+                WorkspaceModeTabs(listOf(R.string.profile_title, R.string.tool_look), lookMode) { lookMode = it }
+                ProfilePanel(
+                    profile = state.edit.adjustments.profile,
+                    luts = state.luts,
+                    lutLoaded = state.profileLut != null,
+                    onSelect = viewModel::selectProfile,
+                    onSelectLut = viewModel::selectProfileLut,
+                    onAmount = viewModel::setProfileAmount,
+                    onAmountFinished = viewModel::commit,
+                )
             } else if (state.tool == ToolGroup.LOOK) {
+                WorkspaceModeTabs(listOf(R.string.profile_title, R.string.tool_look), lookMode) { lookMode = it }
                 LookPanel(
-                    adjustments = state.edit.adjustments,
+                    edit = state.edit,
                     lutLoaded = state.lut != null,
                     luts = state.luts,
                     userPresets = state.userPresets,
+                    suggestions = state.suggestions,
+                    analyzing = state.analyzing,
+                    masksPack = state.masksPack,
+                    findingAreas = state.findingSubject || state.findingSky || state.findingRegions,
                     onApplyPreset = viewModel::applyPreset,
                     onSavePreset = viewModel::savePreset,
                     onDeletePreset = viewModel::deletePreset,
@@ -439,6 +457,7 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                         onDeletePart = viewModel::deleteMaskPart,
                         onMovePart = viewModel::moveMaskPart,
                         onRename = viewModel::renameMask,
+                        onSaveAsPreset = viewModel::saveMaskPreset,
                         onEnabled = viewModel::enableMask,
                         selected = state.activeMask,
                         showMask = state.showMask,
@@ -577,7 +596,20 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                         if (state.tool == ToolGroup.DETAIL && detailMode == 1) {
                             AiDenoiseStatus(available = state.denoiseAvailable, progress = state.denoiseProgress)
                         }
-                        if (state.tool == ToolGroup.COLOR) {
+                        val rawColor = state.image?.rawColor
+                        if (state.tool == ToolGroup.COLOR && rawColor != null) {
+                            RawWhiteBalancePanel(
+                                color = rawColor,
+                                wb = state.edit.adjustments.rawWhiteBalance,
+                                picking = state.picker == Picker.WHITE_BALANCE,
+                                autoEnabled = !state.autoAdjusting,
+                                onPreset = viewModel::setRawWhiteBalance,
+                                onPicking = { viewModel.setPicker(if (it) Picker.WHITE_BALANCE else Picker.NONE) },
+                                onKelvin = { viewModel.setRawTemperature(kelvin = it) },
+                                onTint = { viewModel.setRawTemperature(tint = it) },
+                                onChangeFinished = viewModel::commit,
+                            )
+                        } else if (state.tool == ToolGroup.COLOR) {
                             WhiteBalancePicker(
                                 picking = state.picker == Picker.WHITE_BALANCE,
                                 onPicking = { viewModel.setPicker(if (it) Picker.WHITE_BALANCE else Picker.NONE) },
@@ -587,7 +619,16 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                         }
                         AdjustmentPanel(
                             group = state.tool,
-                            parameterIds = if (state.tool == ToolGroup.DETAIL) {
+                            parameterIds = if (state.tool == ToolGroup.COLOR && rawColor != null) {
+                                // RAW files show temperature in kelvin above; the relative sliders
+                                // stay only for older edits that use them.
+                                val a = state.edit.adjustments
+                                setOfNotNull(
+                                    "temperature".takeIf { a.temperature != 0f },
+                                    "tint".takeIf { a.tint != 0f },
+                                    "vibrance", "saturation",
+                                )
+                            } else if (state.tool == ToolGroup.DETAIL) {
                                 if (detailMode == 0) setOf("sharpness", "sharpnessRadius", "sharpnessMasking")
                                 else if (detailMode == 1) setOfNotNull("aiDenoise".takeIf { state.denoiseAvailable }, "noiseReduction")
                                 else setOf("colorNoiseReduction")
@@ -714,6 +755,8 @@ private fun messageText(m: Message): Int = when (m) {
     Message.LUT_MISSING -> R.string.look_lut_missing
     Message.PRESET_SAVED -> R.string.msg_preset_saved
     Message.PRESET_FAILED -> R.string.msg_preset_failed
+    Message.MASKS_FULL -> R.string.msg_masks_full
+    Message.PRESET_MASK_ADDED -> R.string.msg_preset_mask_added
     Message.AUTO_WB_UNAVAILABLE -> R.string.msg_auto_wb_unavailable
     Message.AUTO_LIGHT_UNAVAILABLE -> R.string.msg_auto_light_unavailable
     Message.HSL_COLOR_NOT_FOUND -> R.string.msg_hsl_color_not_found

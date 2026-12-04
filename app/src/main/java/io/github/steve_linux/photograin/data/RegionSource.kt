@@ -9,6 +9,7 @@ import android.graphics.Rect
 import android.net.Uri
 import android.os.Build
 import io.github.steve_linux.photograin.model.ColorProfile
+import io.github.steve_linux.photograin.model.RawColor
 import java.io.Closeable
 import java.io.IOException
 
@@ -19,6 +20,9 @@ interface RegionSource : Closeable {
 
     /** Color space of the decoded pixels, which the edit is rendered in. */
     val profile: ColorProfile
+
+    /** White balance data when the source is a RAW file, which its presets are worked out from. */
+    val rawColor: RawColor? get() = null
 
     /** Decodes [rect] (source pixels), downsampled by the power of two [sampleSize]. */
     fun decode(rect: Rect, sampleSize: Int): Bitmap
@@ -31,7 +35,8 @@ interface RegionSource : Closeable {
         fun open(context: Context, uri: Uri): RegionSource {
             val resolver = context.contentResolver
             if (RawImage.isRaw(resolver.getType(uri), ImageLoader.queryName(context, uri))) {
-                return BitmapRegionSource(RawImage.develop(context, uri, halfSize = false), ColorSpaces.RAW_WORKING_SPACE)
+                val color = RawImage.probe(context, uri).color
+                return BitmapRegionSource(RawImage.develop(context, uri, halfSize = false), ColorSpaces.RAW_WORKING_SPACE, color)
             }
             if (ImageCodecs.isJxl(resolver.getType(uri), ImageLoader.queryName(context, uri))) {
                 val (bitmap, profile) = ImageCodecs.decodeJxl(context, uri)
@@ -85,6 +90,7 @@ private class DecoderRegionSource(
 private class BitmapRegionSource(
     private val bitmap: Bitmap,
     override val profile: ColorProfile,
+    override val rawColor: RawColor? = null,
 ) : RegionSource {
     override val width get() = bitmap.width
     override val height get() = bitmap.height

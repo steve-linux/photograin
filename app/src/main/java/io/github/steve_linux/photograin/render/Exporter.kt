@@ -132,6 +132,8 @@ object Exporter {
         inpaint: Retoucher.Inpaint? = null,
         lensCorrection: LensCorrection? = null,
         backdrop: Bitmap? = null,
+        /** The table of an imported profile (see LookLibrary.profileLut); built-in ones need none. */
+        profileLut: CubeLut? = null,
         onProgress: (Float) -> Unit,
     ): Bitmap {
         val mapper = GeometryMapper(source.width, source.height, base, edit.geometry, LocalAdjustment.subjectPlacement(edit.masks))
@@ -255,6 +257,8 @@ object Exporter {
                         output = output,
                         masks = edit.masks,
                         backdrop = backdrop,
+                        rawColor = source.rawColor,
+                        profileLut = profileLut,
                         posToSource = mapper.normalizedOutputToSource(),
                         sourceWidth = source.width,
                         sourceHeight = source.height,

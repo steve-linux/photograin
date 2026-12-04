@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -24,6 +25,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
@@ -78,6 +80,7 @@ import io.github.steve_linux.photograin.model.Mask
 import io.github.steve_linux.photograin.model.MaskOperation
 import io.github.steve_linux.photograin.model.MaskRange
 import io.github.steve_linux.photograin.model.MaskType
+import io.github.steve_linux.photograin.model.Preset
 import io.github.steve_linux.photograin.model.SceneRegion
 import io.github.steve_linux.photograin.model.RangeType
 import java.util.Locale
@@ -98,6 +101,8 @@ fun LocalPanel(
     onDeletePart: () -> Unit,
     onMovePart: (Int) -> Unit,
     onRename: (String) -> Unit,
+    /** Saves the selected mask as an adaptive preset with the name given. */
+    onSaveAsPreset: (String) -> Unit = {},
     onEnabled: (Boolean) -> Unit,
     showMask: Boolean,
     onAdd: (MaskType) -> Unit,
@@ -130,6 +135,7 @@ fun LocalPanel(
     onResetPlacement: (PlaceTarget) -> Unit = {},
 ) {
     var renaming by rememberSaveable(selected) { mutableStateOf(false) }
+    var savingPreset by rememberSaveable(selected) { mutableStateOf(false) }
     var showNewMask by rememberSaveable(selected) { mutableStateOf(false) }
     // A mask made only to defocus opens on its blur slider, in the effects.
     var section by rememberSaveable(selected) {
@@ -213,9 +219,21 @@ fun LocalPanel(
                     onRename(it)
                     renaming = false
                 }
+                if (savingPreset) {
+                    MaskNameDialog(
+                        whole.name, { savingPreset = false },
+                        title = R.string.mask_save_preset, hint = R.string.mask_save_preset_hint, maxLength = 40,
+                    ) {
+                        if (it.isNotBlank()) onSaveAsPreset(it)
+                        savingPreset = false
+                    }
+                }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Switch(checked = whole.enabled, onCheckedChange = onEnabled)
                     Text(stringResource(if (whole.enabled) R.string.mask_enabled else R.string.mask_disabled), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                    IconButton(enabled = Preset.adaptable(whole) != null, onClick = { savingPreset = true }) {
+                        Icon(Icons.Outlined.BookmarkAdd, stringResource(R.string.mask_save_preset))
+                    }
                     IconButton(onClick = { renaming = true }) {
                         Icon(Icons.Outlined.Edit, stringResource(R.string.mask_rename))
                     }
@@ -726,18 +744,25 @@ private fun ComponentControls(
 }
 
 @Composable
-private fun MaskNameDialog(initial: String, onDismiss: () -> Unit, onDone: (String) -> Unit) {
-    var text by rememberSaveable { mutableStateOf(initial) }
+private fun MaskNameDialog(
+    initial: String,
+    onDismiss: () -> Unit,
+    @StringRes title: Int = R.string.mask_rename,
+    @StringRes hint: Int = R.string.mask_name_hint,
+    maxLength: Int = 60,
+    onDone: (String) -> Unit,
+) {
+    var text by rememberSaveable { mutableStateOf(initial.take(maxLength)) }
     val focus = remember { FocusRequester() }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.mask_rename)) },
+        title = { Text(stringResource(title)) },
         text = {
             val keyboard = LocalSoftwareKeyboardController.current
             OutlinedTextField(
-                value = text, onValueChange = { text = it.take(60) }, singleLine = true,
+                value = text, onValueChange = { text = it.take(maxLength) }, singleLine = true,
                 label = { Text(stringResource(R.string.mask_name)) },
-                supportingText = { Text(stringResource(R.string.mask_name_hint)) },
+                supportingText = { Text(stringResource(hint)) },
                 modifier = Modifier.focusRequester(focus),
             )
             LaunchedEffect(Unit) { delay(150); focus.requestFocus(); keyboard?.show() }

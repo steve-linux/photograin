@@ -18,6 +18,7 @@ import io.github.steve_linux.photograin.data.LoadedImage
 import io.github.steve_linux.photograin.data.LookLibrary
 import io.github.steve_linux.photograin.data.LutEntry
 import io.github.steve_linux.photograin.data.ModelPacks
+import io.github.steve_linux.photograin.data.PhotoAnalyzer
 import io.github.steve_linux.photograin.data.ObjectRemover
 import io.github.steve_linux.photograin.data.Preferences
 import io.github.steve_linux.photograin.data.RecipeStore
@@ -59,6 +60,13 @@ import io.github.steve_linux.photograin.model.MaskOperation
 import io.github.steve_linux.photograin.model.Background
 import io.github.steve_linux.photograin.model.Subjects
 import io.github.steve_linux.photograin.model.WhiteBalance
+import io.github.steve_linux.photograin.model.ColorProfile
+import io.github.steve_linux.photograin.model.Mat3
+import io.github.steve_linux.photograin.model.WbPreset
+import io.github.steve_linux.photograin.model.RawWhiteBalance
+import io.github.steve_linux.photograin.model.RawAutoWhiteBalance
+import io.github.steve_linux.photograin.model.Profile
+import io.github.steve_linux.photograin.model.Profiles
 import io.github.steve_linux.photograin.model.RangeType
 import io.github.steve_linux.photograin.model.MaskRange
 import io.github.steve_linux.photograin.model.MaskType
@@ -71,7 +79,10 @@ import io.github.steve_linux.photograin.model.PanelReset
 import io.github.steve_linux.photograin.model.ParamSpec
 import io.github.steve_linux.photograin.model.PointColor
 import io.github.steve_linux.photograin.model.Placement
+import io.github.steve_linux.photograin.model.PhotoTraits
 import io.github.steve_linux.photograin.model.Preset
+import io.github.steve_linux.photograin.model.PresetAdvisor
+import io.github.steve_linux.photograin.model.Suggestion
 import io.github.steve_linux.photograin.model.PxSize
 import io.github.steve_linux.photograin.model.Removal
 import io.github.steve_linux.photograin.model.Retouch
@@ -103,7 +114,7 @@ import kotlin.math.roundToInt
 enum class Message {
     EXPORTED, EXPORTED_TO_PICTURES, EXPORTED_TO_DOWNLOADS, EXPORT_FAILED, LOAD_FAILED, ADJUSTMENTS_COPIED, ADJUSTMENTS_PASTED, OUT_OF_MEMORY,
     LUT_IMPORTED, LUT_INVALID, LUT_MISSING, PRESET_SAVED, PRESET_FAILED, HORIZON_NOT_FOUND, SUBJECT_FAILED, SKY_NOT_FOUND, SKY_FAILED,
-    REGION_NOT_FOUND, REGION_FAILED, MASKS_PACK_MISSING,
+    REGION_NOT_FOUND, REGION_FAILED, MASKS_PACK_MISSING, MASKS_FULL, PRESET_MASK_ADDED,
     REMOVE_FAILED, DENOISE_FAILED, DENOISE_MEMORY, AUTO_LIGHT_UNAVAILABLE, HSL_COLOR_NOT_FOUND, AUTO_WB_UNAVAILABLE, BACKDROP_FAILED,
 }
 
@@ -135,6 +146,8 @@ data class EditorUiState(
     val hasCopiedAdjustments: Boolean = false,
     /** The parsed table for the edit's look, or null when there is none or it is missing. */
     val lut: CubeLut? = null,
+    /** The table of an imported profile ([Adjustments.profile]), once loaded. */
+    val profileLut: CubeLut? = null,
     /** The picture behind the cutout, when its background is a photo (see Backdrops). */
     val backdrop: Bitmap? = null,
     /** A picture for the background is being copied into the app. */
@@ -143,6 +156,12 @@ data class EditorUiState(
     val placing: PlaceTarget? = null,
     val luts: List<LutEntry> = emptyList(),
     val userPresets: List<Preset> = emptyList(),
+    /** Presets recommended for this photo, once it has been looked at; see [PresetAdvisor]. */
+    val suggestions: List<Suggestion>? = null,
+    /** The photo is being looked at for the recommendations. */
+    val analyzing: Boolean = false,
+    /** The AI masks pack is installed: people and landscape masks work. */
+    val masksPack: Boolean = false,
     /** The local adjustment being edited, by index in [EditState.masks]. */
     val selectedMask: Int? = null,
     val selectedMaskPart: Int = 0,
@@ -262,6 +281,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     private var skyFor: Bitmap? = null
     private var regionsFor: Bitmap? = null
     private var objectsFor: Bitmap? = null
+    private var suggestionsFor: Bitmap? = null
 
     /** Recipe writes run one at a time, in order. */
     private val saveDispatcher = Dispatchers.IO.limitedParallelism(1)
@@ -281,11 +301,20 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         watchSky()
         watchRegions()
         watchObjects()
+        watchSuggestions()
         // Load the LUT whenever the edit points at a different one (open, undo, paste, preset).
         viewModelScope.launch {
             _state.map { it.edit.adjustments.look.lutId }.distinctUntilChanged().collectLatest { id ->
                 val lut = id?.let { withContext(Dispatchers.IO) { library.loadLut(it) } }
                 _state.update { it.copy(lut = lut) }
+                if (id != null && lut == null) _state.update { it.copy(message = Message.LUT_MISSING) }
+            }
+        }
+        // Likewise an imported profile's table.
+        viewModelScope.launch {
+            _state.map { it.edit.adjustments.profile.lutId }.distinctUntilChanged().collectLatest { id ->
+                val lut = id?.let { withContext(Dispatchers.IO) { library.loadLut(it) } }
+                _state.update { it.copy(profileLut = lut) }
                 if (id != null && lut == null) _state.update { it.copy(message = Message.LUT_MISSING) }
             }
         }
@@ -311,7 +340,8 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         autoAdjustJob?.cancel()
         loadJob?.cancel()
         _state.update {
-            EditorUiState(loading = true, hasCopiedAdjustments = it.hasCopiedAdjustments, luts = it.luts, userPresets = it.userPresets)
+            EditorUiState(loading = true, hasCopiedAdjustments = it.hasCopiedAdjustments, luts = it.luts, userPresets = it.userPresets,
+                denoiseAvailable = it.denoiseAvailable, masksPack = it.masksPack)
         }
         loadJob = viewModelScope.launch {
             try {
@@ -385,7 +415,8 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         autoAdjustJob?.cancel()
         loadJob?.cancel()
         _state.update {
-            EditorUiState(hasCopiedAdjustments = it.hasCopiedAdjustments, luts = it.luts, userPresets = it.userPresets)
+            EditorUiState(hasCopiedAdjustments = it.hasCopiedAdjustments, luts = it.luts, userPresets = it.userPresets,
+                denoiseAvailable = it.denoiseAvailable, masksPack = it.masksPack)
         }
     }
 
@@ -459,6 +490,18 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                 updateMask { it.copy(mask = it.mask.copy(range = range.copy(type = RangeType.COLOR, hue = MaskRange.hueOf(r, g, b), saturation = MaskRange.saturationOf(r, g, b)))) }
             }
             Picker.WHITE_BALANCE -> {
+                val raw = s.image?.rawColor
+                if (raw != null) {
+                    // A RAW file is balanced on its sensor data, as the camera would have done.
+                    val linear = floatArrayOf(r, g, b).map { ColorProfile.SRGB.decode(it.toDouble()) }.toDoubleArray()
+                    val working = Mat3.apply(ColorProfile.SRGB.conversionTo(s.image?.profile ?: ColorProfile.SRGB), linear)
+                    val multipliers = raw.neutralizing(working) ?: return
+                    val wb = raw.whiteBalanceFor(multipliers, WbPreset.CUSTOM)
+                    updateLive { e -> e.copy(adjustments = e.adjustments.copy(rawWhiteBalance = wb, temperature = 0f, tint = 0f)) }
+                    _state.update { it.copy(picker = Picker.NONE) }
+                    commit()
+                    return
+                }
                 val (temperature, tint) = WhiteBalance.neutralize(r, g, b) ?: return
                 updateLive { e -> e.copy(adjustments = e.adjustments.copy(temperature = temperature, tint = tint)) }
             }
@@ -506,6 +549,14 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
 
     fun autoWhiteBalance() {
         setPicker(Picker.NONE)
+        val raw = _state.value.image?.rawColor
+        if (raw != null) {
+            autoAdjust(Message.AUTO_WB_UNAVAILABLE) { samples, adjustments ->
+                RawAutoWhiteBalance.estimate(samples, raw)
+                    ?.let { adjustments.copy(rawWhiteBalance = it, temperature = 0f, tint = 0f) }
+            }
+            return
+        }
         autoAdjust(Message.AUTO_WB_UNAVAILABLE) { samples, adjustments ->
             AutoWhiteBalance.estimate(samples)
                 ?.let { (temperature, tint) -> adjustments.copy(temperature = temperature, tint = tint) }
@@ -662,15 +713,53 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
 
     // --- Looks: presets and LUTs ---------------------------------------------------------------
 
+    /**
+     * Applies [preset]. An adaptive preset that only adds masks is taken off again by a second
+     * tap, as long as its masks are as it added them.
+     */
     fun applyPreset(preset: Preset) {
-        updateLive { it.copy(adjustments = preset.applyTo(it.adjustments)) }
+        val s = _state.value
+        if (s.image == null) return
+        if (!preset.global && preset.isApplied(s.edit)) {
+            updateLive { preset.removeFrom(it) }
+            _state.update { it.copy(selectedMask = null) }
+            commit()
+            return
+        }
+        val missing = preset.missingRoom(s.edit)
+        val label = preset.builtIn?.let { getApplication<Application>().getString(presetLabel(it)) } ?: preset.name
+        updateLive { preset.applyTo(it, label) }
+        _state.update {
+            it.copy(
+                message = when {
+                    missing > 0 -> Message.MASKS_FULL
+                    preset.adaptive -> Message.PRESET_MASK_ADDED
+                    else -> it.message
+                },
+            )
+        }
         commit()
     }
 
-    /** Saves the current adjustments as a preset named [name]. */
-    fun savePreset(name: String) {
-        val adjustments = _state.value.edit.adjustments
-        changePresets(Message.PRESET_SAVED) { library.savePreset(Preset(id = "", name = name, adjustments = adjustments)) }
+    /**
+     * Saves the current adjustments as a preset named [name]; with [withMasks] it also keeps
+     * the masks that adapt to other photos (see [Preset.adaptable]).
+     */
+    fun savePreset(name: String, withMasks: Boolean = false) {
+        val edit = _state.value.edit
+        val masks = if (withMasks) edit.masks.filter { it.enabled }.mapNotNull { Preset.adaptable(it) } else emptyList()
+        changePresets(Message.PRESET_SAVED) {
+            library.savePreset(Preset(id = "", name = name, adjustments = edit.adjustments, masks = masks))
+        }
+    }
+
+    /** Saves the selected mask alone as an adaptive preset named [name], if it adapts. */
+    fun saveMaskPreset(name: String) {
+        val s = _state.value
+        val local = s.activeMask?.let { s.edit.masks[it] }?.let { Preset.adaptable(it) } ?: return
+        changePresets(Message.PRESET_SAVED) {
+            library.savePreset(Preset(id = "", name = name, masks = listOf(local.copy(name = "")), global = false))
+        }
     }
 
     fun deletePreset(preset: Preset) = changePresets { library.deletePreset(preset.id) }
@@ -716,6 +805,63 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         commit()
     }
 
+    // --- RAW white balance -------------------------------------------------------------------
+
+    /**
+     * Applies a RAW white balance preset. The relative temperature and tint go back to zero,
+     * since a RAW file shows its temperature in kelvin instead.
+     */
+    fun setRawWhiteBalance(preset: WbPreset) {
+        val raw = _state.value.image?.rawColor ?: return
+        setPicker(Picker.NONE)
+        if (preset == WbPreset.AUTO) {
+            autoWhiteBalance()
+            return
+        }
+        val current = _state.value.edit.adjustments.rawWhiteBalance
+        val wb = if (preset == WbPreset.CUSTOM) {
+            raw.displayed(current).let { (k, t) -> RawWhiteBalance(WbPreset.CUSTOM, k, t) }
+        } else {
+            RawWhiteBalance(preset)
+        }
+        updateLive { e -> e.copy(adjustments = e.adjustments.copy(rawWhiteBalance = wb, temperature = 0f, tint = 0f)) }
+        commit()
+    }
+
+    /** Live update of a RAW file's temperature or tint, which makes the balance custom; [commit] at the end. */
+    fun setRawTemperature(kelvin: Float? = null, tint: Float? = null) {
+        val raw = _state.value.image?.rawColor ?: return
+        updateLive { e ->
+            val (k, t) = raw.displayed(e.adjustments.rawWhiteBalance)
+            val wb = RawWhiteBalance(
+                WbPreset.CUSTOM,
+                (kelvin ?: k).coerceIn(RawWhiteBalance.MIN_KELVIN, RawWhiteBalance.MAX_KELVIN),
+                (tint ?: t).coerceIn(-RawWhiteBalance.MAX_TINT, RawWhiteBalance.MAX_TINT),
+            )
+            e.copy(adjustments = e.adjustments.copy(rawWhiteBalance = wb))
+        }
+    }
+
+    // --- Profiles ------------------------------------------------------------------------------
+
+    /** Applies the built-in profile [id] at full strength. */
+    fun selectProfile(id: String) {
+        updateLive { e -> e.copy(adjustments = e.adjustments.copy(profile = Profile(id = id))) }
+        commit()
+    }
+
+    /** Uses the imported table [entry] as the profile. */
+    fun selectProfileLut(entry: LutEntry) {
+        updateLive { e -> e.copy(adjustments = e.adjustments.copy(profile = Profile(lutId = entry.id, name = entry.name))) }
+        commit()
+    }
+
+    /** Live update of the profile strength; [commit] when the slider is released. */
+    fun setProfileAmount(amount: Float) = updateLive { e ->
+        val profile = e.adjustments.profile
+        e.copy(adjustments = e.adjustments.copy(profile = profile.copy(amount = amount.coerceIn(0f, Profile.MAX_AMOUNT))))
+    }
+
     /** Live update of the LUT strength; [commit] when the slider is released. */
     fun setLookAmount(amount: Float) = updateLive { e ->
         e.copy(adjustments = e.adjustments.copy(look = e.adjustments.look.copy(amount = amount.coerceIn(0f, 1f))))
@@ -723,6 +869,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
 
     fun deleteLut(entry: LutEntry) {
         if (_state.value.edit.adjustments.look.lutId == entry.id) selectLut(null)
+        if (_state.value.edit.adjustments.profile.lutId == entry.id) selectProfile(Profiles.DEFAULT)
         viewModelScope.launch {
             val luts = withContext(Dispatchers.IO) {
                 library.deleteLut(entry.id)
@@ -1186,7 +1333,8 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             ModelPacks.state.collect { installed ->
                 val available = installed?.contains(ModelPack.DENOISE.id) == true && AiDenoiser.available
-                _state.update { it.copy(denoiseAvailable = available) }
+                val masks = installed?.contains(ModelPack.MASKS.id) == true
+                _state.update { it.copy(denoiseAvailable = available, masksPack = masks) }
             }
         }
         viewModelScope.launch(Dispatchers.IO) { ModelPacks.installed(app) }
@@ -1294,6 +1442,44 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 _state.update { if (it.basePreview === preview) it.copy(retouchedPreview = result) else it }
             }
+        }
+    }
+
+    /**
+     * Looks at the photo for the recommended presets once the Looks tab shows it: once per
+     * preview. A sky found here is kept for a sky mask added later.
+     */
+    private fun watchSuggestions() {
+        viewModelScope.launch {
+            _state.map { s -> s.image?.preview?.takeIf { s.tool == ToolGroup.LOOK } }
+                .distinctUntilChanged()
+                .collectLatest { preview ->
+                    val s = _state.value
+                    val image = s.image ?: return@collectLatest
+                    if (preview == null || (suggestionsFor === preview && s.suggestions != null)) return@collectLatest
+                    suggestionsFor = null
+                    _state.update { it.copy(analyzing = true, suggestions = null) }
+                    val known = s.subjects.sky?.takeIf { skyFor === preview }
+                    val traits = withContext(Dispatchers.Default) {
+                        runCatching {
+                            PhotoAnalyzer.analyze(getApplication(), preview, image.base, known) { sky ->
+                                _state.update { st ->
+                                    if (st.image?.preview !== preview || (skyFor === preview && st.subjects.sky != null)) {
+                                        st
+                                    } else {
+                                        skyFor = preview
+                                        st.copy(subjects = st.subjects.copy(sky = sky))
+                                    }
+                                }
+                            }
+                        }.onFailure { Log.w(TAG, "Cannot look at the photo for recommendations", it) }.getOrNull()
+                    }
+                    if (_state.value.image?.preview !== preview) return@collectLatest
+                    suggestionsFor = preview
+                    _state.update {
+                        it.copy(analyzing = false, suggestions = PresetAdvisor.suggest(traits ?: PhotoTraits(), it.masksPack))
+                    }
+                }
         }
     }
 
@@ -1750,6 +1936,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         val image = _state.value.image ?: return
         val edit = _state.value.edit
         val lut = _state.value.lut
+        val profileLut = _state.value.profileLut
         _state.update { it.copy(exportProgress = 0f) }
         viewModelScope.launch {
             val ok = withContext(Dispatchers.Default) {
@@ -1770,7 +1957,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                             Exporter.render(
                                 it, image.base, edit, lut, render.maxLongEdge, render.colorProfile, render.upscale, render.format.deep,
                                 subjects = subjects, opaque = !render.format.alpha, inpaint = ObjectRemover.with(app),
-                                lensCorrection = image.lens, backdrop = backdrop,
+                                lensCorrection = image.lens, backdrop = backdrop, profileLut = profileLut,
                             ) { p ->
                                 _state.update { s -> s.copy(exportProgress = p) }
                             }

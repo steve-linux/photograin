@@ -21,9 +21,9 @@ enum class AdjustmentGroup(private val tool: ToolGroup) {
             LIGHT -> sliders.copy(curves = source.curves)
             COLOR -> sliders.copy(
                 hsl = source.hsl, colorGrade = source.colorGrade, monochrome = source.monochrome,
-                pointColors = source.pointColors,
+                pointColors = source.pointColors, rawWhiteBalance = source.rawWhiteBalance,
             )
-            LOOK -> sliders.copy(look = source.look)
+            LOOK -> sliders.copy(look = source.look, profile = source.profile)
             DETAIL, EFFECTS -> sliders
         }
     }

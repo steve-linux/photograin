@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.system.Os
 import android.system.OsConstants
+import io.github.steve_linux.photograin.model.RawColor
 import java.io.File
 import java.io.IOException
 
@@ -17,6 +18,8 @@ object RawImage {
     class Info(
         val width: Int, val height: Int, val exifOrientation: Int,
         val make: String, val model: String, val lens: String, val focal: Double, val aperture: Double,
+        /** White balance data, or null for sensors that are not plain RGB. */
+        val color: RawColor? = null,
     )
 
     private val EXTENSIONS = setOf(
@@ -41,8 +44,12 @@ object RawImage {
     }
 
     fun probe(context: Context, uri: Uri): Info = withPath(context, uri) { path ->
-        val v = nativeProbe(path) ?: throw IOException("Cannot read $uri")
-        Info(v[0].toInt(), v[1].toInt(), flipToExif(v[2].toInt()), v[3], v[4], v[5], v[6].toDoubleOrNull() ?: 0.0, v[7].toDoubleOrNull() ?: 0.0)
+        val color = FloatArray(RawColor.PACKED_SIZE)
+        val v = nativeProbe(path, color) ?: throw IOException("Cannot read $uri")
+        Info(
+            v[0].toInt(), v[1].toInt(), flipToExif(v[2].toInt()), v[3], v[4], v[5],
+            v[6].toDoubleOrNull() ?: 0.0, v[7].toDoubleOrNull() ?: 0.0, RawColor.unpack(color),
+        )
     }
 
     /**
@@ -114,7 +121,7 @@ object RawImage {
     private fun isRegularFile(pfd: ParcelFileDescriptor) =
         runCatching { OsConstants.S_ISREG(Os.fstat(pfd.fileDescriptor).st_mode) }.getOrDefault(false)
 
-    @JvmStatic private external fun nativeProbe(path: String): Array<String>?
+    @JvmStatic private external fun nativeProbe(path: String, color: FloatArray): Array<String>?
     @JvmStatic private external fun nativeDevelop(path: String, halfSize: Boolean, autoBright: Boolean): Long
     @JvmStatic private external fun nativeWidth(handle: Long): Int
     @JvmStatic private external fun nativeHeight(handle: Long): Int

@@ -132,6 +132,7 @@ class AiDenoiseSource(
     override val width get() = base.width
     override val height get() = base.height
     override val profile get() = base.profile
+    override val rawColor get() = base.rawColor
 
     override fun decode(rect: Rect, sampleSize: Int): Bitmap {
         // The context is counted in decoded pixels, whatever the sample size.
