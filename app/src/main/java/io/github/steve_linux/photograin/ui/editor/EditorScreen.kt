@@ -363,10 +363,14 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                 QuickActionsBar(onAction = ::quickAction)
             } else if (state.tool == ToolGroup.LOOK) {
                 LookPanel(
-                    adjustments = state.edit.adjustments,
+                    edit = state.edit,
                     lutLoaded = state.lut != null,
                     luts = state.luts,
                     userPresets = state.userPresets,
+                    suggestions = state.suggestions,
+                    analyzing = state.analyzing,
+                    masksPack = state.masksPack,
+                    findingAreas = state.findingSubject || state.findingSky || state.findingRegions,
                     onApplyPreset = viewModel::applyPreset,
                     onSavePreset = viewModel::savePreset,
                     onDeletePreset = viewModel::deletePreset,
@@ -439,6 +443,7 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                         onDeletePart = viewModel::deleteMaskPart,
                         onMovePart = viewModel::moveMaskPart,
                         onRename = viewModel::renameMask,
+                        onSaveAsPreset = viewModel::saveMaskPreset,
                         onEnabled = viewModel::enableMask,
                         selected = state.activeMask,
                         showMask = state.showMask,
@@ -714,6 +719,8 @@ private fun messageText(m: Message): Int = when (m) {
     Message.LUT_MISSING -> R.string.look_lut_missing
     Message.PRESET_SAVED -> R.string.msg_preset_saved
     Message.PRESET_FAILED -> R.string.msg_preset_failed
+    Message.MASKS_FULL -> R.string.msg_masks_full
+    Message.PRESET_MASK_ADDED -> R.string.msg_preset_mask_added
     Message.AUTO_WB_UNAVAILABLE -> R.string.msg_auto_wb_unavailable
     Message.AUTO_LIGHT_UNAVAILABLE -> R.string.msg_auto_light_unavailable
     Message.HSL_COLOR_NOT_FOUND -> R.string.msg_hsl_color_not_found
