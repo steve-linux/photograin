@@ -14,6 +14,15 @@ Editor fotografico non distruttivo per Android, libero (GPL-3.0-or-later) e pens
 - **Effetti**: vignettatura, grana pellicola.
 - **Stili**: preset pronti (Vivace, Caldo, Freddo, Morbido, Pellicola, B/N…) e preset personali
   salvabili; importazione di LUT `.cube` (3D e 1D) applicati sulla GPU con intensità regolabile.
+- **Preset adattivi**: agiscono solo su ciò che l'IA trova in ogni foto — soggetto (Soggetto in risalto,
+  Illumina il soggetto…), cielo (Cielo blu intenso, Cielo drammatico, Tramonto dorato), sfondo (sfocato,
+  scuro, attenuato, in B/N), persone (pelle levigata, occhi luminosi, denti più bianchi… col pacchetto
+  Maschere IA) e paesaggio (acqua, vegetazione, montagne, edifici). Un secondo tocco li toglie; restano
+  maschere normali da rifinire in Ritocco. Puoi salvare una tua maschera IA come preset adattivo, o
+  includere le maschere IA in un preset: funzionano anche nella modifica in serie.
+- **Preset consigliati**: in Stili, «Consigliati per questa foto» propone fino a 5 preset con il motivo
+  (cielo ampio, ritratto, foto scura, colori spenti, dominante calda…), calcolati sul telefono e offline:
+  toni e colori dell'anteprima, cielo col modello incluso, volti col rilevatore di Android.
 - **Modifica in serie**: scegli più foto e applica a tutte un preset o le regolazioni copiate;
   ogni foto mantiene il suo ritaglio, e puoi esportarle tutte in una cartella.
 - **Ritaglio**: proporzioni predefinite, raddrizzamento ±45° anche automatico (dalle linee della foto),

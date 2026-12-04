@@ -19,11 +19,11 @@ import io.github.steve_linux.photograin.data.RegionSource
 import io.github.steve_linux.photograin.data.LensProfiles
 import io.github.steve_linux.photograin.data.SubjectSegmenter
 import io.github.steve_linux.photograin.data.SettingsStore
-import io.github.steve_linux.photograin.model.Adjustments
 import io.github.steve_linux.photograin.model.CopiedAdjustments
 import io.github.steve_linux.photograin.model.EditState
 import io.github.steve_linux.photograin.model.Preset
 import io.github.steve_linux.photograin.render.Exporter
+import io.github.steve_linux.photograin.ui.editor.presetLabel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -42,15 +42,16 @@ data class BatchItem(val uri: Uri, val status: ItemStatus = ItemStatus.PENDING)
 
 /** What gets applied to every photo. */
 sealed interface BatchSource {
-    fun applyTo(current: Adjustments): Adjustments
+    /** [edit] with the change; masks added without a name are called [label]. */
+    fun applyTo(edit: EditState, label: String): EditState
 
     /** The groups selected when copying in the editor. */
     data class Copied(val settings: CopiedAdjustments) : BatchSource {
-        override fun applyTo(current: Adjustments) = settings.applyTo(current)
+        override fun applyTo(edit: EditState, label: String) = edit.copy(adjustments = settings.applyTo(edit.adjustments))
     }
 
     data class FromPreset(val preset: Preset) : BatchSource {
-        override fun applyTo(current: Adjustments) = preset.applyTo(current)
+        override fun applyTo(edit: EditState, label: String) = preset.applyTo(edit, label)
     }
 }
 
@@ -138,7 +139,11 @@ class BatchViewModel(app: Application) : AndroidViewModel(app) {
     private fun process(uri: Uri, source: BatchSource, options: ExportOptions?, folder: Uri?): Boolean {
         return try {
             val before = recipes.load(uri) ?: EditState()
-            val edit = before.copy(adjustments = source.applyTo(before.adjustments))
+            // An adaptive preset's masks find the subject, sky... of each photo again on export.
+            val label = (source as? BatchSource.FromPreset)?.preset?.let { p ->
+                p.builtIn?.let { getApplication<Application>().getString(presetLabel(it)) } ?: p.name
+            }.orEmpty()
+            val edit = source.applyTo(before, label)
             recipes.save(uri, edit)
             prefs.addRecent(uri)
             if (options != null) export(uri, edit, options, folder)
