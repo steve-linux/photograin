@@ -5,6 +5,8 @@ import android.content.Context
 import android.graphics.Bitmap
 import io.github.steve_linux.photograin.model.BaseOrientation
 import io.github.steve_linux.photograin.model.BrushRaster
+import io.github.steve_linux.photograin.model.ContentAnalysis
+import io.github.steve_linux.photograin.model.ContentTag
 import io.github.steve_linux.photograin.model.EditState
 import io.github.steve_linux.photograin.model.ModelPack
 import io.github.steve_linux.photograin.model.SceneParsing
@@ -129,6 +131,29 @@ object SceneSegmenter {
             }
         }
         return out
+    }
+
+    /**
+     * What the upright photo [upright] shows (see [ContentTag]), for searching photos by their
+     * content. Blocking: call from a background thread. Throws [MissingPack] without the masks pack.
+     */
+    fun classify(context: Context, upright: Bitmap): List<ContentTag> {
+        val n = SceneParsing.LANDSCAPE_SIZE
+        val out = SceneParsing.LANDSCAPE_OUT
+        val logits = run(context, LANDSCAPE, pixelsOf(upright, n))[0]
+        return ContentAnalysis.tags(logits, out, pixelsOf(upright, out))
+    }
+
+    /** [image] squeezed to an [n] square, as ARGB pixels. */
+    private fun pixelsOf(image: Bitmap, n: Int): IntArray {
+        val scaled = Bitmap.createScaledBitmap(image, n, n, true)
+        val pixels = IntArray(n * n)
+        try {
+            scaled.getPixels(pixels, 0, n, 0, 0, n, n)
+        } finally {
+            if (scaled !== image) scaled.recycle()
+        }
+        return pixels
     }
 
     @JvmStatic private external fun nativeLoad(

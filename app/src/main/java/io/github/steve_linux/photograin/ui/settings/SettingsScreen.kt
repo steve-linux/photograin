@@ -54,6 +54,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.steve_linux.photograin.R
+import io.github.steve_linux.photograin.data.Sync
+import android.text.format.DateUtils
 import io.github.steve_linux.photograin.data.ExportDestination
 import io.github.steve_linux.photograin.data.FileNaming
 import io.github.steve_linux.photograin.data.ModelPacks
@@ -222,6 +224,8 @@ fun SettingsScreen(onClose: () -> Unit, onShowTips: () -> Unit) {
 
             ModelsSection()
 
+            SyncSection()
+
             Section(R.string.settings_about)
             InfoRow(title = stringResource(R.string.app_name), subtitle = stringResource(R.string.settings_version, versionName(context)))
             InfoRow(
@@ -356,6 +360,69 @@ private fun ModelsSection() {
             color = if (it == R.string.settings_model_imported) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
         )
+    }
+}
+
+/**
+ * Sync with a folder the person picks: a Syncthing folder, or one of a cloud app such as
+ * Nextcloud that offers its files to Android. Photograin itself never goes online.
+ */
+@Composable
+private fun SyncSection() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var folder by remember { mutableStateOf(Sync.folder(context)) }
+    var last by remember { mutableStateOf(Sync.lastResult(context)) }
+    val running by Sync.running.collectAsStateWithLifecycle()
+    val sync = {
+        scope.launch { last = withContext(Dispatchers.IO) { Sync.run(context) } }
+        Unit
+    }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree: Uri? ->
+        if (tree != null) {
+            Sync.setFolder(context, tree)
+            folder = tree
+            last = null
+            sync()
+        }
+    }
+
+    Section(R.string.settings_sync)
+    Text(
+        stringResource(R.string.settings_sync_hint),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 16.dp),
+    )
+    InfoRow(
+        title = stringResource(R.string.settings_sync_folder),
+        subtitle = folder?.let(::folderLabel) ?: stringResource(R.string.settings_sync_no_folder),
+        onClick = { picker.launch(folder) },
+    )
+    if (folder != null) {
+        Row(Modifier.padding(horizontal = 16.dp)) {
+            OutlinedButton(enabled = !running, onClick = sync) { Text(stringResource(R.string.settings_sync_now)) }
+            Spacer(Modifier.width(8.dp))
+            TextButton(enabled = !running, onClick = {
+                Sync.setFolder(context, null)
+                folder = null
+                last = null
+            }) { Text(stringResource(R.string.settings_sync_stop)) }
+        }
+        if (running) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
+        last?.let { r ->
+            val time = DateUtils.getRelativeTimeSpanString(r.time, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
+            Text(
+                if (r.error != null) stringResource(R.string.settings_sync_failed, time, r.error)
+                else buildString {
+                    append(stringResource(R.string.settings_sync_done, time, r.uploaded, r.downloaded, r.merged))
+                    if (r.missing > 0) append(' ').append(stringResource(R.string.settings_sync_missing, r.missing))
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = if (r.error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+            )
+        }
     }
 }
 
