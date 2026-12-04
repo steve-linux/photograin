@@ -229,7 +229,7 @@ private fun CameraContent(onClose: () -> Unit, onOpenPhoto: (Uri) -> Unit) {
 
     val library = remember { LookLibrary(context.applicationContext) }
     val userPresets by produceState(emptyList<Preset>()) { value = withContext(Dispatchers.IO) { library.userPresets() } }
-    val presets = Preset.BUILT_IN + userPresets
+    val presets = Preset.BUILT_IN + userPresets.filter { it.global }
     val preset = presets.firstOrNull { it.id == presetId } ?: Preset.BUILT_IN.first()
     val look = remember(preset) { preset.applyTo(Adjustments()) }
     val lut by produceState<CubeLut?>(null, look.look.lutId) {

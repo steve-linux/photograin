@@ -80,6 +80,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
 import io.github.steve_linux.photograin.R
+import io.github.steve_linux.photograin.model.EditState
 import io.github.steve_linux.photograin.model.Params
 import io.github.steve_linux.photograin.model.VideoAdjustments
 import io.github.steve_linux.photograin.model.VideoEdit
@@ -413,12 +414,17 @@ private fun ToolPanel(
     val adjustments = state.edit.adjustments
     when (val tool = state.tool) {
         VideoTool.LOOK -> LookPanel(
-            adjustments = adjustments,
+            edit = EditState(adjustments = adjustments),
             lutLoaded = state.lut != null,
             luts = state.luts,
-            userPresets = state.userPresets,
+            // Adaptive presets add masks, which a video cannot use.
+            userPresets = state.userPresets.filter { it.global },
+            suggestions = null,
+            analyzing = false,
+            masksPack = false,
+            findingAreas = false,
             onApplyPreset = viewModel::applyPreset,
-            onSavePreset = viewModel::savePreset,
+            onSavePreset = { name, _ -> viewModel.savePreset(name) },
             onDeletePreset = viewModel::deletePreset,
             onRenamePreset = viewModel::renamePreset,
             onDuplicatePreset = viewModel::duplicatePreset,
@@ -427,6 +433,7 @@ private fun ToolPanel(
             onDeleteLut = viewModel::deleteLut,
             onAmount = viewModel::setLookAmount,
             onAmountFinished = {},
+            photoPresets = false,
         )
         VideoTool.TRIM -> TrimPanel(viewModel, state, seekTo, onPlayKept, onExport, canExport)
         else -> Column {
