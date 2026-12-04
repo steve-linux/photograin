@@ -679,4 +679,33 @@
         <item quantity="one">%d selected</item>
         <item quantity="other">%d selected</item>
     </plurals>
+    <string name="wb_title">White balance</string>
+    <string name="wb_as_shot">As shot</string>
+    <string name="wb_preset_auto">Auto</string>
+    <string name="wb_daylight">Daylight</string>
+    <string name="wb_cloudy">Cloudy</string>
+    <string name="wb_shade">Shade</string>
+    <string name="wb_tungsten">Tungsten</string>
+    <string name="wb_fluorescent">Fluorescent</string>
+    <string name="wb_flash">Flash</string>
+    <string name="wb_custom">Custom</string>
+    <string name="help_wb_raw">RAW files keep the sensor data before white balance, so the presets and the temperature in kelvin work as in the camera: Daylight, Cloudy and the others use the camera\'s own settings when the file records them.</string>
+    <string name="profile_title">Profile</string>
+    <string name="profile_basic">Basic</string>
+    <string name="profile_creative">Creative</string>
+    <string name="profile_imported">Imported (.cube)</string>
+    <string name="profile_amount">Amount</string>
+    <string name="help_profile">A profile is the starting rendering of colors and tones; every other adjustment works on top of it. Creative profiles add a look, and any imported .cube LUT can be used as a profile.</string>
+    <string name="profile_color">Color</string>
+    <string name="profile_neutral">Neutral</string>
+    <string name="profile_landscape">Landscape</string>
+    <string name="profile_portrait">Portrait</string>
+    <string name="profile_vivid">Vivid</string>
+    <string name="profile_monochrome">Monochrome</string>
+    <string name="profile_vintage">Vintage</string>
+    <string name="profile_cinematic">Cinematic</string>
+    <string name="profile_warm_film">Warm film</string>
+    <string name="profile_cool_modern">Cool modern</string>
+    <string name="profile_bw_contrast">High-contrast B&amp;W</string>
+    <string name="profile_sepia">Sepia</string>
 </resources>

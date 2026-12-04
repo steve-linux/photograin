@@ -5,6 +5,7 @@ import android.content.Context
 import android.net.Uri
 import io.github.steve_linux.photograin.model.CubeLut
 import io.github.steve_linux.photograin.model.Preset
+import io.github.steve_linux.photograin.model.Profile
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -62,6 +63,9 @@ class LookLibrary(private val context: Context) {
     fun loadLut(id: String): CubeLut? = cache[id] ?: runCatching {
         CubeLut.parse(File(lutDir, "$id.cube").readText())
     }.getOrNull()?.also { cache[id] = it }
+
+    /** The imported table [profile] uses, or null for a built-in profile or a missing table. */
+    fun profileLut(profile: Profile): CubeLut? = profile.lutId?.let(::loadLut)
 
     fun deleteLut(id: String) {
         writeList(lutIndex, LutEntry.serializer(), luts().filter { it.id != id })

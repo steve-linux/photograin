@@ -74,6 +74,7 @@ class AiUpscaleSource(
     override val width = max(1, (base.width * factor).roundToInt())
     override val height = max(1, (base.height * factor).roundToInt())
     override val profile get() = base.profile
+    override val rawColor get() = base.rawColor
 
     override fun decode(rect: Rect, sampleSize: Int): Bitmap {
         // The original pixels behind rect, plus context so the model sees across the edges.

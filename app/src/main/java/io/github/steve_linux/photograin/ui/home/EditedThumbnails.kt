@@ -45,7 +45,9 @@ object EditedThumbnails {
         gpu.withLock {
             try {
                 val base = ImageLoader.baseOrientation(context, uri)
-                val lut = edit.adjustments.look.lutId?.let { LookLibrary(context).loadLut(it) }
+                val library = LookLibrary(context)
+                val lut = edit.adjustments.look.lutId?.let { library.loadLut(it) }
+                val profileLut = library.profileLut(edit.adjustments.profile)
                 val backdrop = Backdrops.forEdit(context, edit, size)
                 try {
                     RegionSource.open(context, uri).use {
@@ -53,7 +55,7 @@ object EditedThumbnails {
                         Exporter.render(
                             it, base, edit, lut, size, ColorProfile.SRGB, subjects = subjects, inpaint = ObjectRemover.with(context),
                             lensCorrection = if (edit.correctLens) LensProfiles.read(context, uri) else null,
-                            backdrop = backdrop,
+                            backdrop = backdrop, profileLut = profileLut,
                         ) {}
                     }.also { cache.put(key, it) }
                 } finally {

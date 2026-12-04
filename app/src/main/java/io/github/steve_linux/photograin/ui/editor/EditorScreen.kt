@@ -377,6 +377,10 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                     onDeleteLut = viewModel::deleteLut,
                     onAmount = viewModel::setLookAmount,
                     onAmountFinished = viewModel::commit,
+                    onSelectProfile = viewModel::selectProfile,
+                    onSelectProfileLut = viewModel::selectProfileLut,
+                    onProfileAmount = viewModel::setProfileAmount,
+                    profileLutLoaded = state.profileLut != null,
                 )
             } else if (state.tool == ToolGroup.EFFECTS) {
                 EffectsModeSelector(state.effectsMode, viewModel::setEffectsMode)
@@ -577,7 +581,20 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                         if (state.tool == ToolGroup.DETAIL && detailMode == 1) {
                             AiDenoiseStatus(available = state.denoiseAvailable, progress = state.denoiseProgress)
                         }
-                        if (state.tool == ToolGroup.COLOR) {
+                        val rawColor = state.image?.rawColor
+                        if (state.tool == ToolGroup.COLOR && rawColor != null) {
+                            RawWhiteBalancePanel(
+                                color = rawColor,
+                                wb = state.edit.adjustments.rawWhiteBalance,
+                                picking = state.picker == Picker.WHITE_BALANCE,
+                                autoEnabled = !state.autoAdjusting,
+                                onPreset = viewModel::setRawWhiteBalance,
+                                onPicking = { viewModel.setPicker(if (it) Picker.WHITE_BALANCE else Picker.NONE) },
+                                onKelvin = { viewModel.setRawTemperature(kelvin = it) },
+                                onTint = { viewModel.setRawTemperature(tint = it) },
+                                onChangeFinished = viewModel::commit,
+                            )
+                        } else if (state.tool == ToolGroup.COLOR) {
                             WhiteBalancePicker(
                                 picking = state.picker == Picker.WHITE_BALANCE,
                                 onPicking = { viewModel.setPicker(if (it) Picker.WHITE_BALANCE else Picker.NONE) },
@@ -587,7 +604,16 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                         }
                         AdjustmentPanel(
                             group = state.tool,
-                            parameterIds = if (state.tool == ToolGroup.DETAIL) {
+                            parameterIds = if (state.tool == ToolGroup.COLOR && rawColor != null) {
+                                // RAW files show temperature in kelvin above; the relative sliders
+                                // stay only for older edits that use them.
+                                val a = state.edit.adjustments
+                                setOfNotNull(
+                                    "temperature".takeIf { a.temperature != 0f },
+                                    "tint".takeIf { a.tint != 0f },
+                                    "vibrance", "saturation",
+                                )
+                            } else if (state.tool == ToolGroup.DETAIL) {
                                 if (detailMode == 0) setOf("sharpness", "sharpnessRadius", "sharpnessMasking")
                                 else if (detailMode == 1) setOfNotNull("aiDenoise".takeIf { state.denoiseAvailable }, "noiseReduction")
                                 else setOf("colorNoiseReduction")

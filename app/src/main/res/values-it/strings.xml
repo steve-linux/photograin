@@ -665,4 +665,33 @@
         <item quantity="one">%d selezionata</item>
         <item quantity="other">%d selezionate</item>
     </plurals>
+    <string name="wb_title">Bilanciamento del bianco</string>
+    <string name="wb_as_shot">Come scattato</string>
+    <string name="wb_preset_auto">Automatico</string>
+    <string name="wb_daylight">Luce diurna</string>
+    <string name="wb_cloudy">Nuvoloso</string>
+    <string name="wb_shade">Ombra</string>
+    <string name="wb_tungsten">Tungsteno</string>
+    <string name="wb_fluorescent">Fluorescente</string>
+    <string name="wb_flash">Flash</string>
+    <string name="wb_custom">Personalizzato</string>
+    <string name="help_wb_raw">I file RAW conservano i dati del sensore prima del bilanciamento del bianco, quindi le preimpostazioni e la temperatura in kelvin funzionano come nella fotocamera: Luce diurna, Nuvoloso e le altre usano le impostazioni della fotocamera quando il file le registra.</string>
+    <string name="profile_title">Profilo</string>
+    <string name="profile_basic">Di base</string>
+    <string name="profile_creative">Creativi</string>
+    <string name="profile_imported">Importati (.cube)</string>
+    <string name="profile_amount">Intensità</string>
+    <string name="help_profile">Il profilo è la resa di partenza di colori e toni: tutte le altre regolazioni lavorano sopra di esso. I profili creativi aggiungono uno stile, e qualsiasi LUT .cube importato può fare da profilo.</string>
+    <string name="profile_color">Colore</string>
+    <string name="profile_neutral">Neutro</string>
+    <string name="profile_landscape">Paesaggio</string>
+    <string name="profile_portrait">Ritratto</string>
+    <string name="profile_vivid">Vivido</string>
+    <string name="profile_monochrome">Monocromatico</string>
+    <string name="profile_vintage">Vintage</string>
+    <string name="profile_cinematic">Cinematografico</string>
+    <string name="profile_warm_film">Pellicola calda</string>
+    <string name="profile_cool_modern">Moderno freddo</string>
+    <string name="profile_bw_contrast">B&amp;N contrastato</string>
+    <string name="profile_sepia">Seppia</string>
 </resources>
