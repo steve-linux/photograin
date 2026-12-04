@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fotocamera integrata -->
+    <string name="camera_title">Fotocamera</string>
+    <string name="camera_permission">Photograin ha bisogno della fotocamera per scattare. Le foto vengono salvate in DCIM/Photograin e non lasciano mai il telefono.</string>
+    <string name="camera_permission_allow">Consenti la fotocamera</string>
+    <string name="camera_unavailable">Impossibile aprire la fotocamera. Forse la sta usando un\'altra app.</string>
+    <string name="camera_save_failed">Impossibile salvare la foto.</string>
+    <string name="camera_open_last">Modifica l\'ultima foto</string>
+    <string name="camera_switch">Cambia fotocamera</string>
+    <string name="camera_grid">Griglia</string>
+    <string name="camera_histogram">Istogramma</string>
+    <string name="camera_flash_off">Flash spento</string>
+    <string name="camera_flash_auto">Flash automatico</string>
+    <string name="camera_flash_on">Flash acceso</string>
+    <string name="camera_auto">Auto</string>
+    <string name="camera_ev">Esposizione</string>
+    <string name="camera_wb">Bilanciamento del bianco</string>
+    <string name="camera_iso">ISO</string>
+    <string name="camera_shutter">Tempo</string>
+    <string name="camera_focus">Messa a fuoco</string>
+    <string name="camera_wb_daylight">Luce diurna</string>
+    <string name="camera_wb_cloudy">Nuvoloso</string>
+    <string name="camera_wb_shade">Ombra</string>
+    <string name="camera_wb_tungsten">Tungsteno</string>
+    <string name="camera_wb_fluorescent">Fluorescente</string>
+
+    <!-- Modifica video -->
+    <string name="video_edit">Modifica un video</string>
+    <string name="video_title">Video</string>
+    <string name="video_export">Esporta il video</string>
+    <string name="video_exporting">Esportazione del video…</string>
+    <string name="video_exporting_hint">Ogni fotogramma viene sviluppato sul telefono: può durare circa quanto il video.</string>
+    <string name="video_exported">Video salvato in Movies/Photograin</string>
+    <string name="video_export_failed">Impossibile esportare il video.</string>
+    <string name="video_open_failed">Impossibile aprire questo video.</string>
+    <string name="video_play_exported">Riproduci</string>
+    <string name="video_no_player">Nessuna app può riprodurre questo video.</string>
+    <string name="video_original">Originale</string>
+    <string name="video_play">Riproduci</string>
+    <string name="video_pause">Pausa</string>
+    <string name="video_tool_trim">Taglio e audio</string>
+    <string name="video_trim">Parte da tenere</string>
+    <string name="video_trim_start">Inizio %1$s</string>
+    <string name="video_trim_end">Fine %1$s</string>
+    <string name="video_trim_length">Durata %1$s</string>
+    <string name="video_trim_reset">Tieni tutto il video</string>
+    <string name="video_remove_audio">Togli l\'audio</string>
+    <string name="video_remove_audio_hint">Il video esportato sarà muto.</string>
+    <string name="video_reset_title">Ripristinare la modifica del video?</string>
+    <string name="video_reset_body">Colori, stile, taglio e audio tornano come nel video originale.</string>
+</resources>

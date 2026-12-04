@@ -515,6 +515,7 @@ internal class GlProgram(vertex: String, fragment: String) {
     fun vec3Array(name: String, v: FloatArray) = GLES30.glUniform3fv(loc(name), v.size / 3, v, 0)
     fun vec4Array(name: String, v: FloatArray) = GLES30.glUniform4fv(loc(name), v.size / 4, v, 0)
     fun mat3(name: String, m: FloatArray) = GLES30.glUniformMatrix3fv(loc(name), 1, false, m, 0)
+    fun mat4(name: String, m: FloatArray) = GLES30.glUniformMatrix4fv(loc(name), 1, false, m, 0)
 
     fun texture(name: String, unit: Int, texture: Int) {
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0 + unit)

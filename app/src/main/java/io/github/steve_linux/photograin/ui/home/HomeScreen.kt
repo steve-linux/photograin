@@ -68,6 +68,8 @@ import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Movie
+import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Card
 import androidx.compose.material3.OutlinedTextField
@@ -137,6 +139,8 @@ fun HomeScreen(
     onQuickAction: (QuickAction) -> Unit,
     onBatch: () -> Unit,
     onHdr: () -> Unit,
+    onCamera: () -> Unit,
+    onVideo: () -> Unit,
     onBatchPhotos: (List<Uri>) -> Unit,
     showTip: Boolean,
     onDismissTip: () -> Unit,
@@ -176,6 +180,9 @@ fun HomeScreen(
                                 )
                             }
                         }
+                        IconButton(onClick = onCamera) {
+                            Icon(Icons.Outlined.PhotoCamera, contentDescription = stringResource(R.string.camera_title))
+                        }
                         IconButton(onClick = onSettings) {
                             Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.settings_title))
                         }
@@ -186,6 +193,11 @@ fun HomeScreen(
                                 Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.more))
                             }
                             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.video_edit)) },
+                                    leadingIcon = { Icon(Icons.Outlined.Movie, contentDescription = null) },
+                                    onClick = { menu = false; onVideo() },
+                                )
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.home_batch)) },
                                     leadingIcon = { Icon(Icons.Outlined.Collections, contentDescription = null) },
@@ -229,6 +241,8 @@ fun HomeScreen(
                     onOpen = onOpen,
                     onOpenPicker = onOpenPicker,
                     onQuickAction = onQuickAction,
+                    onCamera = onCamera,
+                    onVideo = onVideo,
                     onShowTab = { tab = it },
                     showTip = showTip,
                     onDismissTip = onDismissTip,
@@ -293,6 +307,8 @@ private fun HomeOverview(
     onOpen: (uri: Uri, version: Int) -> Unit,
     onOpenPicker: () -> Unit,
     onQuickAction: (QuickAction) -> Unit,
+    onCamera: () -> Unit,
+    onVideo: () -> Unit,
     onShowTab: (HomeTab) -> Unit,
     showTip: Boolean,
     onDismissTip: () -> Unit,
@@ -378,6 +394,12 @@ private fun HomeOverview(
             ) {
                 item(key = "open") {
                     StartCard(Icons.Outlined.AddPhotoAlternate, R.string.open_photo, onOpenPicker)
+                }
+                item(key = "camera") {
+                    StartCard(Icons.Outlined.PhotoCamera, R.string.camera_title, onCamera)
+                }
+                item(key = "video") {
+                    StartCard(Icons.Outlined.Movie, R.string.video_edit, onVideo)
                 }
                 items(QuickAction.availableEntries(), key = { it.name }) { action ->
                     StartCard(action.icon, action.label) { onQuickAction(action) }
