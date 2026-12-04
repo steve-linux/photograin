@@ -122,6 +122,8 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
     }
     var lightCurves by rememberSaveable { mutableStateOf(false) }
     var colorMode by rememberSaveable { mutableStateOf(0) }
+    // Looks tool: 0 profiles, 1 presets and LUTs.
+    var lookMode by rememberSaveable { mutableStateOf(1) }
     var detailMode by rememberSaveable { mutableStateOf(0) }
     var hslControl by rememberSaveable { mutableStateOf(HslControl.SATURATION) }
     var histogramOpen by rememberSaveable { mutableStateOf(false) }
@@ -361,7 +363,19 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
             }
             if (showActions) {
                 QuickActionsBar(onAction = ::quickAction)
+            } else if (state.tool == ToolGroup.LOOK && lookMode == 0) {
+                WorkspaceModeTabs(listOf(R.string.profile_title, R.string.tool_look), lookMode) { lookMode = it }
+                ProfilePanel(
+                    profile = state.edit.adjustments.profile,
+                    luts = state.luts,
+                    lutLoaded = state.profileLut != null,
+                    onSelect = viewModel::selectProfile,
+                    onSelectLut = viewModel::selectProfileLut,
+                    onAmount = viewModel::setProfileAmount,
+                    onAmountFinished = viewModel::commit,
+                )
             } else if (state.tool == ToolGroup.LOOK) {
+                WorkspaceModeTabs(listOf(R.string.profile_title, R.string.tool_look), lookMode) { lookMode = it }
                 LookPanel(
                     adjustments = state.edit.adjustments,
                     lutLoaded = state.lut != null,
@@ -377,10 +391,6 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                     onDeleteLut = viewModel::deleteLut,
                     onAmount = viewModel::setLookAmount,
                     onAmountFinished = viewModel::commit,
-                    onSelectProfile = viewModel::selectProfile,
-                    onSelectProfileLut = viewModel::selectProfileLut,
-                    onProfileAmount = viewModel::setProfileAmount,
-                    profileLutLoaded = state.profileLut != null,
                 )
             } else if (state.tool == ToolGroup.EFFECTS) {
                 EffectsModeSelector(state.effectsMode, viewModel::setEffectsMode)

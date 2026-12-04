@@ -41,9 +41,6 @@ import io.github.steve_linux.photograin.R
 import io.github.steve_linux.photograin.data.LutEntry
 import io.github.steve_linux.photograin.model.Adjustments
 import io.github.steve_linux.photograin.model.Preset
-import io.github.steve_linux.photograin.model.Profile
-import io.github.steve_linux.photograin.model.Profiles
-import kotlin.math.roundToInt
 
 /** Presets (built-in and saved) and creative LUTs with their strength. */
 @Composable
@@ -62,10 +59,6 @@ fun LookPanel(
     onDeleteLut: (LutEntry) -> Unit,
     onAmount: (Float) -> Unit,
     onAmountFinished: () -> Unit,
-    onSelectProfile: (String) -> Unit,
-    onSelectProfileLut: (LutEntry) -> Unit,
-    onProfileAmount: (Float) -> Unit,
-    profileLutLoaded: Boolean,
 ) {
     val look = adjustments.look
     // A preset is shown as active while the photo's adjustments are exactly what it would produce.
@@ -84,16 +77,6 @@ fun LookPanel(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 4.dp),
     ) {
-        ProfileSection(
-            profile = adjustments.profile,
-            luts = luts,
-            lutLoaded = profileLutLoaded,
-            onSelect = onSelectProfile,
-            onSelectLut = onSelectProfileLut,
-            onAmount = onProfileAmount,
-            onAmountFinished = onAmountFinished,
-        )
-
         SectionTitle(R.string.look_presets)
         ChipRow {
             for (preset in Preset.BUILT_IN) {
@@ -195,88 +178,6 @@ fun LookPanel(
             },
         )
     }
-}
-
-/** Lightroom's profile browser in short: basic and creative profiles, imported tables, and their amount. */
-@Composable
-private fun ProfileSection(
-    profile: Profile,
-    luts: List<LutEntry>,
-    lutLoaded: Boolean,
-    onSelect: (String) -> Unit,
-    onSelectLut: (LutEntry) -> Unit,
-    onAmount: (Float) -> Unit,
-    onAmountFinished: () -> Unit,
-) {
-    SectionTitle(R.string.profile_title)
-    for ((creative, title) in listOf(false to R.string.profile_basic, true to R.string.profile_creative)) {
-        Text(
-            stringResource(title),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        ChipRow {
-            for (p in Profiles.BUILT_IN.filter { it.creative == creative }) {
-                FilterChip(
-                    selected = profile.lutId == null && profile.id == p.id,
-                    onClick = { onSelect(p.id) },
-                    label = { Text(stringResource(profileLabel(p.id))) },
-                )
-            }
-        }
-    }
-    if (luts.isNotEmpty()) {
-        Text(
-            stringResource(R.string.profile_imported),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        ChipRow {
-            for (entry in luts) {
-                FilterChip(
-                    selected = profile.lutId == entry.id,
-                    onClick = { onSelectLut(entry) },
-                    label = { Text(entry.name) },
-                )
-            }
-        }
-    }
-    if (profile.lutId != null && !lutLoaded) {
-        Text(
-            stringResource(R.string.look_lut_missing),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.error,
-            modifier = Modifier.padding(vertical = 4.dp),
-        )
-    }
-    if (!profile.isDefault) {
-        ParamSlider(
-            label = stringResource(R.string.profile_amount),
-            help = R.string.help_profile,
-            value = profile.amount,
-            range = 0f..Profile.MAX_AMOUNT,
-            display = "${(profile.amount * 100).roundToInt()}%",
-            onChange = onAmount,
-            onChangeFinished = onAmountFinished,
-            onReset = { onAmount(1f); onAmountFinished() },
-        )
-    }
-}
-
-@StringRes
-private fun profileLabel(id: String): Int = when (id) {
-    "neutral" -> R.string.profile_neutral
-    "landscape" -> R.string.profile_landscape
-    "portrait" -> R.string.profile_portrait
-    "vivid" -> R.string.profile_vivid
-    "monochrome" -> R.string.profile_monochrome
-    "vintage" -> R.string.profile_vintage
-    "cinematic" -> R.string.profile_cinematic
-    "warm_film" -> R.string.profile_warm_film
-    "cool_modern" -> R.string.profile_cool_modern
-    "bw_contrast" -> R.string.profile_bw_contrast
-    "sepia" -> R.string.profile_sepia
-    else -> R.string.profile_color
 }
 
 @Composable
