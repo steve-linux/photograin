@@ -104,6 +104,15 @@ Editor fotografico non distruttivo per Android, libero (GPL-3.0-or-later) e pens
   foto (tutte le modifiche, con ricerca, filtri e confronto) e Galleria (le foto del telefono per
   giorno e per album, con selezione multipla per la modifica in serie); nelle griglie due dita
   cambiano quante foto stanno in una riga; il pulsante + apre una foto da ovunque.
+- **Album, parole chiave e ricerca per contenuto**: crea album e dai parole chiave alle foto
+  (dalla Galleria selezionandone più d'una, o da Informazioni foto nell'editor); la ricerca trova
+  nome, cartella, parole chiave, album e ciò che la foto mostra (persone, cielo, tramonto, mare,
+  spiaggia, montagne, edifici, veicoli, animali, cibo, interni, notte…), riconosciuto offline dal
+  modello di scena del pacchetto «Maschere IA».
+- **Sincronizzazione senza Internet**: in Impostazioni → Sincronizzazione scegli una cartella
+  (di Syncthing, o di un'app cloud come Nextcloud che la offre ad Android): modifiche, versioni,
+  valutazioni, etichette, parole chiave e album ci vengono salvati e uniti con quelli di altri telefoni
+  che hanno le stesse foto (riconosciute da nome e dimensione del file). Le foto non vengono copiate.
 - **Un solo permesso, facoltativo**: leggere le foto del telefono, chiesto solo aprendo la Galleria
   (da Android 14 si possono condividere solo alcune foto). Senza, si apre tramite le finestre di
   sistema come sempre, e si salva in `Immagini` tramite MediaStore (da Android 10) o nella cartella scelta.

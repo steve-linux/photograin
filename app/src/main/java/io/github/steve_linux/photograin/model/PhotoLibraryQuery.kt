@@ -20,6 +20,8 @@ object PhotoLibraryQuery {
         val rating: Int,
         val edited: Boolean,
         val flag: Flag = Flag.NONE,
+        /** More words a search finds the photo by: its keywords, albums and content. */
+        val terms: String = "",
     )
 
     fun apply(
@@ -41,7 +43,7 @@ object PhotoLibraryQuery {
                 FlagFilter.PICKED -> entry.flag == Flag.PICK
                 FlagFilter.UNFLAGGED -> entry.flag == Flag.NONE
                 FlagFilter.REJECTED -> entry.flag == Flag.REJECT
-            } && words.all { it in normalized(entry.name + " " + entry.version) }
+            } && words.all { it in normalized(entry.name + " " + entry.version + " " + entry.terms) }
         }
         // Stable sorting keeps recent order for equal names or ratings and groups same-file versions.
         return when (sort) {
