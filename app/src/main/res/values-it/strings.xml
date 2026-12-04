@@ -325,7 +325,7 @@
     <string name="quad_start">Prospettiva a 4 punti</string>
     <string name="quad_edit">Modifica 4 punti</string>
     <string name="quad_remove">Togli 4 punti</string>
-    <string name="quad_hint">Trascina i quattro angoli sui bordi di qualcosa che dovrebbe essere rettangolare, come una facciata, una finestra o un foglio.</string>
+    <string name="quad_hint">Trascina i quattro angoli sui bordi di qualcosa che dovrebbe essere rettangolare, come una facciata, una finestra o un foglio. Allarga con due dita per ingrandire e posizionarli con precisione; doppio tocco per ingrandire o tornare indietro.</string>
     <string name="quad_apply">Applica</string>
     <string name="mode_effects">Effetti</string>
     <string name="mode_frame">Cornice</string>
