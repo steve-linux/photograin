@@ -49,4 +49,8 @@
     <string name="video_remove_audio_hint">Il video esportato sarà muto.</string>
     <string name="video_reset_title">Ripristinare la modifica del video?</string>
     <string name="video_reset_body">Colori, stile, taglio e audio tornano come nel video originale.</string>
+    <string name="video_export_short">Esporta</string>
+    <string name="video_export_kept">Esporta questo tratto</string>
+    <string name="video_trim_play">Riproduci il tratto</string>
+    <string name="video_trim_hint">Trascina le due maniglie per scegliere dove inizia e dove finisce il video: il lettore mostra il fotogramma sotto la maniglia. Viene esportato solo questo tratto, con i colori e lo stile scelti.</string>
 </resources>

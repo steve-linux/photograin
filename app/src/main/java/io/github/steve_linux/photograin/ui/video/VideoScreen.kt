@@ -23,6 +23,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -31,6 +35,8 @@ import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -172,6 +178,22 @@ private fun VideoWorkspace(viewModel: VideoViewModel, onClose: () -> Unit) {
         }
     }
 
+    val createDocument = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("video/mp4")) { uri ->
+        if (uri != null) viewModel.export(uri)
+    }
+    val canExport = !state.loading && state.exportProgress == null && state.durationMs > 0
+
+    fun startExport() {
+        player.pause()
+        if (!viewModel.export()) createDocument.launch(VideoExporter.fileName())
+    }
+
+    /** Plays the kept part from its start; playback loops within it. */
+    fun playKept() {
+        player.seekTo(range.first)
+        player.play()
+    }
+
     fun togglePlay() {
         if (player.isPlaying) {
             player.pause()
@@ -182,9 +204,6 @@ private fun VideoWorkspace(viewModel: VideoViewModel, onClose: () -> Unit) {
     }
 
     // --- Export ------------------------------------------------------------------------------
-    val createDocument = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("video/mp4")) { uri ->
-        if (uri != null) viewModel.export(uri)
-    }
 
     LaunchedEffect(state.message) {
         val message = state.message ?: return@LaunchedEffect
@@ -237,14 +256,15 @@ private fun VideoWorkspace(viewModel: VideoViewModel, onClose: () -> Unit) {
                 IconButton(onClick = { confirmReset = true }, enabled = state.edit != VideoEdit()) {
                     Icon(Icons.Outlined.RestartAlt, contentDescription = stringResource(R.string.reset_all))
                 }
-                IconButton(
-                    onClick = {
-                        player.pause()
-                        if (!viewModel.export()) createDocument.launch(VideoExporter.fileName())
-                    },
-                    enabled = !state.loading && state.exportProgress == null,
+                // A labelled button, as the photo editor's export: an icon alone was easy to miss.
+                Button(
+                    onClick = ::startExport,
+                    enabled = canExport,
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                    modifier = Modifier.padding(end = 4.dp),
                 ) {
-                    Icon(Icons.Outlined.Upload, contentDescription = stringResource(R.string.video_export))
+                    Icon(Icons.Outlined.Upload, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Text(stringResource(R.string.video_export_short), modifier = Modifier.padding(start = 6.dp))
                 }
             }
 
@@ -302,7 +322,7 @@ private fun VideoWorkspace(viewModel: VideoViewModel, onClose: () -> Unit) {
 
             // The open tool's panel.
             Box(Modifier.fillMaxWidth()) {
-                ToolPanel(viewModel, state, player::seekTo)
+                ToolPanel(viewModel, state, player::seekTo, onPlayKept = ::playKept, onExport = ::startExport, canExport = canExport)
             }
 
             // Tools.
@@ -364,7 +384,14 @@ private fun VideoWorkspace(viewModel: VideoViewModel, onClose: () -> Unit) {
 }
 
 @Composable
-private fun ToolPanel(viewModel: VideoViewModel, state: VideoUiState, seekTo: (Long) -> Unit) {
+private fun ToolPanel(
+    viewModel: VideoViewModel,
+    state: VideoUiState,
+    seekTo: (Long) -> Unit,
+    onPlayKept: () -> Unit,
+    onExport: () -> Unit,
+    canExport: Boolean,
+) {
     val adjustments = state.edit.adjustments
     when (val tool = state.tool) {
         VideoTool.LOOK -> LookPanel(
@@ -383,7 +410,7 @@ private fun ToolPanel(viewModel: VideoViewModel, state: VideoUiState, seekTo: (L
             onAmount = viewModel::setLookAmount,
             onAmountFinished = {},
         )
-        VideoTool.TRIM -> TrimPanel(viewModel, state, seekTo)
+        VideoTool.TRIM -> TrimPanel(viewModel, state, seekTo, onPlayKept, onExport, canExport)
         else -> Column {
             val group = tool.group() ?: return@Column
             PanelHeader(tool.label(), edited = groupEdited(group, adjustments)) { viewModel.resetGroup(group) }
@@ -402,13 +429,23 @@ private fun ToolPanel(viewModel: VideoViewModel, state: VideoUiState, seekTo: (L
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TrimPanel(viewModel: VideoViewModel, state: VideoUiState, seekTo: (Long) -> Unit) {
+private fun TrimPanel(
+    viewModel: VideoViewModel,
+    state: VideoUiState,
+    seekTo: (Long) -> Unit,
+    onPlayKept: () -> Unit,
+    onExport: () -> Unit,
+    canExport: Boolean,
+) {
     val duration = state.durationMs.coerceAtLeast(1)
     val range = state.edit.range(duration)
     // The slider moves freely while dragged; the kept part is clamped when it is saved.
     var dragging by remember { mutableStateOf<ClosedFloatingPointRange<Float>?>(null) }
     var lastStart by remember { mutableFloatStateOf(range.first.toFloat()) }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+    Column(
+        Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
         Text(stringResource(R.string.video_trim), style = MaterialTheme.typography.titleSmall)
         RangeSlider(
             value = dragging ?: (range.first.toFloat()..range.last.toFloat()),
@@ -449,6 +486,26 @@ private fun TrimPanel(viewModel: VideoViewModel, state: VideoUiState, seekTo: (L
                 )
             }
             Switch(checked = state.edit.removeAudio, onCheckedChange = viewModel::setRemoveAudio)
+        }
+        Text(
+            stringResource(R.string.video_trim_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+        Row(
+            Modifier.fillMaxWidth().padding(top = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            OutlinedButton(onClick = onPlayKept, enabled = state.durationMs > 0) {
+                Icon(Icons.Outlined.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text(stringResource(R.string.video_trim_play), modifier = Modifier.padding(start = 6.dp))
+            }
+            Button(onClick = onExport, enabled = canExport) {
+                Icon(Icons.Outlined.Upload, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text(stringResource(R.string.video_export_kept), modifier = Modifier.padding(start = 6.dp))
+            }
         }
         if (state.edit.startMs > 0 || state.edit.endMs != null) {
             TextButton(onClick = { viewModel.setTrim(0, duration) }) { Text(stringResource(R.string.video_trim_reset)) }

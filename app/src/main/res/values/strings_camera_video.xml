@@ -49,4 +49,8 @@
     <string name="video_remove_audio_hint">The exported video will be silent.</string>
     <string name="video_reset_title">Reset the video edit?</string>
     <string name="video_reset_body">Colors, look, trim and sound go back to the original video.</string>
+    <string name="video_export_short">Export</string>
+    <string name="video_export_kept">Export this part</string>
+    <string name="video_trim_play">Play this part</string>
+    <string name="video_trim_hint">Drag the two handles to choose where the video starts and ends: the player shows the frame under the handle. Only this part is exported, with the colors and look you chose.</string>
 </resources>
