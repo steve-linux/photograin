@@ -42,6 +42,17 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.steve_linux.photograin.R
+import android.net.Uri
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.steve_linux.photograin.data.CatalogStore
+import io.github.steve_linux.photograin.data.ContentIndexer
+import io.github.steve_linux.photograin.ui.catalog.AlbumPickerDialog
+import io.github.steve_linux.photograin.ui.catalog.KeywordsDialog
+import io.github.steve_linux.photograin.ui.catalog.contentLabel
 import io.github.steve_linux.photograin.data.LoadedImage
 import io.github.steve_linux.photograin.data.Metadata
 import io.github.steve_linux.photograin.data.MetadataEntry
@@ -60,6 +71,11 @@ fun PhotoInfoDialog(image: LoadedImage, onDismiss: () -> Unit) {
     val entries by produceState<List<MetadataEntry>?>(null, image.uri) {
         value = withContext(Dispatchers.IO) { Metadata.read(context, image.uri) }
     }
+    var catalogDialog by remember { mutableIntStateOf(0) }
+    when (catalogDialog) {
+        1 -> KeywordsDialog(listOf(image.uri)) { catalogDialog = 0 }
+        2 -> AlbumPickerDialog(listOf(image.uri)) { catalogDialog = 0 }
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.photo_info)) },
@@ -75,6 +91,7 @@ fun PhotoInfoDialog(image: LoadedImage, onDismiss: () -> Unit) {
                     preferences.setRating(image.uri, stars)
                     rating = stars
                 }
+                PhotoCatalogInfo(image.uri, onKeywords = { catalogDialog = 1 }, onAlbums = { catalogDialog = 2 })
                 val list = entries ?: return@Column
                 if (list.isEmpty()) {
                     Spacer(Modifier.height(12.dp))
@@ -150,6 +167,61 @@ private fun PhotoRatingPicker(rating: Int, onRating: (Int) -> Unit) {
     }
     if (rating != 0) {
         TextButton(onClick = { onRating(0) }) { Text(stringResource(R.string.photo_rating_clear)) }
+    }
+}
+
+/** The photo's keywords, its albums and what it shows, each with a way to change it. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PhotoCatalogInfo(uri: Uri, onKeywords: () -> Unit, onAlbums: () -> Unit) {
+    val context = LocalContext.current
+    val catalog by CatalogStore.get(context).state.collectAsStateWithLifecycle()
+    val key = CatalogStore.keyOf(uri)
+    val keywords = catalog.keywords(key)
+    val albums = catalog.albumsOf(uri.toString())
+    val content = catalog.content(key)
+    val analyzing by ContentIndexer.progress.collectAsStateWithLifecycle()
+
+    CatalogHeading(R.string.keywords, R.string.keywords_edit, onKeywords)
+    Text(
+        keywords.joinToString(", ").ifEmpty { stringResource(R.string.keywords_none) },
+        style = MaterialTheme.typography.bodyMedium,
+        color = if (keywords.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+    )
+    CatalogHeading(R.string.albums, R.string.album_add, onAlbums)
+    Text(
+        albums.joinToString(", ") { it.name }.ifEmpty { stringResource(R.string.album_in_none) },
+        style = MaterialTheme.typography.bodyMedium,
+        color = if (albums.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+    )
+    val canAnalyze = ContentIndexer.isAvailable(context)
+    CatalogHeading(
+        R.string.content, R.string.gallery_analyze,
+        onClick = if (canAnalyze && analyzing == null) ({ ContentIndexer.analyze(context, listOf(uri), again = true) }) else null,
+    )
+    when {
+        analyzing != null -> LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 8.dp))
+        content == null -> Text(
+            stringResource(if (canAnalyze) R.string.content_not_analyzed else R.string.gallery_analyze_needs_pack),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        content.isEmpty() -> Text(
+            stringResource(R.string.content_nothing),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        else -> FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (tag in content) AssistChip(onClick = {}, label = { Text(stringResource(contentLabel(tag))) })
+        }
+    }
+}
+
+@Composable
+private fun CatalogHeading(title: Int, action: Int, onClick: (() -> Unit)?) {
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(title), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+        if (onClick != null) TextButton(onClick = onClick) { Text(stringResource(action)) }
     }
 }
 

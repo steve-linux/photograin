@@ -70,6 +70,21 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.steve_linux.photograin.R
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.PhotoAlbum
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Sell
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.steve_linux.photograin.data.CatalogStore
+import io.github.steve_linux.photograin.data.ContentIndexer
+import io.github.steve_linux.photograin.data.RecipeStore
+import io.github.steve_linux.photograin.model.Catalog
+import io.github.steve_linux.photograin.ui.catalog.AlbumPickerDialog
+import io.github.steve_linux.photograin.ui.catalog.KeywordsDialog
+import io.github.steve_linux.photograin.ui.catalog.rememberContentTerms
 import io.github.steve_linux.photograin.data.DevicePhotos
 import io.github.steve_linux.photograin.data.ImageLoader
 import io.github.steve_linux.photograin.model.DevicePhoto
@@ -120,7 +135,24 @@ internal fun GalleryTab(
     val selection = remember { mutableStateListOf<String>() }
     val all = photos.orEmpty()
     val albums = remember(all) { Gallery.albums(all) }
-    val days = remember(all, album) { Gallery.days(all, album?.takeIf { it in albums }, ZoneId.systemDefault()) }
+    val catalog by CatalogStore.get(context).state.collectAsStateWithLifecycle()
+    var query by rememberSaveable { mutableStateOf("") }
+    var searching by rememberSaveable { mutableStateOf(false) }
+    val contentTerms = rememberContentTerms()
+    // Searching looks at the file name, the folder, the keywords, the albums and what the photo shows.
+    val found = remember(all, query, catalog) {
+        val words = Catalog.normalize(query).split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (words.isEmpty()) all else all.filter { photo ->
+            val text = Catalog.normalize(
+                photo.name + " " + photo.album + " " + catalog.searchText(RecipeStore.keyOf(photo.uri), photo.uri, contentTerms),
+            )
+            words.all { it in text }
+        }
+    }
+    val days = remember(found, album) { Gallery.days(found, album?.takeIf { it in albums }, ZoneId.systemDefault()) }
+    var dialog by remember { mutableStateOf<GalleryDialog?>(null) }
+    val analyzing by ContentIndexer.progress.collectAsStateWithLifecycle()
+    val canAnalyze = remember(analyzing) { ContentIndexer.isAvailable(context) }
     val today = remember { LocalDate.now() }
     val dateFormat = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL) }
     // Four photos a row to start; two fingers change it.
@@ -135,7 +167,66 @@ internal fun GalleryTab(
                     onBatch(selection.map(Uri::parse))
                     selection.clear()
                 },
+                onAlbum = { dialog = GalleryDialog.ALBUM },
+                onKeywords = { dialog = GalleryDialog.KEYWORDS },
+                onAnalyze = if (canAnalyze) ({ ContentIndexer.analyze(context, selection.map(Uri::parse), again = true) }) else null,
             )
+        }
+        when (dialog) {
+            GalleryDialog.ALBUM -> AlbumPickerDialog(selection.map(Uri::parse)) { dialog = null }
+            GalleryDialog.KEYWORDS -> KeywordsDialog(selection.map(Uri::parse)) { dialog = null }
+            null -> Unit
+        }
+        if (searching) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                singleLine = true,
+                placeholder = { Text(stringResource(R.string.gallery_search_hint)) },
+                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                trailingIcon = {
+                    IconButton(onClick = { query = ""; searching = false }) {
+                        Icon(Icons.Outlined.Close, stringResource(R.string.library_clear_search))
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+            )
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            val progress = analyzing
+            if (progress != null) {
+                Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                    Text(
+                        stringResource(R.string.gallery_analyzing, progress.done, progress.total),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    LinearProgressIndicator(
+                        progress = { if (progress.total == 0) 0f else progress.done / progress.total.toFloat() },
+                        modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                    )
+                }
+                TextButton(onClick = { ContentIndexer.cancel() }) { Text(stringResource(R.string.look_cancel)) }
+            } else {
+                val unanalyzed = days.sumOf { d -> d.photos.count { catalog.content(RecipeStore.keyOf(it.uri)) == null } }
+                Text(
+                    when {
+                        !canAnalyze -> stringResource(R.string.gallery_analyze_needs_pack)
+                        unanalyzed == 0 -> stringResource(R.string.gallery_analyzed_all)
+                        else -> pluralStringResource(R.plurals.gallery_unanalyzed, unanalyzed, unanalyzed)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f).padding(start = 8.dp),
+                )
+                if (canAnalyze && unanalyzed > 0) {
+                    TextButton(onClick = {
+                        ContentIndexer.analyze(context, days.flatMap { d -> d.photos.map { Uri.parse(it.uri) } })
+                    }) { Text(stringResource(R.string.gallery_analyze)) }
+                }
+            }
+            if (!searching) {
+                IconButton(onClick = { searching = true }) { Icon(Icons.Outlined.Search, stringResource(R.string.gallery_search)) }
+            }
         }
         if (access == DevicePhotos.Access.PARTIAL) {
             Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
@@ -159,7 +250,7 @@ internal fun GalleryTab(
         when {
             photos == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
             days.isEmpty() -> Text(
-                stringResource(R.string.gallery_empty),
+                stringResource(if (query.isNotBlank()) R.string.library_empty else R.string.gallery_empty),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(24.dp),
@@ -209,8 +300,17 @@ internal fun GalleryTab(
     }
 }
 
+private enum class GalleryDialog { ALBUM, KEYWORDS }
+
 @Composable
-private fun SelectionBar(count: Int, onCancel: () -> Unit, onBatch: () -> Unit) {
+private fun SelectionBar(
+    count: Int,
+    onCancel: () -> Unit,
+    onBatch: () -> Unit,
+    onAlbum: () -> Unit,
+    onKeywords: () -> Unit,
+    onAnalyze: (() -> Unit)?,
+) {
     Surface(color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -219,7 +319,12 @@ private fun SelectionBar(count: Int, onCancel: () -> Unit, onBatch: () -> Unit) 
                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = onCancel) { Text(stringResource(R.string.look_cancel)) }
+            IconButton(onClick = onAlbum) { Icon(Icons.Outlined.PhotoAlbum, stringResource(R.string.album_add)) }
+            IconButton(onClick = onKeywords) { Icon(Icons.Outlined.Sell, stringResource(R.string.keywords)) }
+            if (onAnalyze != null) {
+                IconButton(onClick = onAnalyze) { Icon(Icons.Outlined.AutoAwesome, stringResource(R.string.gallery_analyze_selected)) }
+            }
+            IconButton(onClick = onCancel) { Icon(Icons.Outlined.Close, stringResource(R.string.look_cancel)) }
             Button(onClick = onBatch) { Text(stringResource(R.string.gallery_edit_together)) }
         }
     }

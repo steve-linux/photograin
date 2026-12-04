@@ -44,6 +44,19 @@ class RecipeStore(private val dir: File) {
 
     fun rename(uri: Uri, version: Int, name: String?) = rename(keyOf(uri), version, name)
 
+    /** Replaces every version of the photo with [versions] (name and edit), as a sync brings them. */
+    fun replaceAll(uri: Uri, versions: List<Pair<String?, EditState>>) = replaceAll(keyOf(uri), versions)
+
+    internal fun replaceAll(key: String, versions: List<Pair<String?, EditState>>) {
+        for (v in versions(key).drop(1)) recipeFile(key, v.id).delete()
+        recipeFile(key, 1).delete()
+        writeIndex(key, VersionIndex())
+        val list = versions.ifEmpty { listOf(null to EditState()) }
+        save(key, list[0].second, 1)
+        rename(key, 1, list[0].first)
+        for ((name, state) in list.drop(1)) rename(key, create(key, state), name)
+    }
+
     internal fun load(key: String, version: Int): EditState? {
         val file = recipeFile(key, version)
         if (!file.exists()) return null

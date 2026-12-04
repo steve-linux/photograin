@@ -18,6 +18,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.steve_linux.photograin.data.Preferences
+import io.github.steve_linux.photograin.data.Sync
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import io.github.steve_linux.photograin.data.RawImage
 import io.github.steve_linux.photograin.data.SettingsStore
 import io.github.steve_linux.photograin.ui.batch.BatchScreen
@@ -41,6 +45,10 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) handleIntent(intent)
+        // With a sync folder chosen, each start brings the edits made on other phones.
+        if (savedInstanceState == null && Sync.folder(applicationContext) != null) {
+            lifecycleScope.launch(Dispatchers.IO) { Sync.run(applicationContext) }
+        }
         val prefs = Preferences(applicationContext)
 
         val settings = SettingsStore.get(applicationContext)

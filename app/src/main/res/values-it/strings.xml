@@ -665,4 +665,79 @@
         <item quantity="one">%d selezionata</item>
         <item quantity="other">%d selezionate</item>
     </plurals>
+
+    <!-- Albums, keywords, search by content and sync -->
+    <string name="content_people">Persone</string>
+    <string name="content_sky">Cielo</string>
+    <string name="content_sunset">Tramonto</string>
+    <string name="content_water">Acqua</string>
+    <string name="content_sea">Mare</string>
+    <string name="content_beach">Spiaggia</string>
+    <string name="content_vegetation">Piante e alberi</string>
+    <string name="content_flowers">Fiori</string>
+    <string name="content_mountains">Montagne</string>
+    <string name="content_buildings">Edifici</string>
+    <string name="content_street">Strade</string>
+    <string name="content_vehicles">Veicoli</string>
+    <string name="content_boats">Barche</string>
+    <string name="content_animals">Animali</string>
+    <string name="content_food">Cibo</string>
+    <string name="content_indoor">Interni</string>
+    <string name="content_low_light">Notte e poca luce</string>
+    <string name="content">Contenuto</string>
+    <string name="content_not_analyzed">Non ancora analizzata</string>
+    <string name="content_nothing">Nulla di riconosciuto</string>
+    <string name="keywords">Parole chiave</string>
+    <string name="keywords_edit">Modifica</string>
+    <string name="keywords_none">Nessuna parola chiave</string>
+    <string name="keywords_none_shared">Le foto non hanno parole chiave in comune</string>
+    <string name="keywords_add">Aggiungi parola chiave</string>
+    <string name="keywords_hint">Separa più parole con le virgole</string>
+    <string name="keywords_remove">Rimuovi %1$s</string>
+    <string name="albums">Album</string>
+    <string name="album_add">Aggiungi ad album</string>
+    <string name="album_none">Ancora nessun album: dagli un nome qui sotto.</string>
+    <string name="album_new">Nuovo album</string>
+    <string name="album_create">Crea album</string>
+    <string name="album_name">Nome dell\'album</string>
+    <string name="album_in_none">In nessun album</string>
+    <string name="album_options">Opzioni album</string>
+    <string name="album_rename">Rinomina album</string>
+    <string name="album_delete">Elimina album</string>
+    <string name="album_delete_title">Eliminare «%1$s»?</string>
+    <string name="album_delete_body">Sparisce solo l\'album: le foto e le loro modifiche restano.</string>
+    <string name="album_remove_photo">Togli dall\'album</string>
+    <string name="album_empty">L\'album è vuoto. Seleziona delle foto nella Galleria e aggiungile con il pulsante album.</string>
+    <string name="gallery_search">Cerca</string>
+    <string name="gallery_search_hint">Nome, parola chiave, album o contenuto (cielo, mare…)</string>
+    <string name="gallery_analyze">Analizza</string>
+    <string name="gallery_analyze_selected">Analizza contenuto</string>
+    <string name="gallery_analyzing">Analisi del contenuto: %1$d di %2$d</string>
+    <string name="gallery_analyze_needs_pack">Installa il pacchetto maschere IA nelle Impostazioni per cercare le foto per contenuto.</string>
+    <string name="gallery_analyzed_all">Foto tutte analizzate: cerca per contenuto, ad es. «cielo» o «persone».</string>
+    <string name="settings_sync">Sincronizzazione</string>
+    <string name="settings_sync_hint">Tiene modifiche, versioni, valutazioni, parole chiave e album in una cartella a tua scelta: una cartella di Syncthing o di un\'app cloud come Nextcloud. Un altro telefono con le stesse foto le ritrova. Le foto non vengono copiate e Photograin non va mai online.</string>
+    <string name="settings_sync_folder">Cartella di sincronizzazione</string>
+    <string name="settings_sync_no_folder">Nessuna: tocca per sceglierla</string>
+    <string name="settings_sync_now">Sincronizza ora</string>
+    <string name="settings_sync_stop">Smetti di sincronizzare</string>
+    <string name="settings_sync_done">Sincronizzato %1$s: %2$d inviati, %3$d ricevuti, %4$d uniti.</string>
+    <string name="settings_sync_missing">%1$d foto con modifiche non sono su questo telefono.</string>
+    <string name="settings_sync_failed">Sincronizzazione non riuscita %1$s: %2$s</string>
+    <plurals name="album_add_title">
+        <item quantity="one">Aggiungi %1$d foto ad album</item>
+        <item quantity="other">Aggiungi %1$d foto ad album</item>
+    </plurals>
+    <plurals name="album_count">
+        <item quantity="one">%1$d foto</item>
+        <item quantity="other">%1$d foto</item>
+    </plurals>
+    <plurals name="keywords_title">
+        <item quantity="one">Parole chiave</item>
+        <item quantity="other">Parole chiave di %1$d foto</item>
+    </plurals>
+    <plurals name="gallery_unanalyzed">
+        <item quantity="one">%1$d foto non analizzata per la ricerca per contenuto</item>
+        <item quantity="other">%1$d foto non analizzate per la ricerca per contenuto</item>
+    </plurals>
 </resources>
