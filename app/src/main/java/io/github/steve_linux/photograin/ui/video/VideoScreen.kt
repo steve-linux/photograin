@@ -83,6 +83,7 @@ import io.github.steve_linux.photograin.render.LiveRenderer
 import io.github.steve_linux.photograin.render.LiveSource
 import io.github.steve_linux.photograin.ui.editor.AdjustmentPanel
 import io.github.steve_linux.photograin.ui.editor.LookPanel
+import io.github.steve_linux.photograin.ui.editor.PanelHeader
 import io.github.steve_linux.photograin.ui.live.LiveView
 import io.github.steve_linux.photograin.ui.theme.PhotoWorkspaceTheme
 import kotlinx.coroutines.delay
@@ -383,8 +384,9 @@ private fun ToolPanel(viewModel: VideoViewModel, state: VideoUiState, seekTo: (L
             onAmountFinished = {},
         )
         VideoTool.TRIM -> TrimPanel(viewModel, state, seekTo)
-        else -> {
-            val group = tool.group() ?: return
+        else -> Column {
+            val group = tool.group() ?: return@Column
+            PanelHeader(tool.label(), edited = groupEdited(group, adjustments)) { viewModel.resetGroup(group) }
             AdjustmentPanel(
                 group = group,
                 adjustments = adjustments,
@@ -392,6 +394,7 @@ private fun ToolPanel(viewModel: VideoViewModel, state: VideoUiState, seekTo: (L
                 onChangeFinished = {},
                 onReset = viewModel::resetParam,
                 parameterIds = Params.forGroup(group).map { it.id }.filter { it in VideoAdjustments.parameterIds }.toSet(),
+                describe = true,
             )
         }
     }
