@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Built-in camera -->
+    <string name="camera_title">Camera</string>
+    <string name="camera_permission">Photograin needs the camera to take photos. Photos are saved in DCIM/Photograin and never leave the phone.</string>
+    <string name="camera_permission_allow">Allow camera</string>
+    <string name="camera_unavailable">The camera cannot be opened. Another app may be using it.</string>
+    <string name="camera_save_failed">The photo could not be saved.</string>
+    <string name="camera_open_last">Edit the last photo</string>
+    <string name="camera_switch">Switch camera</string>
+    <string name="camera_grid">Grid</string>
+    <string name="camera_histogram">Histogram</string>
+    <string name="camera_flash_off">Flash off</string>
+    <string name="camera_flash_auto">Flash auto</string>
+    <string name="camera_flash_on">Flash on</string>
+    <string name="camera_auto">Auto</string>
+    <string name="camera_ev">Exposure</string>
+    <string name="camera_wb">White balance</string>
+    <string name="camera_iso">ISO</string>
+    <string name="camera_shutter">Shutter</string>
+    <string name="camera_focus">Focus</string>
+    <string name="camera_wb_daylight">Daylight</string>
+    <string name="camera_wb_cloudy">Cloudy</string>
+    <string name="camera_wb_shade">Shade</string>
+    <string name="camera_wb_tungsten">Tungsten</string>
+    <string name="camera_wb_fluorescent">Fluorescent</string>
+
+    <!-- Video editor -->
+    <string name="video_edit">Edit a video</string>
+    <string name="video_title">Video</string>
+    <string name="video_export">Export video</string>
+    <string name="video_exporting">Exporting the video…</string>
+    <string name="video_exporting_hint">Every frame is developed on the phone: it can take about as long as the video lasts.</string>
+    <string name="video_exported">Video saved in Movies/Photograin</string>
+    <string name="video_export_failed">The video could not be exported.</string>
+    <string name="video_open_failed">This video cannot be opened.</string>
+    <string name="video_play_exported">Play</string>
+    <string name="video_no_player">No app can play this video.</string>
+    <string name="video_original">Original</string>
+    <string name="video_play">Play</string>
+    <string name="video_pause">Pause</string>
+    <string name="video_tool_trim">Trim and sound</string>
+    <string name="video_trim">Kept part</string>
+    <string name="video_trim_start">Start %1$s</string>
+    <string name="video_trim_end">End %1$s</string>
+    <string name="video_trim_length">Length %1$s</string>
+    <string name="video_trim_reset">Keep the whole video</string>
+    <string name="video_remove_audio">Remove the sound</string>
+    <string name="video_remove_audio_hint">The exported video will be silent.</string>
+    <string name="video_reset_title">Reset the video edit?</string>
+    <string name="video_reset_body">Colors, look, trim and sound go back to the original video.</string>
+    <string name="video_export_short">Export</string>
+    <string name="video_export_kept">Export this part</string>
+    <string name="video_trim_play">Play this part</string>
+    <string name="video_trim_hint">Drag the two handles to choose where the video starts and ends: the player shows the frame under the handle. Only this part is exported, with the colors and look you chose.</string>
+</resources>

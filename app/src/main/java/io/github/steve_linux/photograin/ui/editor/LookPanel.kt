@@ -80,6 +80,8 @@ fun LookPanel(
     onDeleteLut: (LutEntry) -> Unit,
     onAmount: (Float) -> Unit,
     onAmountFinished: () -> Unit,
+    /** Suggestions and adaptive presets work with a photo's masks; a video shows neither. */
+    photoPresets: Boolean = true,
 ) {
     val look = edit.adjustments.look
     // A preset is shown as active while the photo is exactly what it would produce.
@@ -103,45 +105,47 @@ fun LookPanel(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 4.dp),
     ) {
-        SectionTitle(R.string.look_suggested)
-        if (analyzing || suggestions == null) {
-            Text(
-                stringResource(R.string.look_analyzing),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(vertical = 4.dp),
-            )
-            LinearProgressIndicator(Modifier.fillMaxWidth().padding(bottom = 4.dp))
-        } else {
-            ChipRow {
-                for (suggestion in suggestions) {
-                    val preset = suggestion.preset ?: continue
-                    FilterChip(
-                        selected = isActive(preset),
-                        onClick = { onApplyPreset(preset) },
-                        leadingIcon = { Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(18.dp)) },
-                        label = {
-                            Column(Modifier.padding(vertical = 4.dp)) {
-                                Text(stringResource(presetLabel(preset.builtIn)))
-                                Text(
-                                    stringResource(reasonLabel(suggestion.reason)),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        },
-                    )
+        if (photoPresets) {
+            SectionTitle(R.string.look_suggested)
+            if (analyzing || suggestions == null) {
+                Text(
+                    stringResource(R.string.look_analyzing),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = 4.dp),
+                )
+                LinearProgressIndicator(Modifier.fillMaxWidth().padding(bottom = 4.dp))
+            } else {
+                ChipRow {
+                    for (suggestion in suggestions) {
+                        val preset = suggestion.preset ?: continue
+                        FilterChip(
+                            selected = isActive(preset),
+                            onClick = { onApplyPreset(preset) },
+                            leadingIcon = { Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(18.dp)) },
+                            label = {
+                                Column(Modifier.padding(vertical = 4.dp)) {
+                                    Text(stringResource(presetLabel(preset.builtIn)))
+                                    Text(
+                                        stringResource(reasonLabel(suggestion.reason)),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            },
+                        )
+                    }
                 }
             }
-        }
-        if (findingAreas) {
-            Text(
-                stringResource(R.string.look_finding_areas),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 4.dp),
-            )
-            LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 4.dp))
+            if (findingAreas) {
+                Text(
+                    stringResource(R.string.look_finding_areas),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+                LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 4.dp))
+            }
         }
 
         SectionTitle(R.string.look_presets)
@@ -170,41 +174,43 @@ fun LookPanel(
             Text(stringResource(R.string.preset_manage))
         }
 
-        SectionTitle(R.string.look_adaptive)
-        Text(
-            stringResource(R.string.look_adaptive_hint),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(vertical = 4.dp),
-        )
-        val shown = if (target in targets) target else targets.firstOrNull()
-        ChipRow {
-            for (t in targets) {
-                FilterChip(
-                    selected = t == shown,
-                    onClick = { target = t },
-                    leadingIcon = { Icon(targetIcon(t), null, Modifier.size(18.dp)) },
-                    label = { Text(stringResource(targetLabel(t))) },
-                )
-            }
-        }
-        ChipRow {
-            for (preset in adaptive.filter { it.target == shown }) {
-                FilterChip(
-                    selected = isActive(preset),
-                    enabled = masksPack || shown?.needsPack != true,
-                    onClick = { onApplyPreset(preset) },
-                    label = { Text(preset.builtIn?.let { stringResource(presetLabel(it)) } ?: preset.name) },
-                )
-            }
-        }
-        if (shown?.needsPack == true && !masksPack) {
+        if (photoPresets) {
+            SectionTitle(R.string.look_adaptive)
             Text(
-                stringResource(R.string.look_pack_hint),
+                stringResource(R.string.look_adaptive_hint),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(vertical = 4.dp),
             )
+            val shown = if (target in targets) target else targets.firstOrNull()
+            ChipRow {
+                for (t in targets) {
+                    FilterChip(
+                        selected = t == shown,
+                        onClick = { target = t },
+                        leadingIcon = { Icon(targetIcon(t), null, Modifier.size(18.dp)) },
+                        label = { Text(stringResource(targetLabel(t))) },
+                    )
+                }
+            }
+            ChipRow {
+                for (preset in adaptive.filter { it.target == shown }) {
+                    FilterChip(
+                        selected = isActive(preset),
+                        enabled = masksPack || shown?.needsPack != true,
+                        onClick = { onApplyPreset(preset) },
+                        label = { Text(preset.builtIn?.let { stringResource(presetLabel(it)) } ?: preset.name) },
+                    )
+                }
+            }
+            if (shown?.needsPack == true && !masksPack) {
+                Text(
+                    stringResource(R.string.look_pack_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(vertical = 4.dp),
+                )
+            }
         }
 
         SectionTitle(R.string.look_lut)

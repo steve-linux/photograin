@@ -77,6 +77,7 @@ Builds:
       - app/src/main/assets/models/mobilesam_encoder.ncnn.bin
       - app/src/main/assets/models/mobilesam_prompt.bin
       - app/src/main/assets/models/realesr_general_x4v3.ncnn.bin
+      - app/src/main/assets/models/skyseg.ncnn.bin
       - app/src/main/assets/models/u2netp.ncnn.bin
     scandelete:
       - app/src/main/cpp/ncnn/examples

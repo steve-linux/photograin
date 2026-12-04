@@ -88,6 +88,8 @@ fun AdjustmentPanel(
     onChangeFinished: () -> Unit,
     onReset: (ParamSpec) -> Unit,
     parameterIds: Set<String>? = null,
+    /** Shows each slider's explanation under its name instead of only on a long press. */
+    describe: Boolean = false,
 ) {
     key(group, parameterIds) {
         Column(
@@ -114,6 +116,7 @@ fun AdjustmentPanel(
                         onChangeFinished = onChangeFinished,
                         onReset = { onReset(spec) },
                         gradient = SliderGradients.forParam(spec.id),
+                        describe = describe,
                     )
                 }
             }
@@ -168,6 +171,8 @@ internal fun ParamSlider(
     @StringRes help: Int? = null,
     /** Colors painted along the track, left to right, as Lightroom does for color sliders. */
     gradient: List<Color>? = null,
+    /** Shows [help] under the name, always visible. */
+    describe: Boolean = false,
 ) {
     var showHelp by remember { mutableStateOf(false) }
     val resetValue by rememberUpdatedState(onReset)
@@ -200,6 +205,14 @@ internal fun ParamSlider(
                 textAlign = TextAlign.End,
                 maxLines = 1,
                 modifier = reset.padding(start = 12.dp),
+            )
+        }
+        if (describe && help != null) {
+            Text(
+                stringResource(help),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(top = 2.dp),
             )
         }
         Slider(
