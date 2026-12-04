@@ -36,6 +36,8 @@ data class Preset(
         noiseReduction = current.noiseReduction,
         colorNoiseReduction = current.colorNoiseReduction,
         aiDenoise = current.aiDenoise,
+        // A RAW white balance belongs to the light the photo was taken in.
+        rawWhiteBalance = current.rawWhiteBalance,
     )
 
     /**

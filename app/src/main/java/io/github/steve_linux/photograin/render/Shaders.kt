@@ -149,6 +149,16 @@ uniform vec2 uAspect;
 uniform float uLongEdgePx;
 
 uniform vec3 uWb;
+// RAW white balance: linear working space to itself, as if developed with other multipliers.
+uniform bool uRawWbOn;
+uniform mat3 uRawWb;
+// Profile: a 3D table applied before the tone controls, blended by uProfileAmount (0..2).
+uniform highp sampler3D uProfileLut;
+uniform bool uProfileOn;
+uniform float uProfileAmount;
+uniform float uProfileScale;
+uniform float uProfileOffset;
+uniform bool uProfileConvert;
 uniform float uExposure;
 uniform float uContrast;
 uniform float uHighlights;
@@ -683,6 +693,13 @@ vec3 process(vec3 s, vec2 pos) {
     vec3 c = toLinear(s);
     vec3 bl = toLinear(texture(uBlur, vCoord).rgb);
 
+    if (uRawWbOn) {
+        // Highlights clipped in every channel stay white, as LibRaw's blend left them.
+        float clipped = smoothstep(0.92, 1.0, min(c.r, min(c.g, c.b)));
+        c = mix(max(uRawWb * c, 0.0), c, clipped);
+        bl = max(uRawWb * bl, 0.0);
+    }
+
     float gain = exp2(uExposure + la.x);
     vec3 wb = uMaskCount > 0 ? uWb * wbGains(lb.x, lb.y) : uWb;
     c *= wb * gain;
@@ -707,6 +724,14 @@ vec3 process(vec3 s, vec2 pos) {
     float bp = -uBlacks * 0.15;
     float wp = 1.0 - uWhites * 0.2;
     v = clamp((v - bp) / (wp - bp), 0.0, 1.0);
+
+    if (uProfileOn) {
+        vec3 pv = v;
+        if (uProfileConvert) pv = toSrgb(clamp(uToSrgb * toLinear(pv), 0.0, 1.0));
+        vec3 pr = texture(uProfileLut, pv * uProfileScale + uProfileOffset).rgb;
+        if (uProfileConvert) pr = toSrgb(uFromSrgb * toLinear(pr));
+        v = clamp(mix(v, pr, uProfileAmount), 0.0, 1.0);
+    }
 
     v = contrastCurve(v, uContrast + la.y);
 

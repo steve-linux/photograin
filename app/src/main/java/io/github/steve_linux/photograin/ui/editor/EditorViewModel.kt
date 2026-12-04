@@ -60,6 +60,13 @@ import io.github.steve_linux.photograin.model.MaskOperation
 import io.github.steve_linux.photograin.model.Background
 import io.github.steve_linux.photograin.model.Subjects
 import io.github.steve_linux.photograin.model.WhiteBalance
+import io.github.steve_linux.photograin.model.ColorProfile
+import io.github.steve_linux.photograin.model.Mat3
+import io.github.steve_linux.photograin.model.WbPreset
+import io.github.steve_linux.photograin.model.RawWhiteBalance
+import io.github.steve_linux.photograin.model.RawAutoWhiteBalance
+import io.github.steve_linux.photograin.model.Profile
+import io.github.steve_linux.photograin.model.Profiles
 import io.github.steve_linux.photograin.model.RangeType
 import io.github.steve_linux.photograin.model.MaskRange
 import io.github.steve_linux.photograin.model.MaskType
@@ -139,6 +146,8 @@ data class EditorUiState(
     val hasCopiedAdjustments: Boolean = false,
     /** The parsed table for the edit's look, or null when there is none or it is missing. */
     val lut: CubeLut? = null,
+    /** The table of an imported profile ([Adjustments.profile]), once loaded. */
+    val profileLut: CubeLut? = null,
     /** The picture behind the cutout, when its background is a photo (see Backdrops). */
     val backdrop: Bitmap? = null,
     /** A picture for the background is being copied into the app. */
@@ -298,6 +307,14 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             _state.map { it.edit.adjustments.look.lutId }.distinctUntilChanged().collectLatest { id ->
                 val lut = id?.let { withContext(Dispatchers.IO) { library.loadLut(it) } }
                 _state.update { it.copy(lut = lut) }
+                if (id != null && lut == null) _state.update { it.copy(message = Message.LUT_MISSING) }
+            }
+        }
+        // Likewise an imported profile's table.
+        viewModelScope.launch {
+            _state.map { it.edit.adjustments.profile.lutId }.distinctUntilChanged().collectLatest { id ->
+                val lut = id?.let { withContext(Dispatchers.IO) { library.loadLut(it) } }
+                _state.update { it.copy(profileLut = lut) }
                 if (id != null && lut == null) _state.update { it.copy(message = Message.LUT_MISSING) }
             }
         }
@@ -473,6 +490,18 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                 updateMask { it.copy(mask = it.mask.copy(range = range.copy(type = RangeType.COLOR, hue = MaskRange.hueOf(r, g, b), saturation = MaskRange.saturationOf(r, g, b)))) }
             }
             Picker.WHITE_BALANCE -> {
+                val raw = s.image?.rawColor
+                if (raw != null) {
+                    // A RAW file is balanced on its sensor data, as the camera would have done.
+                    val linear = floatArrayOf(r, g, b).map { ColorProfile.SRGB.decode(it.toDouble()) }.toDoubleArray()
+                    val working = Mat3.apply(ColorProfile.SRGB.conversionTo(s.image?.profile ?: ColorProfile.SRGB), linear)
+                    val multipliers = raw.neutralizing(working) ?: return
+                    val wb = raw.whiteBalanceFor(multipliers, WbPreset.CUSTOM)
+                    updateLive { e -> e.copy(adjustments = e.adjustments.copy(rawWhiteBalance = wb, temperature = 0f, tint = 0f)) }
+                    _state.update { it.copy(picker = Picker.NONE) }
+                    commit()
+                    return
+                }
                 val (temperature, tint) = WhiteBalance.neutralize(r, g, b) ?: return
                 updateLive { e -> e.copy(adjustments = e.adjustments.copy(temperature = temperature, tint = tint)) }
             }
@@ -520,6 +549,14 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
 
     fun autoWhiteBalance() {
         setPicker(Picker.NONE)
+        val raw = _state.value.image?.rawColor
+        if (raw != null) {
+            autoAdjust(Message.AUTO_WB_UNAVAILABLE) { samples, adjustments ->
+                RawAutoWhiteBalance.estimate(samples, raw)
+                    ?.let { adjustments.copy(rawWhiteBalance = it, temperature = 0f, tint = 0f) }
+            }
+            return
+        }
         autoAdjust(Message.AUTO_WB_UNAVAILABLE) { samples, adjustments ->
             AutoWhiteBalance.estimate(samples)
                 ?.let { (temperature, tint) -> adjustments.copy(temperature = temperature, tint = tint) }
@@ -768,6 +805,63 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         commit()
     }
 
+    // --- RAW white balance -------------------------------------------------------------------
+
+    /**
+     * Applies a RAW white balance preset. The relative temperature and tint go back to zero,
+     * since a RAW file shows its temperature in kelvin instead.
+     */
+    fun setRawWhiteBalance(preset: WbPreset) {
+        val raw = _state.value.image?.rawColor ?: return
+        setPicker(Picker.NONE)
+        if (preset == WbPreset.AUTO) {
+            autoWhiteBalance()
+            return
+        }
+        val current = _state.value.edit.adjustments.rawWhiteBalance
+        val wb = if (preset == WbPreset.CUSTOM) {
+            raw.displayed(current).let { (k, t) -> RawWhiteBalance(WbPreset.CUSTOM, k, t) }
+        } else {
+            RawWhiteBalance(preset)
+        }
+        updateLive { e -> e.copy(adjustments = e.adjustments.copy(rawWhiteBalance = wb, temperature = 0f, tint = 0f)) }
+        commit()
+    }
+
+    /** Live update of a RAW file's temperature or tint, which makes the balance custom; [commit] at the end. */
+    fun setRawTemperature(kelvin: Float? = null, tint: Float? = null) {
+        val raw = _state.value.image?.rawColor ?: return
+        updateLive { e ->
+            val (k, t) = raw.displayed(e.adjustments.rawWhiteBalance)
+            val wb = RawWhiteBalance(
+                WbPreset.CUSTOM,
+                (kelvin ?: k).coerceIn(RawWhiteBalance.MIN_KELVIN, RawWhiteBalance.MAX_KELVIN),
+                (tint ?: t).coerceIn(-RawWhiteBalance.MAX_TINT, RawWhiteBalance.MAX_TINT),
+            )
+            e.copy(adjustments = e.adjustments.copy(rawWhiteBalance = wb))
+        }
+    }
+
+    // --- Profiles ------------------------------------------------------------------------------
+
+    /** Applies the built-in profile [id] at full strength. */
+    fun selectProfile(id: String) {
+        updateLive { e -> e.copy(adjustments = e.adjustments.copy(profile = Profile(id = id))) }
+        commit()
+    }
+
+    /** Uses the imported table [entry] as the profile. */
+    fun selectProfileLut(entry: LutEntry) {
+        updateLive { e -> e.copy(adjustments = e.adjustments.copy(profile = Profile(lutId = entry.id, name = entry.name))) }
+        commit()
+    }
+
+    /** Live update of the profile strength; [commit] when the slider is released. */
+    fun setProfileAmount(amount: Float) = updateLive { e ->
+        val profile = e.adjustments.profile
+        e.copy(adjustments = e.adjustments.copy(profile = profile.copy(amount = amount.coerceIn(0f, Profile.MAX_AMOUNT))))
+    }
+
     /** Live update of the LUT strength; [commit] when the slider is released. */
     fun setLookAmount(amount: Float) = updateLive { e ->
         e.copy(adjustments = e.adjustments.copy(look = e.adjustments.look.copy(amount = amount.coerceIn(0f, 1f))))
@@ -775,6 +869,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
 
     fun deleteLut(entry: LutEntry) {
         if (_state.value.edit.adjustments.look.lutId == entry.id) selectLut(null)
+        if (_state.value.edit.adjustments.profile.lutId == entry.id) selectProfile(Profiles.DEFAULT)
         viewModelScope.launch {
             val luts = withContext(Dispatchers.IO) {
                 library.deleteLut(entry.id)
@@ -1841,6 +1936,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         val image = _state.value.image ?: return
         val edit = _state.value.edit
         val lut = _state.value.lut
+        val profileLut = _state.value.profileLut
         _state.update { it.copy(exportProgress = 0f) }
         viewModelScope.launch {
             val ok = withContext(Dispatchers.Default) {
@@ -1861,7 +1957,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                             Exporter.render(
                                 it, image.base, edit, lut, render.maxLongEdge, render.colorProfile, render.upscale, render.format.deep,
                                 subjects = subjects, opaque = !render.format.alpha, inpaint = ObjectRemover.with(app),
-                                lensCorrection = image.lens, backdrop = backdrop,
+                                lensCorrection = image.lens, backdrop = backdrop, profileLut = profileLut,
                             ) { p ->
                                 _state.update { s -> s.copy(exportProgress = p) }
                             }

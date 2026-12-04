@@ -9,9 +9,16 @@ Editor fotografico non distruttivo per Android, libero (GPL-3.0-or-later) e pens
 - **Non distruttivo**: l'originale non viene mai modificato; ogni foto ha una "ricetta" JSON
   salvata nello spazio dell'app, con annulla/ripeti illimitati.
 - **Luce**: esposizione, contrasto, luci, ombre, bianchi, neri.
-- **Colore**: temperatura, tinta, vividezza, saturazione.
+- **Colore**: temperatura, tinta, vividezza, saturazione. Per i RAW il bilanciamento del bianco lavora
+  sui dati del sensore come in fotocamera: Come scattato, Automatico, Luce diurna, Nuvoloso, Ombra,
+  Tungsteno, Fluorescente, Flash (dalle impostazioni registrate nel file, quando ci sono) e
+  Personalizzato, con temperatura in kelvin e tinta.
 - **Dettagli**: nitidezza, chiarezza, rimozione foschia.
 - **Effetti**: vignettatura, grana pellicola.
+- **Profili**: la resa di partenza su cui lavorano le altre regolazioni, con intensità 0–200%:
+  Colore, Neutro, Paesaggio, Ritratto, Vivido, Monocromatico e profili creativi (Vintage,
+  Cinematografico, Pellicola calda, Moderno freddo, B&N contrastato, Seppia), scritti da zero per
+  Photograin; anche un LUT `.cube` importato può fare da profilo.
 - **Stili**: preset pronti (Vivace, Caldo, Freddo, Morbido, Pellicola, B/N…) e preset personali
   salvabili; importazione di LUT `.cube` (3D e 1D) applicati sulla GPU con intensità regolabile.
 - **Preset adattivi**: agiscono solo su ciò che l'IA trova in ogni foto — soggetto (Soggetto in risalto,

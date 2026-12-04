@@ -52,6 +52,10 @@ data class Adjustments(
     val vignetteHighlights: Float = 0f,
     /** Colors picked on the photo and shifted on their own ("Point Color"), at most [PointColor.MAX]. */
     val pointColors: List<PointColor> = emptyList(),
+    /** White balance presets and temperature in kelvin of a RAW file; see [RawWhiteBalance]. */
+    val rawWhiteBalance: RawWhiteBalance = RawWhiteBalance(),
+    /** The rendering the other adjustments start from: a built-in profile or an imported table. */
+    val profile: Profile = Profile(),
 )
 
 /** An imported .cube LUT applied after the other color adjustments, blended by [amount]. */

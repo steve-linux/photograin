@@ -93,6 +93,8 @@ private fun areaLabel(area: EditChanges.Area) = when (area) {
     EditChanges.Area.GRADING -> R.string.mode_grading
     EditChanges.Area.MONOCHROME -> R.string.mode_monochrome
     EditChanges.Area.LOOK -> R.string.tool_look
+    EditChanges.Area.PROFILE -> R.string.profile_title
+    EditChanges.Area.WHITE_BALANCE -> R.string.wb_title
     EditChanges.Area.GEOMETRY -> R.string.tool_crop
     EditChanges.Area.MASKS -> R.string.guide_local_title
     EditChanges.Area.RETOUCH -> R.string.tool_local

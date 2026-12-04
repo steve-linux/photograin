@@ -36,7 +36,8 @@ bool open(JNIEnv* env, RawDecoder* decoder, jstring path) {
 extern "C" {
 
 JNIEXPORT jobjectArray JNICALL
-Java_io_github_steve_1linux_photograin_data_RawImage_nativeProbe(JNIEnv* env, jobject, jstring path) {
+Java_io_github_steve_1linux_photograin_data_RawImage_nativeProbe(
+        JNIEnv* env, jobject, jstring path, jfloatArray color) {
     RawDecoder decoder;
     if (!open(env, &decoder, path)) return nullptr;
     RawInfo info;
@@ -44,6 +45,20 @@ Java_io_github_steve_1linux_photograin_data_RawImage_nativeProbe(JNIEnv* env, jo
     if (ret != 0) {
         throwIo(env, RawDecoder::errorMessage(ret));
         return nullptr;
+    }
+    // Layout read by RawImage.probe: colors, as shot, daylight, rgb_cam, then six presets.
+    if (color != nullptr && env->GetArrayLength(color) >= 34) {
+        photograin::RawColorInfo c;
+        decoder.colorInfo(&c);
+        float out[34];
+        out[0] = static_cast<float>(c.colors);
+        for (int i = 0; i < 3; ++i) out[1 + i] = c.asShot[i];
+        for (int i = 0; i < 3; ++i) out[4 + i] = c.daylight[i];
+        for (int i = 0; i < 9; ++i) out[7 + i] = c.rgbCam[i];
+        for (int p = 0; p < 6; ++p) {
+            for (int i = 0; i < 3; ++i) out[16 + p * 3 + i] = c.presets[p][i];
+        }
+        env->SetFloatArrayRegion(color, 0, 34, out);
     }
     const std::string values[] = {
         std::to_string(info.width), std::to_string(info.height), std::to_string(info.flip),

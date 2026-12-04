@@ -163,6 +163,7 @@ class BatchViewModel(app: Application) : AndroidViewModel(app) {
         val app = getApplication<Application>()
         val base = ImageLoader.baseOrientation(app, uri)
         val lut = edit.adjustments.look.lutId?.let { library.loadLut(it) }
+        val profileLut = library.profileLut(edit.adjustments.profile)
         val original = RegionSource.open(app, uri)
         // Each photo has its own subject: a recipe with a subject mask finds it again here.
         val subjects = try {
@@ -179,7 +180,7 @@ class BatchViewModel(app: Application) : AndroidViewModel(app) {
                     it, base, edit, lut, render.maxLongEdge, render.colorProfile, render.upscale, render.format.deep,
                     subjects = subjects, opaque = !render.format.alpha, inpaint = ObjectRemover.with(app),
                     lensCorrection = if (edit.correctLens) LensProfiles.read(app, uri) else null,
-                    backdrop = backdrop,
+                    backdrop = backdrop, profileLut = profileLut,
                 ) {}
             }
         } finally {

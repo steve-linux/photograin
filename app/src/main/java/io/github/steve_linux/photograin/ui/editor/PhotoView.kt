@@ -142,6 +142,8 @@ internal fun PhotoView(
             geometry = displayGeometry,
             adjustments = state.edit.adjustments,
             lut = state.lut,
+            profileLut = state.profileLut,
+            rawColor = image.rawColor,
             imageRect = rect,
             compareSplit = compare,
             background = floatArrayOf(background.red, background.green, background.blue),

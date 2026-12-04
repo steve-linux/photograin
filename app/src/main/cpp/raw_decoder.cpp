@@ -71,6 +71,34 @@ int RawDecoder::probe(RawInfo* info) {
     return LIBRAW_SUCCESS;
 }
 
+void RawDecoder::colorInfo(RawColorInfo* info) const {
+    const libraw_colordata_t& color = raw_->imgdata.color;
+    info->colors = raw_->imgdata.idata.colors;
+    // Normalizes R, G, B multipliers to green = 1; zeros when they are missing.
+    auto normalized = [](float r, float g, float b, float* out) {
+        if (r <= 0 || g <= 0 || b <= 0) return false;
+        out[0] = r / g;
+        out[1] = 1;
+        out[2] = b / g;
+        return true;
+    };
+    normalized(color.pre_mul[0], color.pre_mul[1], color.pre_mul[2], info->daylight);
+    if (!normalized(color.cam_mul[0], color.cam_mul[1], color.cam_mul[2], info->asShot)) {
+        for (int i = 0; i < 3; ++i) info->asShot[i] = info->daylight[i];
+    }
+    for (int r = 0; r < 3; ++r) {
+        for (int c = 0; c < 3; ++c) info->rgbCam[r * 3 + c] = color.rgb_cam[r][c];
+    }
+    const int presets[6] = {
+        LIBRAW_WBI_Daylight, LIBRAW_WBI_Cloudy, LIBRAW_WBI_Shade,
+        LIBRAW_WBI_Tungsten, LIBRAW_WBI_Fluorescent, LIBRAW_WBI_Flash,
+    };
+    for (int i = 0; i < 6; ++i) {
+        const int* wb = color.WB_Coeffs[presets[i]];
+        normalized(static_cast<float>(wb[0]), static_cast<float>(wb[1]), static_cast<float>(wb[2]), info->presets[i]);
+    }
+}
+
 int RawDecoder::develop(bool halfSize, bool autoBright) {
     releaseImage();
     libraw_output_params_t& p = raw_->imgdata.params;
