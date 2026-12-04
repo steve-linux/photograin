@@ -16,7 +16,10 @@ import io.github.steve_linux.photograin.model.LocalAdjustment
 import io.github.steve_linux.photograin.model.TonalRange
 import io.github.steve_linux.photograin.model.MaskType
 import io.github.steve_linux.photograin.model.Mat3
+import io.github.steve_linux.photograin.model.Profile
+import io.github.steve_linux.photograin.model.Profiles
 import io.github.steve_linux.photograin.model.PxSize
+import io.github.steve_linux.photograin.model.RawColor
 import io.github.steve_linux.photograin.model.Subjects
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -54,6 +57,8 @@ internal class Pipeline {
     private var uploadedCurves: Curves? = null
     private var lutTexture = 0
     private var uploadedLut: CubeLut? = null
+    private var profileTexture = 0
+    private var uploadedProfile: CubeLut? = null
     private var brushTexture = 0
     private var backdropTexture = 0
     private var uploadedBackdrop: Bitmap? = null
@@ -190,6 +195,8 @@ internal class Pipeline {
         showPointColor: Int = -1,
         removeFringes: Boolean = false,
         backdrop: Bitmap? = null,
+        rawColor: RawColor? = null,
+        profileLut: CubeLut? = null,
     ) {
         val geoTarget = checkNotNull(geo) { "renderIntermediate() must run first" }
         val blurred = checkNotNull(blurB)
@@ -205,6 +212,26 @@ internal class Pipeline {
 
         val wb = ShaderParams.whiteBalanceGains(adjustments)
         p.vec3("uWb", wb[0], wb[1], wb[2])
+        val rawWb = rawColor?.takeIf { working == it.developedIn }?.correction(adjustments.rawWhiteBalance)
+        p.int("uRawWbOn", if (rawWb != null) 1 else 0)
+        if (rawWb != null) p.mat3("uRawWb", Mat3.toGl(rawWb))
+        // An imported profile comes from the caller's library; built-in ones are baked here.
+        val profile = adjustments.profile
+        val profileTable = if (!profile.isActive) null else if (profile.lutId != null) profileLut else Profiles.lut(profile.id)
+        p.int("uProfileOn", if (profileTable != null) 1 else 0)
+        // The sampler must always point at a 3D texture, even when unused.
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE6)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_3D, profileTexture(profileTable))
+        p.int("uProfileLut", 6)
+        if (profileTable != null) {
+            val n = profileTable.size.toFloat()
+            p.float("uProfileAmount", profile.amount.coerceIn(0f, Profile.MAX_AMOUNT))
+            p.float("uProfileScale", (n - 1f) / n)
+            p.float("uProfileOffset", 0.5f / n)
+        }
+        // Imported tables are made for sRGB, like looks; built-in ones work in any space.
+        val profileConvert = profileTable != null && profile.lutId != null && working != ColorProfile.SRGB
+        p.int("uProfileConvert", if (profileConvert) 1 else 0)
         p.float("uExposure", adjustments.exposure)
         p.float("uContrast", adjustments.contrast)
         p.float("uHighlights", adjustments.highlights)
@@ -284,7 +311,7 @@ internal class Pipeline {
         p.vec3("uLuma", luma[0].toFloat(), luma[1].toFloat(), luma[2].toFloat())
         val lutConvert = lutOn && working != ColorProfile.SRGB
         p.float("uLutConvert", if (lutConvert) 1f else 0f)
-        if (lutConvert) {
+        if (lutConvert || profileConvert) {
             p.mat3("uToSrgb", Mat3.toGl(working.conversionTo(ColorProfile.SRGB)))
             p.mat3("uFromSrgb", Mat3.toGl(ColorProfile.SRGB.conversionTo(working)))
         }
@@ -389,9 +416,25 @@ internal class Pipeline {
     private fun lutTexture(lut: CubeLut?): Int {
         if (lutTexture != 0 && (lut == null || lut === uploadedLut)) return lutTexture
         if (lutTexture == 0) lutTexture = GlUtil.genTexture()
-        val table = lut ?: IDENTITY_LUT
         GLES30.glActiveTexture(GLES30.GL_TEXTURE3)
-        GLES30.glBindTexture(GLES30.GL_TEXTURE_3D, lutTexture)
+        upload3d(lutTexture, lut ?: IDENTITY_LUT)
+        uploadedLut = lut
+        return lutTexture
+    }
+
+    /** Like [lutTexture], for the profile's table on texture unit 6. */
+    private fun profileTexture(lut: CubeLut?): Int {
+        if (profileTexture != 0 && (lut == null || lut === uploadedProfile)) return profileTexture
+        if (profileTexture == 0) profileTexture = GlUtil.genTexture()
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE6)
+        upload3d(profileTexture, lut ?: IDENTITY_LUT)
+        uploadedProfile = lut
+        return profileTexture
+    }
+
+    /** Fills the 3D [texture], bound to the active unit, with [table]. */
+    private fun upload3d(texture: Int, table: CubeLut) {
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_3D, texture)
         for (param in intArrayOf(GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_TEXTURE_WRAP_R)) {
             GLES30.glTexParameteri(GLES30.GL_TEXTURE_3D, param, GLES30.GL_CLAMP_TO_EDGE)
         }
@@ -404,8 +447,6 @@ internal class Pipeline {
             GLES30.GL_TEXTURE_3D, 0, GLES30.GL_RGB16F, table.size, table.size, table.size, 0,
             GLES30.GL_RGB, GLES30.GL_FLOAT, data,
         )
-        uploadedLut = lut
-        return lutTexture
     }
 
     /**
@@ -476,6 +517,8 @@ internal class Pipeline {
         blurB?.release(); blurB = null
         GlUtil.deleteTexture(curveTexture); curveTexture = 0
         GlUtil.deleteTexture(lutTexture); lutTexture = 0
+        GlUtil.deleteTexture(profileTexture); profileTexture = 0
+        uploadedProfile = null
         GlUtil.deleteTexture(brushTexture); brushTexture = 0
         GlUtil.deleteTexture(backdropTexture); backdropTexture = 0
         uploadedBackdrop = null

@@ -9,11 +9,27 @@ Editor fotografico non distruttivo per Android, libero (GPL-3.0-or-later) e pens
 - **Non distruttivo**: l'originale non viene mai modificato; ogni foto ha una "ricetta" JSON
   salvata nello spazio dell'app, con annulla/ripeti illimitati.
 - **Luce**: esposizione, contrasto, luci, ombre, bianchi, neri.
-- **Colore**: temperatura, tinta, vividezza, saturazione.
+- **Colore**: temperatura, tinta, vividezza, saturazione. Per i RAW il bilanciamento del bianco lavora
+  sui dati del sensore come in fotocamera: Come scattato, Automatico, Luce diurna, Nuvoloso, Ombra,
+  Tungsteno, Fluorescente, Flash (dalle impostazioni registrate nel file, quando ci sono) e
+  Personalizzato, con temperatura in kelvin e tinta.
 - **Dettagli**: nitidezza, chiarezza, rimozione foschia.
 - **Effetti**: vignettatura, grana pellicola.
+- **Profili**: la resa di partenza su cui lavorano le altre regolazioni, con intensità 0–200%:
+  Colore, Neutro, Paesaggio, Ritratto, Vivido, Monocromatico e profili creativi (Vintage,
+  Cinematografico, Pellicola calda, Moderno freddo, B&N contrastato, Seppia), scritti da zero per
+  Photograin; anche un LUT `.cube` importato può fare da profilo.
 - **Stili**: preset pronti (Vivace, Caldo, Freddo, Morbido, Pellicola, B/N…) e preset personali
   salvabili; importazione di LUT `.cube` (3D e 1D) applicati sulla GPU con intensità regolabile.
+- **Preset adattivi**: agiscono solo su ciò che l'IA trova in ogni foto — soggetto (Soggetto in risalto,
+  Illumina il soggetto…), cielo (Cielo blu intenso, Cielo drammatico, Tramonto dorato), sfondo (sfocato,
+  scuro, attenuato, in B/N), persone (pelle levigata, occhi luminosi, denti più bianchi… col pacchetto
+  Maschere IA) e paesaggio (acqua, vegetazione, montagne, edifici). Un secondo tocco li toglie; restano
+  maschere normali da rifinire in Ritocco. Puoi salvare una tua maschera IA come preset adattivo, o
+  includere le maschere IA in un preset: funzionano anche nella modifica in serie.
+- **Preset consigliati**: in Stili, «Consigliati per questa foto» propone fino a 5 preset con il motivo
+  (cielo ampio, ritratto, foto scura, colori spenti, dominante calda…), calcolati sul telefono e offline:
+  toni e colori dell'anteprima, cielo col modello incluso, volti col rilevatore di Android.
 - **Modifica in serie**: scegli più foto e applica a tutte un preset o le regolazioni copiate;
   ogni foto mantiene il suo ritaglio, e puoi esportarle tutte in una cartella.
 - **Ritaglio**: proporzioni predefinite, raddrizzamento ±45° anche automatico (dalle linee della foto),

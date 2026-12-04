@@ -128,7 +128,7 @@ fun BatchScreen(viewModel: BatchViewModel, onClose: () -> Unit) {
                             label = { Text(stringResource(R.string.batch_copied)) },
                         )
                     }
-                    for (preset in Preset.BUILT_IN + state.userPresets) {
+                    for (preset in Preset.BUILT_IN + Preset.ADAPTIVE + state.userPresets) {
                         val source = BatchSource.FromPreset(preset)
                         FilterChip(
                             selected = state.source == source,

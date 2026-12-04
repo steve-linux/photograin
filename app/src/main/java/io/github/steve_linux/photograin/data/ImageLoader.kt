@@ -10,6 +10,7 @@ import androidx.exifinterface.media.ExifInterface
 import io.github.steve_linux.photograin.model.BaseOrientation
 import io.github.steve_linux.photograin.model.ColorProfile
 import io.github.steve_linux.photograin.model.LensCorrection
+import io.github.steve_linux.photograin.model.RawColor
 import java.io.IOException
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -26,6 +27,8 @@ class LoadedImage(
     /** Color space of [preview] and of the regions decoded for export. */
     val profile: ColorProfile,
     val lens: LensCorrection? = null,
+    /** White balance data of a RAW file, for its presets; null for other formats. */
+    val rawColor: RawColor? = null,
 )
 
 object ImageLoader {
@@ -83,6 +86,7 @@ object ImageLoader {
             mimeType = mime,
             profile = ColorSpaces.RAW_WORKING_SPACE,
             lens = if (maxLongEdge == PREVIEW_LONG_EDGE) LensProfiles.read(context, uri, info) else null,
+            rawColor = info.color,
         )
     }
 
