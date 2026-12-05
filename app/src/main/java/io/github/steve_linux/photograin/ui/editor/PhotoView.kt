@@ -30,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -58,6 +59,7 @@ import io.github.steve_linux.photograin.render.PreviewFrame
 import io.github.steve_linux.photograin.render.PreviewRenderer
 import io.github.steve_linux.photograin.render.RgbHistogram
 import kotlin.math.abs
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -115,7 +117,8 @@ internal fun PhotoView(
     }
 
     val density = LocalDensity.current
-    BoxWithConstraints(modifier.fillMaxSize()) {
+    // Clipped: a zoomed photo, its divider and overlays must not spill over the panels below.
+    BoxWithConstraints(modifier.fillMaxSize().clipToBounds()) {
         val viewW = constraints.maxWidth.toFloat()
         val viewH = constraints.maxHeight.toFloat()
         val padding = with(density) { (if (cropMode) 28.dp else 8.dp).toPx() }
@@ -642,8 +645,12 @@ private fun SplitDivider(split: Float, rect: RectF, onSplit: (Float) -> Unit) {
     val currentRect by rememberUpdatedState(rect)
     val currentSplit by rememberUpdatedState(split)
     Canvas(Modifier.fillMaxSize()) {
-        drawLine(Color.White, Offset(x, rect.top), Offset(x, rect.bottom), strokeWidth = 2.dp.toPx())
-        drawCircle(color, radius = 12.dp.toPx(), center = Offset(x, rect.centerY()))
+        // Only the visible part of the photo: zoomed in, it reaches past the view.
+        val top = max(rect.top, 0f)
+        val bottom = min(rect.bottom, size.height)
+        if (bottom <= top) return@Canvas
+        drawLine(Color.White, Offset(x, top), Offset(x, bottom), strokeWidth = 2.dp.toPx())
+        drawCircle(color, radius = 12.dp.toPx(), center = Offset(x, (top + bottom) / 2))
     }
     val handle = 48.dp
     val handlePx = with(density) { handle.toPx() }
