@@ -9,6 +9,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -21,6 +22,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -671,11 +673,15 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                 }
             }
         } else {
-            Column(Modifier.fillMaxSize().padding(padding)) {
-                photo(Modifier.weight(1f).fillMaxWidth())
-                if (state.image != null && !fullPhoto) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    panels()
+            BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
+                // The tools take at most half the height and scroll beyond it, so the photo always keeps the rest.
+                val panelMax = maxHeight * PANEL_MAX_FRACTION
+                Column(Modifier.fillMaxSize()) {
+                    photo(Modifier.weight(1f).fillMaxWidth())
+                    if (state.image != null && !fullPhoto) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Column(Modifier.fillMaxWidth().heightIn(max = panelMax).verticalScroll(rememberScrollState())) { panels() }
+                    }
                 }
             }
         }
@@ -804,3 +810,6 @@ private class CreateImageDocument : ActivityResultContract<Pair<String, String>,
 
 /** Width of the tool column beside the photo when the phone is held sideways. */
 private val SIDE_PANEL_WIDTH = 340.dp
+
+/** Share of the screen height the tool panels may take in portrait. */
+private const val PANEL_MAX_FRACTION = 0.5f
