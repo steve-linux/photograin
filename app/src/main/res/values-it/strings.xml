@@ -495,6 +495,7 @@
     <string name="help_perspective_vertical">Raddrizza le linee che convergono, come i palazzi fotografati dal basso.</string>
     <string name="help_perspective_horizontal">Corregge una foto scattata di sbieco, così la facciata torna dritta.</string>
     <string name="photo_full">Foto a schermo intero</string>
+    <string name="histogram_show">Istogramma</string>
     <string name="photo_exit_full">Mostra i controlli</string>
     <string name="text_font">Carattere</string>
     <string name="versions_title">Versioni</string>

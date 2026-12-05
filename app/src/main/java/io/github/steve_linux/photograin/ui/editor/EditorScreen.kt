@@ -9,6 +9,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -21,12 +22,16 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.automirrored.outlined.Redo
 import androidx.compose.material.icons.automirrored.outlined.Undo
+import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Compare
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.ContentPaste
@@ -83,6 +88,7 @@ import io.github.steve_linux.photograin.ui.guide.guideTopicFor
 import io.github.steve_linux.photograin.ui.theme.PhotoWorkspaceTheme
 import io.github.steve_linux.photograin.ui.theme.PhotoBackgroundDark
 import io.github.steve_linux.photograin.ui.theme.PhotoBackgroundLight
+import io.github.steve_linux.photograin.ui.camera.MiniHistogram
 import kotlinx.coroutines.launch
 
 @Composable
@@ -128,6 +134,8 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
     var hslControl by rememberSaveable { mutableStateOf(HslControl.SATURATION) }
     var histogramOpen by rememberSaveable { mutableStateOf(false) }
     var showClipping by rememberSaveable { mutableStateOf(false) }
+    // The small histogram over the photo, in every tool.
+    var histogramOverlay by rememberSaveable { mutableStateOf(false) }
     val histogram = remember(state.image) { mutableStateOf<RgbHistogram?>(null) }
     val receiveHistogram: (RgbHistogram) -> Unit = remember(histogram) { { histogram.value = it } }
 
@@ -281,6 +289,13 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                                 },
                             )
                             DropdownMenuItem(
+                                text = { Text(stringResource(R.string.histogram_show)) },
+                                leadingIcon = { Icon(Icons.Outlined.BarChart, null) },
+                                trailingIcon = { if (histogramOverlay) Icon(Icons.Outlined.Check, null) },
+                                enabled = state.image != null,
+                                onClick = { menuOpen = false; histogramOverlay = !histogramOverlay },
+                            )
+                            DropdownMenuItem(
                                 text = { Text(stringResource(R.string.history_title)) },
                                 leadingIcon = { Icon(Icons.Outlined.History, null) },
                                 enabled = state.image != null,
@@ -338,9 +353,14 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                     PhotoView(
                         previewState, viewModel, bg,
                         hslControl = hslControl,
-                        onHistogram = receiveHistogram.takeIf { diagnostics },
+                        onHistogram = receiveHistogram.takeIf { diagnostics || histogramOverlay },
                         showClipping = diagnostics && showClipping,
                     )
+                    if (histogramOverlay) {
+                        histogram.value?.let { h ->
+                            MiniHistogram(h, Modifier.align(Alignment.TopStart).padding(12.dp).size(120.dp, 64.dp))
+                        }
+                    }
                     // With the bars hidden, this is the way back.
                     if (fullPhoto) {
                         FilledTonalIconButton(
@@ -653,11 +673,15 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                 }
             }
         } else {
-            Column(Modifier.fillMaxSize().padding(padding)) {
-                photo(Modifier.weight(1f).fillMaxWidth())
-                if (state.image != null && !fullPhoto) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    panels()
+            BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
+                // The tools take at most half the height and scroll beyond it, so the photo always keeps the rest.
+                val panelMax = maxHeight * PANEL_MAX_FRACTION
+                Column(Modifier.fillMaxSize()) {
+                    photo(Modifier.weight(1f).fillMaxWidth())
+                    if (state.image != null && !fullPhoto) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Column(Modifier.fillMaxWidth().heightIn(max = panelMax).verticalScroll(rememberScrollState())) { panels() }
+                    }
                 }
             }
         }
@@ -786,3 +810,6 @@ private class CreateImageDocument : ActivityResultContract<Pair<String, String>,
 
 /** Width of the tool column beside the photo when the phone is held sideways. */
 private val SIDE_PANEL_WIDTH = 340.dp
+
+/** Share of the screen height the tool panels may take in portrait. */
+private const val PANEL_MAX_FRACTION = 0.5f
