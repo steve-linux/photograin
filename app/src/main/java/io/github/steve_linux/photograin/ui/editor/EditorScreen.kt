@@ -22,11 +22,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.automirrored.outlined.Redo
 import androidx.compose.material.icons.automirrored.outlined.Undo
+import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Compare
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.ContentPaste
@@ -83,6 +86,7 @@ import io.github.steve_linux.photograin.ui.guide.guideTopicFor
 import io.github.steve_linux.photograin.ui.theme.PhotoWorkspaceTheme
 import io.github.steve_linux.photograin.ui.theme.PhotoBackgroundDark
 import io.github.steve_linux.photograin.ui.theme.PhotoBackgroundLight
+import io.github.steve_linux.photograin.ui.camera.MiniHistogram
 import kotlinx.coroutines.launch
 
 @Composable
@@ -128,6 +132,8 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
     var hslControl by rememberSaveable { mutableStateOf(HslControl.SATURATION) }
     var histogramOpen by rememberSaveable { mutableStateOf(false) }
     var showClipping by rememberSaveable { mutableStateOf(false) }
+    // The small histogram over the photo, in every tool.
+    var histogramOverlay by rememberSaveable { mutableStateOf(false) }
     val histogram = remember(state.image) { mutableStateOf<RgbHistogram?>(null) }
     val receiveHistogram: (RgbHistogram) -> Unit = remember(histogram) { { histogram.value = it } }
 
@@ -281,6 +287,13 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                                 },
                             )
                             DropdownMenuItem(
+                                text = { Text(stringResource(R.string.histogram_show)) },
+                                leadingIcon = { Icon(Icons.Outlined.BarChart, null) },
+                                trailingIcon = { if (histogramOverlay) Icon(Icons.Outlined.Check, null) },
+                                enabled = state.image != null,
+                                onClick = { menuOpen = false; histogramOverlay = !histogramOverlay },
+                            )
+                            DropdownMenuItem(
                                 text = { Text(stringResource(R.string.history_title)) },
                                 leadingIcon = { Icon(Icons.Outlined.History, null) },
                                 enabled = state.image != null,
@@ -338,9 +351,14 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                     PhotoView(
                         previewState, viewModel, bg,
                         hslControl = hslControl,
-                        onHistogram = receiveHistogram.takeIf { diagnostics },
+                        onHistogram = receiveHistogram.takeIf { diagnostics || histogramOverlay },
                         showClipping = diagnostics && showClipping,
                     )
+                    if (histogramOverlay) {
+                        histogram.value?.let { h ->
+                            MiniHistogram(h, Modifier.align(Alignment.TopStart).padding(12.dp).size(120.dp, 64.dp))
+                        }
+                    }
                     // With the bars hidden, this is the way back.
                     if (fullPhoto) {
                         FilledTonalIconButton(

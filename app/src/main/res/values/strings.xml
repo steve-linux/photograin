@@ -509,6 +509,7 @@
     <string name="help_perspective_vertical">Straightens lines that lean toward each other, like buildings shot from below.</string>
     <string name="help_perspective_horizontal">Corrects a photo taken at an angle from the side, so the front looks square.</string>
     <string name="photo_full">Show the photo full screen</string>
+    <string name="histogram_show">Histogram</string>
     <string name="photo_exit_full">Show the controls</string>
     <string name="text_font">Font</string>
     <string name="versions_title">Versions</string>

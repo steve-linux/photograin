@@ -586,7 +586,7 @@ private fun CameraChip(selected: Boolean, label: String, onClick: () -> Unit) {
 
 /** A small RGB histogram, drawn as three translucent areas. */
 @Composable
-private fun MiniHistogram(histogram: RgbHistogram, modifier: Modifier) {
+internal fun MiniHistogram(histogram: RgbHistogram, modifier: Modifier) {
     Canvas(modifier.background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(6.dp))) {
         val channels = listOf(
             histogram.red to Color(0xFFFF5252),
