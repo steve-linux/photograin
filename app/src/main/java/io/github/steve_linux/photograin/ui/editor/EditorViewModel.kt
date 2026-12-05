@@ -17,6 +17,7 @@ import io.github.steve_linux.photograin.data.ImageLoader
 import io.github.steve_linux.photograin.data.LoadedImage
 import io.github.steve_linux.photograin.data.LookLibrary
 import io.github.steve_linux.photograin.data.LutEntry
+import io.github.steve_linux.photograin.data.DepthEstimator
 import io.github.steve_linux.photograin.data.ModelPacks
 import io.github.steve_linux.photograin.data.PhotoAnalyzer
 import io.github.steve_linux.photograin.data.ObjectRemover
@@ -31,6 +32,8 @@ import io.github.steve_linux.photograin.data.ObjectSelector
 import io.github.steve_linux.photograin.data.SceneSegmenter
 import io.github.steve_linux.photograin.data.SkySelector
 import io.github.steve_linux.photograin.data.SubjectSegmenter
+import io.github.steve_linux.photograin.model.BaseOrientation
+import io.github.steve_linux.photograin.model.DepthMap
 import io.github.steve_linux.photograin.model.AdjustmentGroup
 import io.github.steve_linux.photograin.model.Adjustments
 import io.github.steve_linux.photograin.model.CopiedAdjustments
@@ -58,6 +61,7 @@ import io.github.steve_linux.photograin.model.Mask
 import io.github.steve_linux.photograin.model.MaskPart
 import io.github.steve_linux.photograin.model.MaskOperation
 import io.github.steve_linux.photograin.model.Background
+import io.github.steve_linux.photograin.model.SubjectMask
 import io.github.steve_linux.photograin.model.Subjects
 import io.github.steve_linux.photograin.model.WhiteBalance
 import io.github.steve_linux.photograin.model.ColorProfile
@@ -114,7 +118,7 @@ import kotlin.math.roundToInt
 enum class Message {
     EXPORTED, EXPORTED_TO_PICTURES, EXPORTED_TO_DOWNLOADS, EXPORT_FAILED, LOAD_FAILED, ADJUSTMENTS_COPIED, ADJUSTMENTS_PASTED, OUT_OF_MEMORY,
     LUT_IMPORTED, LUT_INVALID, LUT_MISSING, PRESET_SAVED, PRESET_FAILED, HORIZON_NOT_FOUND, SUBJECT_FAILED, SKY_NOT_FOUND, SKY_FAILED,
-    REGION_NOT_FOUND, REGION_FAILED, MASKS_PACK_MISSING, MASKS_FULL, PRESET_MASK_ADDED,
+    REGION_NOT_FOUND, REGION_FAILED, MASKS_PACK_MISSING, MASKS_FULL, PRESET_MASK_ADDED, DEPTH_PACK_MISSING, DEPTH_FAILED,
     REMOVE_FAILED, DENOISE_FAILED, DENOISE_MEMORY, AUTO_LIGHT_UNAVAILABLE, HSL_COLOR_NOT_FOUND, AUTO_WB_UNAVAILABLE, BACKDROP_FAILED,
 }
 
@@ -162,6 +166,8 @@ data class EditorUiState(
     val analyzing: Boolean = false,
     /** The AI masks pack is installed: people and landscape masks work. */
     val masksPack: Boolean = false,
+    /** The depth pack is installed: depth masks and the lens blur by depth work. */
+    val depthPack: Boolean = false,
     /** The local adjustment being edited, by index in [EditState.masks]. */
     val selectedMask: Int? = null,
     val selectedMaskPart: Int = 0,
@@ -189,6 +195,8 @@ data class EditorUiState(
     val findingSky: Boolean = false,
     /** The models of the masks pack are looking for the parts of people or landscape. */
     val findingRegions: Boolean = false,
+    /** The depth model is estimating how far each part of the photo is. */
+    val findingDepth: Boolean = false,
     /** The selection model is looking for an object tapped. */
     val selectingObject: Boolean = false,
     /** In the Retouch tab: false for masks, true for healing and clone. */
@@ -280,6 +288,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     private var subjectFor: Bitmap? = null
     private var skyFor: Bitmap? = null
     private var regionsFor: Bitmap? = null
+    private var depthFor: Bitmap? = null
     private var objectsFor: Bitmap? = null
     private var suggestionsFor: Bitmap? = null
 
@@ -300,6 +309,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         watchSubject()
         watchSky()
         watchRegions()
+        watchDepth()
         watchObjects()
         watchSuggestions()
         // Load the LUT whenever the edit points at a different one (open, undo, paste, preset).
@@ -436,6 +446,11 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             QuickAction.BLUR_BACKGROUND -> {
                 val existing = _state.value.edit.masks.indexOfFirst { it.isBackgroundBlur }
                 if (existing < 0) blurBackground()
+                else _state.update { it.copy(selectedMask = existing, tool = ToolGroup.LOCAL, retouchMode = false, picker = Picker.NONE) }
+            }
+            QuickAction.LENS_BLUR -> {
+                val existing = _state.value.edit.masks.indexOfFirst { it.isDepthBlur }
+                if (existing < 0) blurByDepth()
                 else _state.update { it.copy(selectedMask = existing, tool = ToolGroup.LOCAL, retouchMode = false, picker = Picker.NONE) }
             }
             QuickAction.REMOVE_OBJECT -> {
@@ -1071,6 +1086,50 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         commit()
     }
 
+    /**
+     * Adds a lens blur by depth and selects it: sharp at one distance and more defocused the
+     * farther in front or behind, like a wide-open lens. It focuses on the subject when the
+     * depth and the subject are known, else on the nearest part of the scene; a tap on the
+     * photo moves the focus.
+     */
+    fun blurByDepth() {
+        val s = _state.value
+        if (s.image == null || s.edit.masks.size >= LocalAdjustment.MAX) return
+        val focus = s.subjects.depth?.let { depth -> s.subjects.main?.let { subjectFocus(depth, it) } }
+        val blur = LocalAdjustment.depthBlur(focus?.depth ?: 0.9f)
+        updateLive { e -> e.copy(masks = e.masks + if (focus == null) blur else blur.copy(mask = blur.mask.copy(points = listOf(focus.x, focus.y)))) }
+        _state.update { it.copy(selectedMaskPart = 0, selectedMask = it.edit.masks.lastIndex, tool = ToolGroup.LOCAL, retouchMode = false) }
+        commit()
+    }
+
+    /** Where to focus on [subject]: its middle, source-normalized, and its typical depth. */
+    private class Focus(val x: Float, val y: Float, val depth: Float)
+
+    /** The focus on what [subject] covers, or null when it covers nothing. */
+    private fun subjectFocus(depth: DepthMap, subject: SubjectMask): Focus? {
+        val w = depth.width
+        val sized = subject.resizedTo(w, depth.height)
+        val cells = depth.map.data.indices.filter { (sized.data[it].toInt() and 0xFF) >= 128 }
+        if (cells.isEmpty()) return null
+        val values = cells.map { depth.map.data[it].toInt() and 0xFF }.sorted()
+        return Focus(
+            (cells.sumOf { (it % w).toLong() } / cells.size + 0.5f) / w,
+            (cells.sumOf { (it / w).toLong() } / cells.size + 0.5f) / depth.height,
+            values[values.size / 2] / 255f,
+        )
+    }
+
+    /**
+     * A tap on the selected depth mask at source-normalized ([x], [y]): its range moves to
+     * the depth there, keeping its width, so a lens blur by depth focuses on what was tapped.
+     */
+    fun focusAt(x: Float, y: Float) {
+        val depth = _state.value.subjects.depth ?: return
+        val d = depth.depthAt(x, y)
+        updateSelection { it.copy(mask = it.mask.copy(depth = it.mask.depth.focusedOn(d), points = listOf(x, y))) }
+        commit()
+    }
+
     fun setBrush(brush: BrushSettings) = _state.update { it.copy(brush = brush) }
 
     /** Starts a stroke on the selected brush mask at source-normalized ([x], [y]). */
@@ -1334,7 +1393,8 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             ModelPacks.state.collect { installed ->
                 val available = installed?.contains(ModelPack.DENOISE.id) == true && AiDenoiser.available
                 val masks = installed?.contains(ModelPack.MASKS.id) == true
-                _state.update { it.copy(denoiseAvailable = available, masksPack = masks) }
+                val depth = installed?.contains(ModelPack.DEPTH.id) == true
+                _state.update { it.copy(denoiseAvailable = available, masksPack = masks, depthPack = depth) }
             }
         }
         viewModelScope.launch(Dispatchers.IO) { ModelPacks.installed(app) }
@@ -1565,6 +1625,70 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
+     * Estimates the depth of the preview, with the depth pack, whenever some mask needs it and
+     * it is not known for this preview yet. It is estimated once per photo and kept.
+     */
+    private fun watchDepth() {
+        viewModelScope.launch {
+            _state.map { s -> s.image?.preview?.takeIf { s.edit.masks.any { it.mask.selections().any { m -> m.type == MaskType.DEPTH } } } }
+                .distinctUntilChanged()
+                .collectLatest { preview ->
+                    val image = _state.value.image ?: return@collectLatest
+                    if (preview == null || (depthFor === preview && _state.value.subjects.depth != null)) {
+                        _state.update { it.copy(findingDepth = false) }
+                        return@collectLatest
+                    }
+                    _state.update { it.copy(findingDepth = true) }
+                    val found = withContext(Dispatchers.Default) {
+                        runCatching { DepthEstimator.estimate(getApplication(), preview, image.base) }
+                            .onFailure { if (it !is DepthEstimator.MissingPack) Log.e(TAG, "Cannot estimate the depth", it) }
+                    }
+                    if (_state.value.image?.preview !== preview) return@collectLatest
+                    depthFor = preview
+                    val depth = found.getOrNull()
+                    _state.update {
+                        it.copy(
+                            subjects = it.subjects.copy(depth = depth),
+                            findingDepth = false,
+                            message = when {
+                                found.exceptionOrNull() is DepthEstimator.MissingPack -> Message.DEPTH_PACK_MISSING
+                                depth == null -> Message.DEPTH_FAILED
+                                else -> it.message
+                            },
+                        )
+                    }
+                    if (depth != null) focusNewDepthBlur(preview, image.base, depth)
+                }
+        }
+    }
+
+    /**
+     * Once the depth is known, a lens blur by depth that was never focused focuses on the main
+     * subject, found for it if needed: what a portrait wants sharp. Where it focused is kept
+     * in the mask's points, so the focus chosen is never moved again by itself.
+     */
+    private suspend fun focusNewDepthBlur(preview: Bitmap, base: BaseOrientation, depth: DepthMap) {
+        fun unfocused() = _state.value.edit.masks.indexOfFirst { it.isDepthBlur && it.mask.points.isEmpty() }
+        if (unfocused() < 0) return
+        val subject = _state.value.subjects.main?.takeIf { subjectFor === preview } ?: withContext(Dispatchers.Default) {
+            runCatching { SubjectSegmenter.segment(getApplication(), preview, base) }.getOrNull()
+        }?.also { found ->
+            if (_state.value.image?.preview !== preview) return
+            subjectFor = preview
+            _state.update { it.copy(subjects = it.subjects.copy(main = found)) }
+        } ?: return
+        val focus = subjectFocus(depth, subject) ?: return
+        val index = unfocused()
+        if (index < 0) return
+        updateLive { e ->
+            e.copy(masks = e.masks.mapIndexed { i, l ->
+                if (i != index) l else l.copy(mask = l.mask.copy(depth = l.mask.depth.focusedOn(focus.depth), points = listOf(focus.x, focus.y)))
+            })
+        }
+        commit()
+    }
+
+    /**
      * Finds the subject in the preview whenever the edit has a subject mask and the subject
      * of this photo is not known yet. It is found once per photo and kept while it is open.
      */
@@ -1610,7 +1734,8 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         val sky = edit.masks.filter { it.enabled }.none { it.mask.selections().any { m -> m.type == MaskType.SKY } } || (subjects.sky != null && skyFor === preview)
         val wantedRegions = SceneSegmenter.regionsOf(edit)
         val regions = wantedRegions.isEmpty() || (regionsFor === preview && wantedRegions.all { it in subjects.regions })
-        return subjects.takeIf { main && objects && sky && regions }
+        val depth = !DepthEstimator.needed(edit) || (subjects.depth != null && depthFor === preview)
+        return subjects.takeIf { main && objects && sky && regions && depth }
     }
 
     /**

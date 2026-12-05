@@ -498,7 +498,7 @@ internal fun PhotoView(
                             val selected = currentSelected
                             if (selected != null && LocalAdjustment.usesRaster(masks[selected].mask.type)) {
                                 // One finger paints; a second one before it moves means zoom or pan.
-                                // On a subject mask a tap selects the object under it.
+                                // On a subject mask a tap selects the object under it, on a depth mask it focuses.
                                 handleHeld = true
                                 var painting = false
                                 try {
@@ -510,6 +510,10 @@ internal fun PhotoView(
                                             val (x, y) = sp.toSource(down.position)
                                             if (masks[selected].mask.type == MaskType.SUBJECT && x in 0.0..1.0 && y in 0.0..1.0) {
                                                 viewModel.tapObject(x.toFloat(), y.toFloat())
+                                            }
+                                            // On a depth mask a tap focuses: the range moves to the depth there.
+                                            if (masks[selected].mask.type == MaskType.DEPTH && x in 0.0..1.0 && y in 0.0..1.0) {
+                                                viewModel.focusAt(x.toFloat(), y.toFloat())
                                             }
                                             return@awaitEachGesture
                                         }

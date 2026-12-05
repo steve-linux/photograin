@@ -837,4 +837,29 @@
     <string name="msg_preset_mask_added">Mask added: fine-tune it in Retouch</string>
     <string name="mask_save_preset">Save as adaptive preset</string>
     <string name="mask_save_preset_hint">Only AI masks (subject, sky, people, landscape) and tone or color ranges adapt to other photos; brush strokes are not kept.</string>
+    <!-- Depth: depth masks and the lens blur by depth -->
+    <string name="quick_lens_blur">Lens blur</string>
+    <string name="local_blur_by_depth">Lens blur by depth</string>
+    <string name="local_depth_n">Depth %1$d</string>
+    <string name="local_add_depth">Depth range</string>
+    <string name="local_finding_depth">Estimating the depth of the photo…</string>
+    <string name="local_depth_pack_missing">Depth masks need the depth pack: download photograin-depth.zip with the browser and import it in Settings → AI models.</string>
+    <string name="local_hint_depth">Selects by distance from the camera, estimated offline by the depth model: 0 is the farthest thing in the photo, 100 the nearest. Tap the photo to center the range on that distance.</string>
+    <string name="local_hint_depth_blur">Tap the photo to focus there: what lies at that distance stays sharp, and the blur grows in front of it and behind it, like a wide-open lens.</string>
+    <string name="local_hint_depth_brush">Paint or erase to fix where the depth is wrong, such as thin parts against the sky.</string>
+    <string name="depth_focus">Focus distance</string>
+    <string name="depth_of_field">Depth of field</string>
+    <string name="depth_transition">Transition</string>
+    <string name="depth_far">Farthest</string>
+    <string name="depth_near">Nearest</string>
+    <string name="help_depth_focus">The distance in focus, from the farthest thing in the photo (0) to the nearest (100). Tapping the photo sets it to the distance tapped.</string>
+    <string name="help_depth_of_field">How deep the sharp zone around the focus is: wider keeps more of the scene in focus, like closing the aperture.</string>
+    <string name="help_depth_transition">How gradually the blur grows away from the sharp zone: low gives a sudden step, high a natural fall-off with distance.</string>
+    <string name="help_depth_far">The farthest distance selected: 0 is the farthest thing in the photo.</string>
+    <string name="help_depth_near">The nearest distance selected: 100 is the nearest thing in the photo.</string>
+    <string name="help_depth_feather">How gradually the selection fades beyond its nearest and farthest distance.</string>
+    <string name="msg_depth_pack_missing">Depth masks and the lens blur by depth need the depth pack: import it in Settings → AI models.</string>
+    <string name="msg_depth_failed">Could not estimate the depth of this photo</string>
+    <string name="settings_model_depth">Depth (Depth Anything V2)</string>
+    <string name="settings_model_depth_desc">Estimates how far each part of the photo is, for the lens blur by depth and Depth range masks. A few seconds per photo. %1$s</string>
 </resources>

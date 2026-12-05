@@ -345,3 +345,57 @@ sh convert.sh
 ```
 
 e caricare `photograin-masks.zip` nella release `models-1`.
+
+## Depth Anything V2 Small (profondità)
+
+`photograin-depth.zip` contiene `depth.ncnn.param` e `depth.ncnn.bin`: il modello **Depth Anything
+V2 Small** (Lihe Yang et al., «Depth Anything V2», NeurIPS 2024), un ViT-S DINOv2 con testa DPT
+(25 milioni di parametri), convertito per ncnn con pesi in fp16. Stima la profondità relativa di
+una foto (l'inverso della distanza, a meno di scala e spostamento) per le maschere «Intervallo di
+profondità» e la sfocatura obiettivo con profondità.
+
+- **Licenza**: Apache-2.0. Attenzione: solo la versione Small lo è; Base, Large e Giant sono
+  CC-BY-NC-4.0 e non si possono usare.
+- **Pesi originali**: la versione per la libreria transformers,
+  [depth-anything/Depth-Anything-V2-Small-hf](https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf),
+  commit `5426e4f0f36572d16453bbda7a8389317b1bef99`:
+  - `config.json` SHA-256 `c56698d3643dde1f83ea2212759e6b31a22b8f827246a36dd007ee8a22b3ff75`
+  - `model.safetensors` SHA-256 `3152477ce0d8d6978d76b995120de97cb5b928701fd0f817769f59e249a16b70`
+
+  Ingresso: RGB 518×518 (multiplo dei blocchi da 14 pixel del ViT), normalizzato con media
+  0,485 / 0,456 / 0,406 e deviazione 0,229 / 0,224 / 0,225; uscita: 518×518 valori, più grandi
+  per ciò che è più vicino.
+- **Conversione**: [`tools/depth/convert.sh`](../tools/depth/convert.sh) con torch 2.9.0,
+  transformers 5.26.0 e pnnx 20260526 (`pip install torch==2.9.0 transformers==5.26.0
+  pnnx==20260526 ncnn`); scarica gli originali e ne controlla lo SHA-256.
+  [`export.py`](../tools/depth/export.py) traccia il modello a 518×518, [`verify.py`](../tools/depth/verify.py)
+  confronta ncnn con PyTorch.
+- **File prodotti**:
+  - `depth.ncnn.param` SHA-256 `785691202c905046f10862eba906d41445f617420a86897e827fe597bdaa7586`
+  - `depth.ncnn.bin` SHA-256 `0287ccf554653779e78308217210c9436e71435a499b19b4b2a730772fd49598`
+  - `photograin-depth.zip` (51 MB, 50 604 952 byte) SHA-256 `aec771af22250ddcdd9a665b490d3a7ec2b17d6e6ca23660b901017591fbbe12`
+
+Per rigenerarlo:
+
+```sh
+cd tools/depth
+sh convert.sh
+```
+
+e caricare `photograin-depth.zip` nella release `models-1`. Verificato rispetto a PyTorch sullo
+stesso ingresso, con ncnn in fp32 sulla CPU come nell'app: con i pesi in fp32 l'uscita differisce
+di al più 0,001 livelli su 255 (sull'intervallo dei valori); con i pesi in fp16, quelli inclusi,
+di al più 2,4 livelli (media 1,5), quasi tutto uno spostamento uniforme (deviazione 0,4 livelli)
+che l'app toglie comunque: dopo aver riportato i valori a 0..1 la differenza massima è 0,7 livelli
+e la correlazione con PyTorch 0,99999. Il modello richiede circa 117 miliardi di operazioni.
+
+Nell'app ([`DepthEstimator`](../app/src/main/java/io/github/steve_linux/photograin/data/DepthEstimator.kt),
+[`DepthMap`](../app/src/main/java/io/github/steve_linux/photograin/model/DepthMap.kt)) la foto,
+raddrizzata secondo l'EXIF, viene schiacciata nel quadrato 518×518; l'uscita è riportata a 0..1
+tra il 1° e il 99° percentile (0 la cosa più lontana della foto, 1 la più vicina), girata come la
+foto salvata e ingrandita alla griglia delle maschere (1024 pixel sul lato lungo). Il modello vede
+la foto a bassa risoluzione, quindi i bordi della profondità sono morbidi: un filtro guidato (He,
+Sun e Tang, 2010) con la luminosità della foto, raggio 6 celle, li allinea ai bordi veri. La
+sfocatura con profondità è una maschera di profondità invertita con la sfocatura obiettivo:
+nitida nell'intervallo a fuoco, poi sempre più sfocata con la differenza di inverso della
+distanza, come la sfocatura di un obiettivo vero, fino al massimo del cursore.

@@ -13,14 +13,14 @@
 set -e
 
 REPO=https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf/resolve
-REVISION=${REVISION:-main}
-CONFIG_SHA256=${CONFIG_SHA256:-}
-WEIGHTS_SHA256=${WEIGHTS_SHA256:-}
+REVISION=5426e4f0f36572d16453bbda7a8389317b1bef99
+CONFIG_SHA256=c56698d3643dde1f83ea2212759e6b31a22b8f827246a36dd007ee8a22b3ff75
+WEIGHTS_SHA256=3152477ce0d8d6978d76b995120de97cb5b928701fd0f817769f59e249a16b70
 
 mkdir -p original
 fetch() {
     [ -f "original/$1" ] || curl -fL -o "original/$1" "$REPO/$REVISION/$1"
-    if [ -n "$2" ]; then echo "$2  original/$1" | sha256sum -c -; else sha256sum "original/$1"; fi
+    echo "$2  original/$1" | sha256sum -c -
 }
 fetch config.json "$CONFIG_SHA256"
 fetch model.safetensors "$WEIGHTS_SHA256"

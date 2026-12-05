@@ -61,7 +61,19 @@ data class ModelPack(
             ),
         )
 
-        val all = listOf(ISNET, DENOISE, MASKS)
+        /**
+         * Depth Anything V2 Small: how far each part of a photo is, for depth masks and the lens
+         * blur by depth.
+         */
+        val DEPTH = ModelPack(
+            id = "depth",
+            fileName = "photograin-depth.zip",
+            sha256 = "aec771af22250ddcdd9a665b490d3a7ec2b17d6e6ca23660b901017591fbbe12",
+            bytes = 50_604_952,
+            files = listOf("depth.ncnn.param", "depth.ncnn.bin"),
+        )
+
+        val all = listOf(ISNET, DENOISE, MASKS, DEPTH)
 
         /** The pack whose file has checksum [sha256], or null if the file is not a known pack. */
         fun bySha256(sha256: String): ModelPack? = all.firstOrNull { it.sha256.equals(sha256, ignoreCase = true) }

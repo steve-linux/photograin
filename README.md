@@ -74,6 +74,17 @@ Editor fotografico non distruttivo per Android, libero (GPL-3.0-or-later) e pens
   la zona come un obiettivo molto aperto, con i punti luminosi che diventano bokeh rotondi e senza aloni
   attorno alle parti nitide. "Sfoca sfondo" (tra le azioni rapide e nelle maschere) sfoca in un tocco
   tutto tranne il soggetto trovato dall'IA; su una maschera lineare dà l'effetto miniatura (tilt-shift).
+- **Sfocatura obiettivo con profondità**: «Sfocatura obiettivo» (tra le azioni rapide) e «Sfocatura con
+  profondità» (nelle maschere) stimano quanto è lontana ogni parte della foto con
+  [Depth Anything V2 Small](https://github.com/DepthAnything/Depth-Anything-V2) (Apache-2.0), eseguito
+  da ncnn sul telefono in qualche secondo, e sfocano come un obiettivo vero: nitido alla distanza di
+  messa a fuoco, sempre più sfocato davanti e dietro. Mette a fuoco da solo sul soggetto; un tocco
+  sulla foto sposta il fuoco; si regolano sfocatura, distanza di messa a fuoco, profondità di campo e
+  transizione, e il pennello corregge dove la profondità sbaglia. La maschera **Intervallo di
+  profondità** seleziona invece una fascia di distanze per qualsiasi regolazione (schiarire il primo
+  piano, togliere foschia solo allo sfondo…). Si importa dalle Impostazioni il pacchetto
+  `photograin-depth.zip` (51 MB) dalle [release](https://github.com/steve-linux/photograin/releases/tag/models-1).
+  Nessuna connessione.
 - **Maschere Persone e Paesaggio con l'IA**: con il pacchetto «Maschere IA» (23 MB, da importare
   dalle Impostazioni come IS-Net) una maschera seleziona da sola pelle del viso o del corpo, capelli,
   abiti, occhi, iride e pupilla, sopracciglia, labbra o denti, oppure acqua, vegetazione, montagne,
