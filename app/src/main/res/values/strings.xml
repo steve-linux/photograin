@@ -838,13 +838,13 @@
     <string name="mask_save_preset">Save as adaptive preset</string>
     <string name="mask_save_preset_hint">Only AI masks (subject, sky, people, landscape) and tone or color ranges adapt to other photos; brush strokes are not kept.</string>
     <!-- HDR editing and Ultra HDR export -->
-    <string name="hdr_title">HDR</string>
-    <string name="hdr_preview">Show in HDR</string>
-    <string name="hdr_hint_off">Edit in HDR: light pushed above white is kept instead of clipping, and the photo is saved as Ultra HDR.</string>
-    <string name="hdr_hint_preview">Exposure, highlights, whites and masks now reach above white. The photo is shown in HDR a moment after you stop moving a slider. With Clipping in the histogram, yellow to orange marks the HDR range and red its limit.</string>
-    <string name="hdr_hint_sdr_preview">You are seeing the SDR version, the one shown on screens without HDR.</string>
-    <string name="hdr_hint_sdr_screen">This screen cannot show HDR, so you see the SDR version. The Ultra HDR file keeps the HDR light for screens that can show it.</string>
-    <string name="hdr_hint_old_android">HDR preview and Ultra HDR saving need Android 14. Here you see and save the SDR version, with highlights that roll off instead of clipping.</string>
+    <string name="hdr_edit_title">HDR</string>
+    <string name="hdr_edit_preview">Show in HDR</string>
+    <string name="hdr_edit_hint_off">Edit in HDR: light pushed above white is kept instead of clipping, and the photo is saved as Ultra HDR.</string>
+    <string name="hdr_edit_hint_preview">Exposure, highlights, whites and masks now reach above white. The photo is shown in HDR a moment after you stop moving a slider. With Clipping in the histogram, yellow to orange marks the HDR range and red its limit.</string>
+    <string name="hdr_edit_hint_sdr_preview">You are seeing the SDR version, the one shown on screens without HDR.</string>
+    <string name="hdr_edit_hint_sdr_screen">This screen cannot show HDR, so you see the SDR version. The Ultra HDR file keeps the HDR light for screens that can show it.</string>
+    <string name="hdr_edit_hint_old_android">HDR preview and Ultra HDR saving need Android 14. Here you see and save the SDR version, with highlights that roll off instead of clipping.</string>
     <string name="param_hdr_headroom">HDR range</string>
     <string name="param_hdr_highlights">HDR highlights</string>
     <string name="help_param_hdr_headroom">How far above SDR white the photo may go, in stops. Phones with HDR screens show about 1 to 3 stops; more is kept for brighter screens.</string>

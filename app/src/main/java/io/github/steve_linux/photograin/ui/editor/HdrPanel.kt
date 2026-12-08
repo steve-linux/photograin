@@ -41,15 +41,15 @@ internal fun HdrControls(
     Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(Icons.Outlined.HdrOn, contentDescription = null, Modifier.size(20.dp))
-            Text(stringResource(R.string.hdr_title), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.hdr_edit_title), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
             Switch(checked = on, onCheckedChange = onChange)
         }
         val hint = when {
-            !on -> R.string.hdr_hint_off
-            !UltraHdr.supported -> R.string.hdr_hint_old_android
-            !screen -> R.string.hdr_hint_sdr_screen
-            preview -> R.string.hdr_hint_preview
-            else -> R.string.hdr_hint_sdr_preview
+            !on -> R.string.hdr_edit_hint_off
+            !UltraHdr.supported -> R.string.hdr_edit_hint_old_android
+            !screen -> R.string.hdr_edit_hint_sdr_screen
+            preview -> R.string.hdr_edit_hint_preview
+            else -> R.string.hdr_edit_hint_sdr_preview
         }
         Text(
             stringResource(hint),
@@ -60,7 +60,7 @@ internal fun HdrControls(
             FilterChip(
                 selected = preview,
                 onClick = { onPreview(!preview) },
-                label = { Text(stringResource(R.string.hdr_preview)) },
+                label = { Text(stringResource(R.string.hdr_edit_preview)) },
             )
         }
     }
