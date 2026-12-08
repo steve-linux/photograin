@@ -73,6 +73,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -266,12 +267,14 @@ internal fun ParamSlider(
             Modifier.fillMaxWidth().heightIn(min = SLIDER_ROW_HEIGHT),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // A long name ("Dimensione pennello") goes on two lines rather than shrinking out of
+            // reach or being cut; the row's 40 dp holds two lines at this size.
             BasicText(
                 label,
-                style = MaterialTheme.typography.bodyMedium.copy(color = colors.onSurface),
-                maxLines = 1,
-                softWrap = false,
-                autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 14.sp),
+                style = MaterialTheme.typography.bodyMedium.copy(color = colors.onSurface, lineHeight = 15.sp),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = 14.sp),
                 modifier = reset.width(SLIDER_LABEL_WIDTH),
             )
             slider(Modifier.weight(1f).padding(horizontal = 8.dp))
@@ -315,7 +318,7 @@ internal fun ParamSlider(
 internal val SLIDER_ROW_HEIGHT = 40.dp
 /** About four and a half slider rows: the half row says there is more below. */
 internal val ADJUSTMENT_PANEL_HEIGHT = 184.dp
-private val SLIDER_LABEL_WIDTH = 96.dp
+private val SLIDER_LABEL_WIDTH = 104.dp
 private val SLIDER_VALUE_WIDTH = 52.dp
 
 /**
