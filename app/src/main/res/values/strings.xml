@@ -59,6 +59,7 @@
     <string name="param_vignette_highlights">Protect highlights</string>
     <string name="param_grain">Grain</string>
     <string name="param_grain_size">Grain size</string>
+    <string name="param_grain_roughness">Roughness</string>
 
     <string name="straighten">Straighten</string>
     <string name="rotate">Rotate 90°</string>
@@ -95,6 +96,7 @@
 
     <string name="param_noise_reduction">Noise reduction</string>
     <string name="param_color_noise_reduction">Color noise reduction</string>
+    <string name="param_moire">Moiré reduction</string>
     <string name="param_ai_denoise">AI noise reduction</string>
     <string name="ai_denoise_missing">AI noise reduction needs its model pack: download photograin-denoise.zip with the browser and import it in Settings → AI models.</string>
     <string name="ai_denoise_working">Removing noise with AI… %1$d%%</string>
@@ -488,6 +490,8 @@
     <string name="help_param_vignette_highlights">Preserves bright details, such as lamps, when the vignette darkens the edges.</string>
     <string name="help_param_grain">Adds film-like grain for an analog look.</string>
     <string name="help_param_grain_size">Sets how big the grain specks are: small is fine film, large is a coarse vintage look.</string>
+    <string name="help_param_grain_roughness">Sets how regular the grain is: low is even and soft, high is clumped and harsh like a pushed film.</string>
+    <string name="help_param_moire">Removes the rainbow stripes and rings that fine patterns, such as fabrics, screens or roof tiles, can leave in a photo. In a mask it works only there; below 0 it spares that area.</string>
     <string name="help_frame_width">How thick the border around the photo is.</string>
     <string name="help_text_size">How big the selected text is.</string>
     <string name="help_text_opacity">How see-through the text is: lower it for a discreet signature or watermark.</string>

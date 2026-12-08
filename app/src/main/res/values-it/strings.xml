@@ -58,6 +58,7 @@
     <string name="param_vignette_highlights">Proteggi alte luci</string>
     <string name="param_grain">Grana</string>
     <string name="param_grain_size">Dimensione grana</string>
+    <string name="param_grain_roughness">Ruvidità</string>
 
     <string name="straighten">Raddrizza</string>
     <string name="rotate">Ruota di 90°</string>
@@ -88,6 +89,7 @@
 
     <string name="param_noise_reduction">Riduzione rumore</string>
     <string name="param_color_noise_reduction">Riduzione rumore colore</string>
+    <string name="param_moire">Riduzione moiré</string>
     <string name="param_ai_denoise">Riduzione rumore IA</string>
     <string name="ai_denoise_missing">La riduzione rumore con l\'IA richiede il suo pacchetto: scarica photograin-denoise.zip col browser e importalo in Impostazioni → Modelli IA.</string>
     <string name="ai_denoise_working">Riduzione rumore con l\'IA… %1$d%%</string>
@@ -474,6 +476,8 @@
     <string name="help_param_vignette_highlights">Preserva i dettagli luminosi, come le lampade, quando la vignettatura scurisce i bordi.</string>
     <string name="help_param_grain">Aggiunge una grana da pellicola per un aspetto analogico.</string>
     <string name="help_param_grain_size">Decide quanto sono grandi i granelli: piccoli come una pellicola fine, grandi per un effetto vintage grezzo.</string>
+    <string name="help_param_grain_roughness">Decide quanto è regolare la grana: bassa è uniforme e morbida, alta è irregolare e aspra come una pellicola tirata.</string>
+    <string name="help_param_moire">Toglie le strisce e gli anelli color arcobaleno che i motivi fini, come tessuti, schermi o tegole, possono lasciare nella foto. In una maschera agisce solo lì; sotto lo 0 risparmia quella zona.</string>
     <string name="help_frame_width">Quanto è spessa la cornice attorno alla foto.</string>
     <string name="help_text_size">Quanto è grande il testo selezionato.</string>
     <string name="help_text_opacity">Quanto è trasparente il testo: abbassala per una firma o una filigrana discreta.</string>

@@ -102,7 +102,7 @@ fun AdjustmentPanel(
             val specs = if (parameterIds == null) Params.forGroup(group) else Params.all.filter { it.id in parameterIds }
             for (spec in specs) {
                 if (spec.id in setOf("sharpnessRadius", "sharpnessMasking") && adjustments.sharpness == 0f) continue
-                if (spec.id == "grainSize" && adjustments.grain == 0f) continue
+                if (spec.id in setOf("grainSize", "grainRoughness") && adjustments.grain == 0f) continue
                 if (spec.id.startsWith("vignette") && spec.id != "vignette" && adjustments.vignette == 0f) continue
                 if (spec.id == "vignetteHighlights" && adjustments.vignette > 0f) continue
                 key(spec.id) {
@@ -486,6 +486,8 @@ internal fun paramLabel(id: String): Int = when (id) {
     "vignetteHighlights" -> R.string.param_vignette_highlights
     "grain" -> R.string.param_grain
     "grainSize" -> R.string.param_grain_size
+    "grainRoughness" -> R.string.param_grain_roughness
+    "moire" -> R.string.param_moire
     else -> error("No label for $id")
 }
 
@@ -543,6 +545,8 @@ internal fun helpFor(@StringRes label: Int): Int? = when (label) {
     R.string.param_vignette_highlights -> R.string.help_param_vignette_highlights
     R.string.param_grain -> R.string.help_param_grain
     R.string.param_grain_size -> R.string.help_param_grain_size
+    R.string.param_grain_roughness -> R.string.help_param_grain_roughness
+    R.string.param_moire -> R.string.help_param_moire
     R.string.frame_width -> R.string.help_frame_width
     R.string.text_size -> R.string.help_text_size
     R.string.text_opacity -> R.string.help_text_opacity
