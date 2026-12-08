@@ -102,4 +102,5 @@ private fun areaLabel(area: EditChanges.Area) = when (area) {
     EditChanges.Area.TEXT -> R.string.mode_text
     EditChanges.Area.SHAPES -> R.string.history_shapes
     EditChanges.Area.OPTICS -> R.string.optics_title
+    EditChanges.Area.HDR -> R.string.hdr_title
 }

@@ -26,6 +26,12 @@ const fs = require('fs');
     gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, 1, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
     const ba = gl.createTexture(); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D_ARRAY, ba);
     gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.R8, 1, 1, 1, 0, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array(1));
+    // The profile table and the backdrop need their own units too, or every draw fails.
+    const p3 = gl.createTexture(); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_3D, p3);
+    gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, 1, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    const bd = gl.createTexture(); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, bd);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    gl.uniform1i(L('uProfileLut'), 6); gl.uniform1i(L('uBackdrop'), 5);
     gl.uniform1i(L('uGeo'), 0); gl.uniform1i(L('uBlur'), 1); gl.uniform1i(L('uCurve'), 2); gl.uniform1i(L('uLut'), 3); gl.uniform1i(L('uBrush'), 4);
     gl.uniform3f(L('uWb'), 1, 1, 1); gl.uniform4f(L('uImgMap'), 0, 0, 1, 1); gl.uniform2f(L('uGeoTexel'), 1 / W, 1 / H);
     gl.uniform2f(L('uAspect'), 1, 1); gl.uniform1f(L('uLongEdgePx'), W); gl.uniform3f(L('uLuma'), 0.2126, 0.7152, 0.0722);
@@ -75,6 +81,23 @@ const fs = require('fs');
     });
     out.movedBackdrop = [px(moved, 13, 2), px(moved, 13, 13)];
     gl.uniform1i(L('uBackdropOn'), 0); gl.uniform1i(L('uCutout'), -1); gl.uniform1i(L('uMaskCount'), 0);
+    // HDR: a flat gray photo pushed 2 stops past white, then a white one lifted by HDR highlights.
+    const light = image(() => [200, 200, 200]);
+    const white = image(() => [255, 255, 255]);
+    const mid = image(() => [100, 100, 100]);
+    const hdr = (on, lift, exposure, gainOut) => () => {
+      gl.uniform1i(L('uHdrOn'), on); gl.uniform1f(L('uHdrHeadroom'), 2); gl.uniform1f(L('uHdrLift'), lift);
+      gl.uniform1f(L('uExposure'), exposure); gl.uniform1i(L('uHdrOut'), gainOut);
+    };
+    out.hdrOffGain = px(render(light, hdr(0, 0, 2, 1)), 8, 8);
+    out.hdrOffSdr = px(render(light, hdr(0, 0, 2, 0)), 8, 8);
+    out.hdrPushedSdr = px(render(light, hdr(1, 0, 2, 0)), 8, 8);
+    out.hdrPushedGain = px(render(light, hdr(1, 0, 2, 1)), 8, 8);
+    out.hdrMidSdr = px(render(mid, hdr(1, 0, 0, 0)), 8, 8);
+    out.hdrMidGain = px(render(mid, hdr(1, 1, 0, 1)), 8, 8);
+    out.hdrWhiteGain = px(render(white, hdr(1, 0.5, 0, 1)), 8, 8);
+    out.hdrWhiteGainNoLift = px(render(white, hdr(1, 0, 0, 1)), 8, 8);
+    gl.uniform1i(L('uHdrOn'), 0); gl.uniform1i(L('uHdrOut'), 0); gl.uniform1f(L('uExposure'), 0);
     out.glError = gl.getError();
     return out;
   }, shaders);
@@ -94,6 +117,14 @@ const fs = require('fs');
     'backdrop fills outside the subject, bottom': same(res.backdrop[2], [30, 200, 60]),
     'moved backdrop leaves black where it no longer covers': same(res.movedBackdrop[0], [0, 0, 0]),
     'moved backdrop shifts down': same(res.movedBackdrop[1], [220, 30, 30]),
+    'HDR off: no gain map': same(res.hdrOffGain, [0, 0, 0]),
+    'HDR on: mid tones keep their SDR value': same(res.hdrMidSdr, [100, 100, 100]),
+    'HDR on: no lift for mid tones': same(res.hdrMidGain, [0, 0, 0]),
+    'HDR on: SDR rolls off instead of clipping': res.hdrPushedSdr[0] >= 250 && res.hdrOffSdr[0] === 255,
+    // 200/255 is 0.578 linear, 2.31 after +2 EV: about 1.2 stops above the rolled-off SDR white.
+    'HDR on: light past white becomes gain': Math.abs(res.hdrPushedGain[0] - 0.6 * 255) <= 8,
+    'HDR highlights lift white into the HDR range': Math.abs(res.hdrWhiteGain[0] - 0.53 * 255) <= 8,
+    'HDR without lift leaves white almost as it is': res.hdrWhiteGainNoLift[0] <= 15,
     'no GL error': res.glError === 0,
   };
   let failed = 0;

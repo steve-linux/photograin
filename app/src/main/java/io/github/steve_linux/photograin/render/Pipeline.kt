@@ -11,6 +11,7 @@ import io.github.steve_linux.photograin.model.BrushRaster
 import io.github.steve_linux.photograin.model.ColorProfile
 import io.github.steve_linux.photograin.model.CubeLut
 import io.github.steve_linux.photograin.model.Curves
+import io.github.steve_linux.photograin.model.Hdr
 import io.github.steve_linux.photograin.model.LensMapping
 import io.github.steve_linux.photograin.model.LocalAdjustment
 import io.github.steve_linux.photograin.model.TonalRange
@@ -169,6 +170,7 @@ internal class Pipeline {
      * @param removeFringes removes purple and green fringes along high-contrast edges.
      * @param showPointColor index in [Adjustments.pointColors] whose range is shown, or -1.
      * @param backdrop the picture behind the cutout (sRGB), for a [Background.IMAGE] cutout.
+     * @param gainMap writes the HDR gain map of the edit instead of its picture (see [Hdr]).
      */
     fun renderColor(
         adjustments: Adjustments,
@@ -197,6 +199,7 @@ internal class Pipeline {
         backdrop: Bitmap? = null,
         rawColor: RawColor? = null,
         profileLut: CubeLut? = null,
+        gainMap: Boolean = false,
     ) {
         val geoTarget = checkNotNull(geo) { "renderIntermediate() must run first" }
         val blurred = checkNotNull(blurB)
@@ -363,6 +366,10 @@ internal class Pipeline {
         p.int("uHistogramSample", if (histogramSample) 1 else 0)
         p.int("uShowClipping", if (showClipping) 1 else 0)
         p.vec3("uBg", background[0], background[1], background[2])
+        p.int("uHdrOn", if (adjustments.hdr) 1 else 0)
+        p.float("uHdrHeadroom", adjustments.hdrHeadroom.coerceIn(Hdr.MIN_HEADROOM, Hdr.MAX_HEADROOM))
+        p.float("uHdrLift", adjustments.hdrHighlights.coerceIn(0f, 1f))
+        p.int("uHdrOut", if (gainMap) 1 else 0)
         drawQuad(p, clipRect, geoUvRect)
     }
 

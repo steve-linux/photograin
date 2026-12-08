@@ -837,4 +837,22 @@
     <string name="msg_preset_mask_added">Mask added: fine-tune it in Retouch</string>
     <string name="mask_save_preset">Save as adaptive preset</string>
     <string name="mask_save_preset_hint">Only AI masks (subject, sky, people, landscape) and tone or color ranges adapt to other photos; brush strokes are not kept.</string>
+    <!-- HDR editing and Ultra HDR export -->
+    <string name="hdr_title">HDR</string>
+    <string name="hdr_preview">Show in HDR</string>
+    <string name="hdr_hint_off">Edit in HDR: light pushed above white is kept instead of clipping, and the photo is saved as Ultra HDR.</string>
+    <string name="hdr_hint_preview">Exposure, highlights, whites and masks now reach above white. The photo is shown in HDR a moment after you stop moving a slider. With Clipping in the histogram, yellow to orange marks the HDR range and red its limit.</string>
+    <string name="hdr_hint_sdr_preview">You are seeing the SDR version, the one shown on screens without HDR.</string>
+    <string name="hdr_hint_sdr_screen">This screen cannot show HDR, so you see the SDR version. The Ultra HDR file keeps the HDR light for screens that can show it.</string>
+    <string name="hdr_hint_old_android">HDR preview and Ultra HDR saving need Android 14. Here you see and save the SDR version, with highlights that roll off instead of clipping.</string>
+    <string name="param_hdr_headroom">HDR range</string>
+    <string name="param_hdr_highlights">HDR highlights</string>
+    <string name="help_param_hdr_headroom">How far above SDR white the photo may go, in stops. Phones with HDR screens show about 1 to 3 stops; more is kept for brighter screens.</string>
+    <string name="help_param_hdr_highlights">Lifts the brightest parts of the photo into the HDR range: skies, lights, reflections. Useful for photos that have no light above white of their own.</string>
+    <string name="export_ultra_hdr">Ultra HDR</string>
+    <string name="export_ultra_hdr_hint">JPEG with a gain map: it looks as before on ordinary screens and brighter on HDR ones.</string>
+    <string name="export_ultra_hdr_off">The photo is saved in SDR only.</string>
+    <string name="export_ultra_hdr_unsupported">Saving Ultra HDR needs Android 14: the SDR version is saved.</string>
+    <string name="export_ultra_hdr_adobe">Ultra HDR works in sRGB and Display P3: in Adobe RGB the SDR version is saved.</string>
+    <string name="export_ultra_hdr_jpeg_only">Photos edited in HDR are saved in HDR only as JPEG (Ultra HDR); this format gets the SDR version.</string>
 </resources>

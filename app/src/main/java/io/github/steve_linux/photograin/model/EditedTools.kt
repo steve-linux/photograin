@@ -15,7 +15,7 @@ object EditedTools {
         fun changed(id: String) = Params.all.first { it.id == id }.let { it.get(a) != it.get(defaults) }
         fun sliders(group: ToolGroup) = Params.forGroup(group).any { it.id !in effectsSliders && changed(it.id) }
         return buildSet {
-            if (sliders(ToolGroup.LIGHT) || !a.curves.isIdentity) add(ToolGroup.LIGHT)
+            if (sliders(ToolGroup.LIGHT) || !a.curves.isIdentity || a.hdr) add(ToolGroup.LIGHT)
             if (sliders(ToolGroup.COLOR) || !a.hsl.isIdentity || !a.colorGrade.isNeutral ||
                 a.monochrome != MonochromeMix() || a.pointColors.isNotEmpty() || !a.rawWhiteBalance.isAsShot
             ) add(ToolGroup.COLOR)

@@ -5,6 +5,8 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.Rect
 import android.opengl.GLES30
 import io.github.steve_linux.photograin.data.AiDenoiseSource
@@ -28,6 +30,7 @@ import io.github.steve_linux.photograin.model.CubeLut
 import io.github.steve_linux.photograin.model.EditState
 import io.github.steve_linux.photograin.model.FrameStyle
 import io.github.steve_linux.photograin.model.GeometryMapper
+import io.github.steve_linux.photograin.model.Hdr
 import io.github.steve_linux.photograin.model.LocalAdjustment
 import io.github.steve_linux.photograin.model.PxSize
 import io.github.steve_linux.photograin.model.RetouchSpot
@@ -116,7 +119,9 @@ object Exporter {
      * SubjectSegmenter.forEdit). With [opaque], for formats without transparency, what a
      * cutout leaves transparent turns white. [inpaint] fills the object removal spots (see
      * ObjectRemover.with); without it they are left out. [backdrop] is the picture behind a
-     * cutout whose background is a photo (see Backdrops.forEdit).
+     * cutout whose background is a photo (see Backdrops.forEdit). With [gainMap], an edit in HDR
+     * also gets its gain map attached (see [UltraHdr]), where this Android supports it, so a JPEG
+     * of it is saved as Ultra HDR; without it, or elsewhere, the export is the SDR picture.
      */
     fun render(
         source: RegionSource,
@@ -134,6 +139,7 @@ object Exporter {
         backdrop: Bitmap? = null,
         /** The table of an imported profile (see LookLibrary.profileLut); built-in ones need none. */
         profileLut: CubeLut? = null,
+        gainMap: Boolean = false,
         onProgress: (Float) -> Unit,
     ): Bitmap {
         val mapper = GeometryMapper(source.width, source.height, base, edit.geometry, LocalAdjustment.subjectPlacement(edit.masks))
@@ -160,6 +166,19 @@ object Exporter {
             val resultHasAlpha = !opaque && edit.frame.style == FrameStyle.NONE
             val result = Bitmap.createBitmap(layout.size.width, layout.size.height, config, resultHasAlpha, colorSpace)
             val canvas = Canvas(result)
+            // The gain map, at a quarter of the pixels; where there is no photo (the frame) it adds nothing.
+            val gainScale = Hdr.GAIN_MAP_SCALE
+            val gain = if (gainMap && edit.adjustments.hdr && UltraHdr.supported) {
+                Bitmap.createBitmap(
+                    ceil(layout.size.width / gainScale.toDouble()).toInt(),
+                    ceil(layout.size.height / gainScale.toDouble()).toInt(),
+                    Bitmap.Config.ARGB_8888,
+                ).also { it.eraseColor(Color.BLACK) }
+            } else {
+                null
+            }
+            val gainCanvas = gain?.let(::Canvas)
+            val gainPaint = Paint(Paint.FILTER_BITMAP_FLAG)
             // Colors given in sRGB are converted to the bitmap's space by the canvas.
             if (edit.frame.style != FrameStyle.NONE) {
                 canvas.drawColor(edit.frame.color)
@@ -194,6 +213,8 @@ object Exporter {
                 val floats = if (halfFloat) ByteBuffer.allocateDirect(tile * tile * 16).order(ByteOrder.nativeOrder()) else null
                 var sourceTexture = 0
                 val target = RenderTargetHolder(halfFloat)
+                val gainTarget = RenderTargetHolder(halfFloat = false)
+                val gainTiles = HashMap<Long, Bitmap>()
                 // Spots crossing several tiles are worked out once.
                 val patches = HashMap<RetouchSpot, Retoucher.Patch>()
 
@@ -237,8 +258,7 @@ object Exporter {
                         ),
                     )
 
-                    target.bind(tw, th)
-                    pipeline.renderColor(
+                    fun color(asGainMap: Boolean) = pipeline.renderColor(
                         adjustments = edit.adjustments,
                         lut = lut,
                         clipRect = Pipeline.FULL_CLIP,
@@ -265,8 +285,11 @@ object Exporter {
                         subjects = subjects,
                         lens = lens,
                         removeFringes = edit.removeChromaticAberration,
+                        gainMap = asGainMap,
                     )
 
+                    target.bind(tw, th)
+                    color(asGainMap = false)
                     pixels.clear()
                     GLES30.glPixelStorei(GLES30.GL_PACK_ALIGNMENT, 1)
                     if (floats != null) {
@@ -282,10 +305,28 @@ object Exporter {
                     pixels.position(0)
                     tileBitmap.copyPixelsFromBuffer(pixels)
                     canvas.drawBitmap(tileBitmap, (tx + layout.imageLeft).toFloat(), (ty + layout.imageTop).toFloat(), null)
+                    if (gainCanvas != null) {
+                        // The same tile once more, as gain: drawn smaller, it is averaged down to the map's size.
+                        gainTarget.bind(tw, th)
+                        color(asGainMap = true)
+                        pixels.clear()
+                        GLES30.glReadPixels(0, 0, tw, th, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, pixels)
+                        val gainTile = gainTiles.getOrPut((tw.toLong() shl 32) or th.toLong()) {
+                            Bitmap.createBitmap(tw, th, Bitmap.Config.ARGB_8888)
+                        }
+                        pixels.position(0)
+                        gainTile.copyPixelsFromBuffer(pixels)
+                        val left = (tx + layout.imageLeft).toFloat() / gainScale
+                        val top = (ty + layout.imageTop).toFloat() / gainScale
+                        gainCanvas.drawBitmap(gainTile, null, RectF(left, top, left + tw.toFloat() / gainScale, top + th.toFloat() / gainScale), gainPaint)
+                    }
                     onProgress((row * cols + col + 1f) / (rows * cols))
                 }
                 GlUtil.deleteTexture(sourceTexture)
                 target.release()
+                gainTarget.release()
+                gainTiles.values.forEach(Bitmap::recycle)
+                if (gain != null && UltraHdr.supported) UltraHdr.attach(result, gain, edit.adjustments.hdrHeadroom)
                 patches.values.forEach { it.bitmap.recycle() }
                 DecorPainter.drawShapes(canvas, layout.size, edit.shapes)
                 DecorPainter.drawTexts(canvas, layout.size, edit.texts)
@@ -293,6 +334,7 @@ object Exporter {
                 result
             } catch (e: Throwable) {
                 result.recycle()
+                gain?.recycle()
                 throw e
             } finally {
                 pipeline.release()

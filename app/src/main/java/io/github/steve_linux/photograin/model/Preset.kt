@@ -28,8 +28,11 @@ data class Preset(
     /** What the masks of this preset change, from its first one. */
     val target: PresetTarget? get() = masks.firstOrNull()?.let { PresetTarget.of(it.mask) }
 
-    /** The preset's adjustments, keeping [current]'s noise reduction and sharpening, which depend on the photo. */
-    fun applyTo(current: Adjustments): Adjustments = if (!global) current else adjustments.copy(
+    /**
+     * The preset's adjustments, keeping [current]'s noise reduction and sharpening, which depend on
+     * the photo, and its HDR settings unless the preset turns HDR on itself.
+     */
+    fun applyTo(current: Adjustments): Adjustments = if (!global) current else keepHdr(current, adjustments.copy(
         sharpness = current.sharpness,
         sharpnessRadius = current.sharpnessRadius,
         sharpnessMasking = current.sharpnessMasking,
@@ -38,6 +41,12 @@ data class Preset(
         aiDenoise = current.aiDenoise,
         // A RAW white balance belongs to the light the photo was taken in.
         rawWhiteBalance = current.rawWhiteBalance,
+    ))
+
+    private fun keepHdr(current: Adjustments, applied: Adjustments): Adjustments = if (applied.hdr) applied else applied.copy(
+        hdr = current.hdr,
+        hdrHeadroom = current.hdrHeadroom,
+        hdrHighlights = current.hdrHighlights,
     )
 
     /**

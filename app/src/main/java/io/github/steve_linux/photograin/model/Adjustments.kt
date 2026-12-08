@@ -56,6 +56,15 @@ data class Adjustments(
     val rawWhiteBalance: RawWhiteBalance = RawWhiteBalance(),
     /** The rendering the other adjustments start from: a built-in profile or an imported table. */
     val profile: Profile = Profile(),
+    /**
+     * HDR editing: light above SDR white is kept up to [hdrHeadroom] stops instead of clipping,
+     * shown on HDR screens and saved as an Ultra HDR gain map. See [Hdr].
+     */
+    val hdr: Boolean = false,
+    /** How far above SDR white the HDR rendition may reach, in stops (1..4). */
+    val hdrHeadroom: Float = Hdr.DEFAULT_HEADROOM,
+    /** How much the brightest SDR areas are lifted into the HDR range (0..1), for photos with no light above white. */
+    val hdrHighlights: Float = Hdr.DEFAULT_HIGHLIGHTS,
 )
 
 /** An imported .cube LUT applied after the other color adjustments, blended by [amount]. */
@@ -89,6 +98,10 @@ class ParamSpec(
 
 object Params {
     val all: List<ParamSpec> = listOf(
+        // Shown only while HDR is on, right under its switch.
+        ParamSpec("hdrHeadroom", ToolGroup.LIGHT, Hdr.MIN_HEADROOM, Hdr.MAX_HEADROOM,
+            { it.hdrHeadroom }, { a, v -> a.copy(hdrHeadroom = v) }, displayScale = 1f, decimals = 1),
+        ParamSpec("hdrHighlights", ToolGroup.LIGHT, 0f, 1f, { it.hdrHighlights }, { a, v -> a.copy(hdrHighlights = v) }),
         ParamSpec("exposure", ToolGroup.LIGHT, -4f, 4f, { it.exposure }, { a, v -> a.copy(exposure = v) }, displayScale = 1f, decimals = 2),
         ParamSpec("contrast", ToolGroup.LIGHT, -1f, 1f, { it.contrast }, { a, v -> a.copy(contrast = v) }),
         ParamSpec("highlights", ToolGroup.LIGHT, -1f, 1f, { it.highlights }, { a, v -> a.copy(highlights = v) }),

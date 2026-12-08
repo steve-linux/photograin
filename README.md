@@ -42,6 +42,12 @@ Editor fotografico non distruttivo per Android, libero (GPL-3.0-or-later) e pens
   bianco e tracce colorate per temperatura, tinta, saturazione, miscelatore colori e color grading;
   annulla e ripeti sempre a vista; ogni pannello ha il suo pulsante Ripristina, e dal menu ⋮ si ripristinano
   le sole regolazioni (il ritaglio resta), tutto, o la modifica com'era all'apertura.
+- **Modifica HDR e Ultra HDR**: con l'interruttore HDR in Luce, esposizione, luci, bianchi e maschere vanno
+  oltre il bianco invece di bruciare (intervallo HDR da +1 a +4 EV, e «Luci HDR» per portare nell'HDR le zone
+  più luminose delle foto che non ne hanno). Sugli schermi HDR con Android 14 la foto si vede in HDR appena
+  lasci un cursore; «Clipping» nell'istogramma mostra l'intervallo HDR. Si esporta in JPEG Ultra HDR (gain map,
+  Android 14+): sugli schermi normali è la versione SDR, con le luci che sfumano invece di tagliarsi; sulle
+  versioni di Android precedenti si salva quella.
 - **Esportazione a piena risoluzione**, elaborata a tasselli per foto più grandi del limite della GPU;
   JPEG, PNG, WebP, AVIF, JPEG XL e TIFF a 16 bit per canale; scegli quali dati EXIF mantenere
   (data, fotocamera, impostazioni, autore, posizione), con il GPS rimosso per impostazione predefinita.

@@ -73,6 +73,7 @@ import io.github.steve_linux.photograin.R
 import io.github.steve_linux.photograin.model.Adjustments
 import io.github.steve_linux.photograin.model.AspectRatio
 import io.github.steve_linux.photograin.model.Geometry
+import io.github.steve_linux.photograin.model.Hdr
 import io.github.steve_linux.photograin.model.ParamSpec
 import io.github.steve_linux.photograin.model.Params
 import io.github.steve_linux.photograin.model.Quad
@@ -90,6 +91,8 @@ fun AdjustmentPanel(
     parameterIds: Set<String>? = null,
     /** Shows each slider's explanation under its name instead of only on a long press. */
     describe: Boolean = false,
+    /** Controls shown above the sliders, scrolling with them. */
+    header: (@Composable () -> Unit)? = null,
 ) {
     key(group, parameterIds) {
         Column(
@@ -99,8 +102,10 @@ fun AdjustmentPanel(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 4.dp),
         ) {
+            header?.invoke()
             val specs = if (parameterIds == null) Params.forGroup(group) else Params.all.filter { it.id in parameterIds }
             for (spec in specs) {
+                if (spec.id in Hdr.SLIDERS && !adjustments.hdr) continue
                 if (spec.id in setOf("sharpnessRadius", "sharpnessMasking") && adjustments.sharpness == 0f) continue
                 if (spec.id == "grainSize" && adjustments.grain == 0f) continue
                 if (spec.id.startsWith("vignette") && spec.id != "vignette" && adjustments.vignette == 0f) continue
@@ -449,6 +454,7 @@ private fun signedPercent(v: Float): String {
 private fun formatValue(spec: ParamSpec, value: Float): String {
     val shown = value * spec.displayScale
     if (spec.id == "sharpnessRadius") return String.format(Locale.getDefault(), "%.1f px", shown)
+    if (spec.id == "hdrHeadroom") return String.format(Locale.getDefault(), "+%.1f EV", shown)
     return if (spec.decimals == 0) {
         val n = Math.round(shown)
         if (n > 0 && spec.min < 0f) "+$n" else "$n"
@@ -464,6 +470,8 @@ internal fun paramLabel(id: String): Int = when (id) {
     "highlights" -> R.string.param_highlights
     "shadows" -> R.string.param_shadows
     "whites" -> R.string.param_whites
+    "hdrHeadroom" -> R.string.param_hdr_headroom
+    "hdrHighlights" -> R.string.param_hdr_highlights
     "blacks" -> R.string.param_blacks
     "temperature" -> R.string.param_temperature
     "tint" -> R.string.param_tint
@@ -521,6 +529,8 @@ internal fun helpFor(@StringRes label: Int): Int? = when (label) {
     R.string.param_highlights -> R.string.help_param_highlights
     R.string.param_shadows -> R.string.help_param_shadows
     R.string.param_whites -> R.string.help_param_whites
+    R.string.param_hdr_headroom -> R.string.help_param_hdr_headroom
+    R.string.param_hdr_highlights -> R.string.help_param_hdr_highlights
     R.string.param_blacks -> R.string.help_param_blacks
     R.string.param_temperature -> R.string.help_param_temperature
     R.string.param_tint -> R.string.help_param_tint

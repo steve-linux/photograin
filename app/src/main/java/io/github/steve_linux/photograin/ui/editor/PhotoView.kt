@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.steve_linux.photograin.ui.editor
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.graphics.Bitmap
 import android.graphics.RectF
+import android.widget.ImageView
 import android.opengl.GLSurfaceView
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -25,6 +30,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -34,6 +40,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -54,9 +61,11 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import io.github.steve_linux.photograin.model.ToolGroup
+import io.github.steve_linux.photograin.render.HdrCapture
 import io.github.steve_linux.photograin.render.PreviewFrame
 import io.github.steve_linux.photograin.render.PreviewRenderer
 import io.github.steve_linux.photograin.render.RgbHistogram
+import io.github.steve_linux.photograin.render.UltraHdr
 import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -71,6 +80,8 @@ internal fun PhotoView(
     onHistogram: ((RgbHistogram) -> Unit)? = null,
     showClipping: Boolean = false,
     hslControl: HslControl = HslControl.SATURATION,
+    /** Shows an HDR edit in HDR on screens that can, once the photo stops changing. */
+    hdrPreview: Boolean = false,
 ) {
     val image = state.image ?: return
     val cropMode = state.tool == ToolGroup.CROP
@@ -164,6 +175,37 @@ internal fun PhotoView(
             },
         )
 
+        // HDR preview: the live picture is SDR; once it holds still for a moment the same frame is
+        // read back with its gain map and laid over it, which the window shows in HDR.
+        val hostView = LocalView.current
+        val hdrScreen = remember(hostView) { UltraHdr.screenSupportsHdr(hostView) }
+        val hdrOn = hdrPreview && hdrScreen && state.edit.adjustments.hdr
+        // Each change of the picture starts a new generation; a capture of an older one is dropped.
+        var hdrGeneration by remember { mutableIntStateOf(0) }
+        var hdrSettled by remember { mutableStateOf(false) }
+        var hdrPicture by remember { mutableStateOf<Pair<Int, Bitmap>?>(null) }
+        // Everything that changes the picture; the callbacks are new on every recomposition.
+        val shown = frame.copy(onHistogram = null, background = FloatArray(0))
+        LaunchedEffect(shown, background, hdrOn, viewW, viewH) {
+            hdrPicture = null
+            hdrSettled = false
+            hdrGeneration++
+            if (hdrOn) {
+                delay(HDR_SETTLE_MS)
+                hdrSettled = true
+            }
+        }
+        val hdrFrame = if (hdrOn && hdrSettled) {
+            frame.copy(hdrCapture = HdrCapture(hdrGeneration) { id, picture -> hdrPicture = id to picture })
+        } else {
+            frame
+        }
+        DisposableEffect(hdrOn) {
+            val activity = hostView.context.findActivity()
+            activity?.let { UltraHdr.setWindowHdr(it, hdrOn) }
+            onDispose { activity?.let { UltraHdr.setWindowHdr(it, false) } }
+        }
+
         val lifecycle = LocalLifecycleOwner.current.lifecycle
         var surface by remember { mutableStateOf<GLSurfaceView?>(null) }
         DisposableEffect(lifecycle, surface) {
@@ -190,11 +232,19 @@ internal fun PhotoView(
                 }
             },
             update = { view ->
-                renderer.submit(frame)
+                renderer.submit(hdrFrame)
                 view.requestRender()
             },
             modifier = Modifier.fillMaxSize(),
         )
+        hdrPicture?.takeIf { hdrOn && it.first == hdrGeneration }?.let { (_, picture) ->
+            // Pixel for pixel over the surface; an ImageView draws the gain map in HDR.
+            AndroidView(
+                factory = { ctx -> ImageView(ctx).apply { scaleType = ImageView.ScaleType.FIT_XY } },
+                update = { it.setImageBitmap(picture) },
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
 
         if (!cropMode) {
             DecorOverlay(
@@ -662,3 +712,12 @@ private fun SplitDivider(split: Float, rect: RectF, onSplit: (Float) -> Unit) {
 
 /** Brush radius on screen for a brush [size] of 0..1. */
 private fun brushRadiusPx(size: Float, density: Density): Float = with(density) { (6 + 74 * size).dp.toPx() }
+
+/** How long the photo must stay unchanged before the HDR preview is drawn. */
+private const val HDR_SETTLE_MS = 250L
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
