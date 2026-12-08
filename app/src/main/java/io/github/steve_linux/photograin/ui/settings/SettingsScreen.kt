@@ -190,6 +190,7 @@ fun SettingsScreen(onClose: () -> Unit, onShowTips: () -> Unit) {
                 onChange = { options -> store.update { it.copy(export = options) } },
                 Modifier.padding(horizontal = 16.dp),
                 allowUpscale = false,
+                hdr = true,
             )
 
             Section(R.string.settings_appearance)

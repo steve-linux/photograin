@@ -2,12 +2,15 @@
 package io.github.steve_linux.photograin.render
 
 import android.graphics.Bitmap
+import android.graphics.Matrix
 import android.graphics.RectF
 import android.opengl.GLES30
 import android.opengl.GLSurfaceView
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import androidx.annotation.RequiresApi
 import io.github.steve_linux.photograin.math.Affine
 import io.github.steve_linux.photograin.model.Adjustments
 import io.github.steve_linux.photograin.model.BaseOrientation
@@ -59,7 +62,16 @@ data class PreviewFrame(
     val rawColor: RawColor? = null,
     /** The table of an imported profile, once loaded. */
     val profileLut: CubeLut? = null,
+    /** Asks for the frame as an HDR picture (see [HdrCapture]); null while there is no HDR preview. */
+    val hdrCapture: HdrCapture? = null,
 )
+
+/**
+ * A request for what the surface shows as one bitmap carrying its HDR gain map (see [UltraHdr]),
+ * pixel for pixel over the surface, for the screen to show in HDR. Each [id] is captured once,
+ * and [onCaptured] runs on the main thread.
+ */
+class HdrCapture(val id: Int, val onCaptured: (id: Int, picture: Bitmap) -> Unit)
 
 /** Renders [PreviewFrame]s into a [GLSurfaceView] on demand. */
 class PreviewRenderer : GLSurfaceView.Renderer {
@@ -76,6 +88,8 @@ class PreviewRenderer : GLSurfaceView.Renderer {
     private var histogramTarget: RenderTarget? = null
     private var histogramPixels: ByteBuffer? = null
     private var histogramKey: List<Any?>? = null
+    private var hdrTarget: RenderTarget? = null
+    private var capturedHdr = -1
 
     /** Called from the UI thread; the owner must call requestRender() afterwards. */
     fun submit(frame: PreviewFrame) {
@@ -90,6 +104,8 @@ class PreviewRenderer : GLSurfaceView.Renderer {
         intermediateKey = null
         histogramTarget = null
         histogramKey = null
+        hdrTarget = null
+        capturedHdr = -1
     }
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
@@ -140,7 +156,7 @@ class PreviewRenderer : GLSurfaceView.Renderer {
             r.right / surfaceWidth * 2f - 1f,
             1f - r.bottom / surfaceHeight * 2f,
         )
-        p.renderColor(
+        fun color(gainMap: Boolean) = p.renderColor(
             adjustments = frame.adjustments,
             lut = frame.lut,
             clipRect = clip,
@@ -165,12 +181,62 @@ class PreviewRenderer : GLSurfaceView.Renderer {
             backdrop = frame.backdrop,
             rawColor = frame.rawColor,
             profileLut = frame.profileLut,
+            gainMap = gainMap,
         )
+        color(gainMap = false)
+        val capture = frame.hdrCapture
+        if (capture != null && capture.id != capturedHdr && UltraHdr.supported) {
+            capturedHdr = capture.id
+            try {
+                captureHdr(capture, frame.adjustments.hdrHeadroom) { color(gainMap = true) }
+            } finally {
+                GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+                GLES30.glViewport(0, 0, surfaceWidth, surfaceHeight)
+            }
+        }
         try {
             sampleHistogram(p, frame, bitmap, mapper, out.width, out.height)
         } finally {
             GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
         }
+    }
+
+    /**
+     * Reads back what was just drawn on the surface, draws the same frame once more as gain
+     * ([drawGain]) and hands the pair over as one bitmap with its gain map. Both are read bottom
+     * row first, as GL counts rows, so both are turned upright.
+     */
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    private fun captureHdr(capture: HdrCapture, headroom: Float, drawGain: () -> Unit) {
+        val w = surfaceWidth
+        val h = surfaceHeight
+        val pixels = ByteBuffer.allocateDirect(w * h * 4)
+        GLES30.glPixelStorei(GLES30.GL_PACK_ALIGNMENT, 1)
+        GLES30.glReadPixels(0, 0, w, h, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, pixels)
+        val picture = upright(pixels, w, h)
+
+        val target = hdrTarget?.takeIf { it.matches(w, h) } ?: run {
+            hdrTarget?.release()
+            RenderTarget(w, h, mipmap = false, halfFloat = false).also { hdrTarget = it }
+        }
+        target.bind()
+        GLES30.glClearColor(0f, 0f, 0f, 1f)
+        GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+        drawGain()
+        pixels.clear()
+        GLES30.glReadPixels(0, 0, w, h, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, pixels)
+        val gain = upright(pixels, w, h)
+        UltraHdr.attach(picture, gain, headroom)
+        mainThread.post { capture.onCaptured(capture.id, picture) }
+    }
+
+    private fun upright(pixels: ByteBuffer, w: Int, h: Int): Bitmap {
+        val raw = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        pixels.position(0)
+        raw.copyPixelsFromBuffer(pixels)
+        val flipped = Bitmap.createBitmap(raw, 0, 0, w, h, Matrix().apply { preScale(1f, -1f) }, false)
+        if (flipped !== raw) raw.recycle()
+        return flipped
     }
 
     private fun sampleHistogram(p: Pipeline, frame: PreviewFrame, bitmap: Bitmap, mapper: GeometryMapper, width: Int, height: Int) {

@@ -181,6 +181,7 @@ class BatchViewModel(app: Application) : AndroidViewModel(app) {
                     subjects = subjects, opaque = !render.format.alpha, inpaint = ObjectRemover.with(app),
                     lensCorrection = if (edit.correctLens) LensProfiles.read(app, uri) else null,
                     backdrop = backdrop, profileLut = profileLut,
+                    gainMap = render.writesUltraHdr,
                 ) {}
             }
         } finally {

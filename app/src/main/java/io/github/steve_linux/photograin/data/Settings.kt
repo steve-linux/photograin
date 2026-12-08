@@ -60,6 +60,7 @@ class SettingsStore private constructor(context: Context) {
                 keepMetadata = prefs.getBoolean(KEY_METADATA, d.export.keepMetadata),
                 dropped = prefs.getStringSet(KEY_DROPPED, null).orEmpty()
                     .mapNotNull { name -> MetadataGroup.entries.firstOrNull { it.name == name } }.toSet(),
+                ultraHdr = prefs.getBoolean(KEY_ULTRA_HDR, d.export.ultraHdr),
             ),
             theme = enumOf(prefs.getString(KEY_THEME, null), d.theme),
         )
@@ -77,6 +78,7 @@ class SettingsStore private constructor(context: Context) {
             .putString(KEY_PROFILE, s.export.colorProfile.name)
             .putBoolean(KEY_METADATA, s.export.keepMetadata)
             .putStringSet(KEY_DROPPED, s.export.dropped.map { it.name }.toSet())
+            .putBoolean(KEY_ULTRA_HDR, s.export.ultraHdr)
             .putString(KEY_THEME, s.theme.name)
             .apply()
     }
@@ -92,6 +94,7 @@ class SettingsStore private constructor(context: Context) {
         private const val KEY_PROFILE = "export_color_profile"
         private const val KEY_METADATA = "export_keep_metadata"
         private const val KEY_DROPPED = "export_dropped_metadata"
+        private const val KEY_ULTRA_HDR = "export_ultra_hdr"
         private const val KEY_THEME = "theme"
 
         @Volatile private var instance: SettingsStore? = null

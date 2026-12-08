@@ -263,6 +263,13 @@ uniform float uComposite;
 uniform bool uHistogramSample;
 uniform bool uShowClipping;
 uniform vec3 uBg;
+// HDR editing (see model/Hdr.kt): light above SDR white is kept, up to uHdrHeadroom stops, as a
+// gain over the SDR picture; uHdrLift lifts the brightest SDR areas into that range.
+uniform bool uHdrOn;
+uniform float uHdrHeadroom;
+uniform float uHdrLift;
+// 0 writes the SDR picture; 1 writes the gain map instead: stops of gain / uHdrHeadroom, in gray.
+uniform int uHdrOut;
 
 in vec2 vCoord;
 out vec4 oColor;
@@ -445,6 +452,23 @@ vec3 denoise(vec3 s) {
     vec3 o = mix(s, accL / wL, uLumaNr);
     float lo = dot(o, LUMA);
     return clamp(lo + mix(o - lo, accC / wC, uChromaNr), 0.0, 1.0);
+}
+
+// Stops of gain from the SDR picture to the HDR one at this pixel, set by process().
+float gHdrStops = 0.0;
+
+// Same as Hdr.shoulder: unchanged up to the knee, then rolls off into 1 instead of clipping.
+vec3 hdrShoulder(vec3 x) {
+    const float KNEE = 0.9;
+    vec3 rolled = KNEE + (1.0 - KNEE) * tanh((x - KNEE) / (1.0 - KNEE));
+    return mix(x, rolled, step(KNEE, x));
+}
+
+// Same as Hdr.stops.
+float hdrStops(float hdrLinear, float sdrLinear, float encodedLuma) {
+    float kept = max(0.0, log2(max(hdrLinear, 1e-5) / max(sdrLinear, 1e-5)));
+    float bright = smoothstep(0.55, 1.0, encodedLuma);
+    return clamp(kept + uHdrLift * uHdrHeadroom * bright * bright, 0.0, uHdrHeadroom);
 }
 
 // Same as ShaderParams.whiteBalanceGains.
@@ -723,7 +747,15 @@ vec3 process(vec3 s, vec2 pos) {
 
     float bp = -uBlacks * 0.15;
     float wp = 1.0 - uWhites * 0.2;
-    v = clamp((v - bp) / (wp - bp), 0.0, 1.0);
+    v = (v - bp) / (wp - bp);
+    if (uHdrOn) {
+        // What was pushed past white is kept as gain; the SDR picture rolls it off smoothly.
+        vec3 over = max(v, 0.0);
+        float hdrY = dot(toLinear(over), LUMA);
+        v = hdrShoulder(over);
+        gHdrStops = hdrStops(hdrY, dot(toLinear(v), LUMA), dot(v, LUMA));
+    }
+    v = clamp(v, 0.0, 1.0);
 
     if (uProfileOn) {
         vec3 pv = v;
@@ -827,6 +859,12 @@ void main() {
         rgb = mix(uCutoutFill.rgb, rgb, keep);
         keep = 1.0;
     }
+    if (uHdrOut == 1) {
+        // The gain map: only the edited photo gets brighter, never the original or what a cutout removes.
+        float gain = uHdrOn && !original ? gHdrStops / uHdrHeadroom * keep * src.a : 0.0;
+        oColor = vec4(vec3(gain), 1.0);
+        return;
+    }
     if (uShowMask >= 0) rgb = mix(rgb, vec3(1.0, 0.1, 0.1), 0.6 * maskWeight(uShowMask, pos, src.rgb));
     if (uOutConvert > 0.5) rgb = toOutput(rgb);
     if (uHistogramSample) {
@@ -839,6 +877,12 @@ void main() {
             float peak = max(rgb.r, max(rgb.g, rgb.b));
             // Match the end bins of an 8-bit RGB histogram.
             if (peak <= 0.5 / 255.0) rgb = vec3(0.15, 0.40, 1.0);
+            else if (uHdrOn) {
+                // HDR range: white is no longer the limit. Yellow to orange shows how far above SDR
+                // a pixel goes; red marks what reaches the end of the headroom.
+                if (gHdrStops >= uHdrHeadroom - 0.01) rgb = vec3(1.0, 0.13, 0.13);
+                else if (gHdrStops > 0.05) rgb = mix(rgb, mix(vec3(1.0, 0.92, 0.2), vec3(1.0, 0.5, 0.1), gHdrStops / uHdrHeadroom), 0.65);
+            }
             else if (peak >= 254.5 / 255.0) rgb = vec3(1.0, 0.13, 0.13);
         }
         // A transparent background shows as a checkerboard on screen.

@@ -648,6 +648,12 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     fun setMonochrome(mix: MonochromeMix) =
         updateLive { it.copy(adjustments = it.adjustments.copy(monochrome = mix)) }
 
+    /** Turns HDR editing on or off; its range and lift are kept for when it comes back on. */
+    fun setHdr(on: Boolean) {
+        updateLive { it.copy(adjustments = it.adjustments.copy(hdr = on)) }
+        commit()
+    }
+
     fun resetParam(spec: ParamSpec) {
         setParam(spec, spec.default)
         commit()
@@ -1958,6 +1964,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                                 it, image.base, edit, lut, render.maxLongEdge, render.colorProfile, render.upscale, render.format.deep,
                                 subjects = subjects, opaque = !render.format.alpha, inpaint = ObjectRemover.with(app),
                                 lensCorrection = image.lens, backdrop = backdrop, profileLut = profileLut,
+                                gainMap = render.writesUltraHdr,
                             ) { p ->
                                 _state.update { s -> s.copy(exportProgress = p) }
                             }

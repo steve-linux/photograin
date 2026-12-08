@@ -187,6 +187,8 @@ fun BatchScreen(viewModel: BatchViewModel, onClose: () -> Unit) {
         ExportDialog(
             initial = settings.export,
             sizeFor = { null },
+            // The recipes are not read here; the choice only matters for photos edited in HDR.
+            hdr = true,
             onDismiss = { showExport = false },
             onExport = { options ->
                 showExport = false
