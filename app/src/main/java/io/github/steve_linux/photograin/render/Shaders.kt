@@ -152,6 +152,12 @@ uniform vec3 uWb;
 // RAW white balance: linear working space to itself, as if developed with other multipliers.
 uniform bool uRawWbOn;
 uniform mat3 uRawWb;
+// Calibration: primaries' hue and saturation (linear matrix) and the green-magenta shadow tint
+// (linear gains at full strength in the shadows).
+uniform bool uCalibOn;
+uniform mat3 uCalib;
+uniform bool uShadowTintOn;
+uniform vec3 uShadowTint;
 // Profile: a 3D table applied before the tone controls, blended by uProfileAmount (0..2).
 uniform highp sampler3D uProfileLut;
 uniform bool uProfileOn;
@@ -698,6 +704,15 @@ vec3 process(vec3 s, vec2 pos) {
         float clipped = smoothstep(0.92, 1.0, min(c.r, min(c.g, c.b)));
         c = mix(max(uRawWb * c, 0.0), c, clipped);
         bl = max(uRawWb * bl, 0.0);
+    }
+
+    if (uCalibOn) {
+        c = max(uCalib * c, 0.0);
+        bl = max(uCalib * bl, 0.0);
+    }
+    if (uShadowTintOn) {
+        float shade = 1.0 - smoothstep(0.0, 0.5, toSrgb(vec3(dot(c, LUMA))).x);
+        c *= mix(vec3(1.0), uShadowTint, shade);
     }
 
     float gain = exp2(uExposure + la.x);

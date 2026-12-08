@@ -17,7 +17,7 @@ object EditedTools {
         return buildSet {
             if (sliders(ToolGroup.LIGHT) || !a.curves.isIdentity) add(ToolGroup.LIGHT)
             if (sliders(ToolGroup.COLOR) || !a.hsl.isIdentity || !a.colorGrade.isNeutral ||
-                a.monochrome != MonochromeMix() || a.pointColors.isNotEmpty() || !a.rawWhiteBalance.isAsShot
+                a.monochrome != MonochromeMix() || !a.calibration.isNeutral || a.pointColors.isNotEmpty() || !a.rawWhiteBalance.isAsShot
             ) add(ToolGroup.COLOR)
             if (sliders(ToolGroup.EFFECTS) || effectsSliders.any(::changed)) add(ToolGroup.EFFECTS)
             if (edit.frame != Frame() || edit.texts.isNotEmpty() || edit.shapes.isNotEmpty()) add(ToolGroup.DECOR)

@@ -6,6 +6,7 @@ import android.opengl.GLES30
 import io.github.steve_linux.photograin.math.Homography
 import io.github.steve_linux.photograin.model.Adjustments
 import io.github.steve_linux.photograin.model.Background
+import io.github.steve_linux.photograin.model.Calibration
 import io.github.steve_linux.photograin.model.CompoundRaster
 import io.github.steve_linux.photograin.model.BrushRaster
 import io.github.steve_linux.photograin.model.ColorProfile
@@ -215,6 +216,14 @@ internal class Pipeline {
         val rawWb = rawColor?.takeIf { working == it.developedIn }?.correction(adjustments.rawWhiteBalance)
         p.int("uRawWbOn", if (rawWb != null) 1 else 0)
         if (rawWb != null) p.mat3("uRawWb", Mat3.toGl(rawWb))
+        val calibration = adjustments.calibration
+        p.int("uCalibOn", if (calibration.primariesNeutral) 0 else 1)
+        if (!calibration.primariesNeutral) p.mat3("uCalib", Mat3.toGl(calibration.matrix(working.luma)))
+        p.int("uShadowTintOn", if (calibration.shadowTint == 0f) 0 else 1)
+        if (calibration.shadowTint != 0f) {
+            val g = Calibration.shadowTintGains(calibration.shadowTint, working.luma)
+            p.vec3("uShadowTint", g[0], g[1], g[2])
+        }
         // An imported profile comes from the caller's library; built-in ones are baked here.
         val profile = adjustments.profile
         val profileTable = if (!profile.isActive) null else if (profile.lutId != null) profileLut else Profiles.lut(profile.id)

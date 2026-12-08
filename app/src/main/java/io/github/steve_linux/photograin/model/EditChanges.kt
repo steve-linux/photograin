@@ -3,7 +3,7 @@ package io.github.steve_linux.photograin.model
 
 /** Describes the actual difference, including resets/paste, rather than guessing an action. */
 object EditChanges {
-    enum class Area { CURVES, HSL, POINT_COLOR, GRADING, MONOCHROME, LOOK, PROFILE, WHITE_BALANCE, GEOMETRY, MASKS, RETOUCH, FRAME, TEXT, SHAPES, OPTICS }
+    enum class Area { CURVES, HSL, POINT_COLOR, GRADING, MONOCHROME, CALIBRATION, LOOK, PROFILE, WHITE_BALANCE, GEOMETRY, MASKS, RETOUCH, FRAME, TEXT, SHAPES, OPTICS }
     data class Summary(val parameters: List<String>, val areas: List<Area>)
     fun between(before: EditState, after: EditState): Summary {
         val a = before.adjustments
@@ -14,6 +14,7 @@ object EditChanges {
             if (a.pointColors != b.pointColors) add(Area.POINT_COLOR)
             if (a.colorGrade != b.colorGrade) add(Area.GRADING)
             if (a.monochrome != b.monochrome) add(Area.MONOCHROME)
+            if (a.calibration != b.calibration) add(Area.CALIBRATION)
             if (a.look != b.look) add(Area.LOOK)
             if (a.profile != b.profile) add(Area.PROFILE)
             if (a.rawWhiteBalance != b.rawWhiteBalance) add(Area.WHITE_BALANCE)

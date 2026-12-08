@@ -43,6 +43,8 @@ data class Adjustments(
     val look: Look = Look(),
     val colorGrade: ColorGrade = ColorGrade(),
     val monochrome: MonochromeMix = MonochromeMix(),
+    /** Shadow tint and red, green and blue primaries, as Lightroom's Calibration panel. */
+    val calibration: Calibration = Calibration(),
     val sharpnessRadius: Float = 1f,
     val sharpnessMasking: Float = 0f,
     val texture: Float = 0f,

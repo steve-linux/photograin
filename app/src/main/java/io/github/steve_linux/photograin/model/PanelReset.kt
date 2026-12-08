@@ -26,6 +26,7 @@ object PanelReset {
                     hsl = defaults.hsl,
                     colorGrade = defaults.colorGrade,
                     monochrome = defaults.monochrome,
+                    calibration = defaults.calibration,
                     pointColors = defaults.pointColors,
                     rawWhiteBalance = defaults.rawWhiteBalance,
                 ),
