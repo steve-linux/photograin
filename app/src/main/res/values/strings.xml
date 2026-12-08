@@ -837,4 +837,50 @@
     <string name="msg_preset_mask_added">Mask added: fine-tune it in Retouch</string>
     <string name="mask_save_preset">Save as adaptive preset</string>
     <string name="mask_save_preset_hint">Only AI masks (subject, sky, people, landscape) and tone or color ranges adapt to other photos; brush strokes are not kept.</string>
+    <!-- Assisted culling -->
+    <string name="culling_title">Assisted culling</string>
+    <string name="culling_analyzing">Looking at the photos: %1$d of %2$d</string>
+    <string name="culling_needs_masks">Install the AI masks pack in Settings → AI models to check open eyes and focus on faces too.</string>
+    <string name="culling_filter_all">All groups</string>
+    <string name="culling_filter_duplicates">Duplicates</string>
+    <string name="culling_filter_similar">Similar</string>
+    <string name="culling_strict">Strict</string>
+    <string name="culling_normal">Normal</string>
+    <string name="culling_loose">Loose</string>
+    <string name="culling_waiting">Groups appear here as the photos are looked at.</string>
+    <string name="culling_none">No similar photos or duplicates here.</string>
+    <plurals name="culling_summary">
+        <item quantity="one">%1$d group: %2$d to keep, %3$d to let go. Tap a photo to keep it or let it go; hold to open it.</item>
+        <item quantity="other">%1$d groups: %2$d to keep, %3$d to let go. Tap a photo to keep it or let it go; hold to open it.</item>
+    </plurals>
+    <plurals name="culling_group_duplicates">
+        <item quantity="one">%1$d duplicate · %2$s</item>
+        <item quantity="other">%1$d duplicates · %2$s</item>
+    </plurals>
+    <plurals name="culling_group_similar">
+        <item quantity="one">%1$d similar photo · %2$s</item>
+        <item quantity="other">%1$d similar photos · %2$s</item>
+    </plurals>
+    <string name="culling_best">Best</string>
+    <string name="culling_kept">Kept</string>
+    <string name="culling_let_go">Let go</string>
+    <string name="culling_reason_sharpest">Sharpest</string>
+    <string name="culling_reason_eyes_open">Eyes open</string>
+    <string name="culling_reason_eyes_closed">Eyes closed</string>
+    <string name="culling_reason_blurry">Blurry</string>
+    <string name="culling_reason_exposure">Clipped light</string>
+    <string name="culling_reason_duplicate">Copy</string>
+    <string name="culling_flag">Flag picks and rejects</string>
+    <string name="culling_flagged">Done: %1$d picked, %2$d rejected.</string>
+    <string name="culling_trash">Move to trash</string>
+    <string name="culling_trash_go">Move</string>
+    <plurals name="culling_trash_confirm">
+        <item quantity="one">Move %1$d photo let go to the system trash? It can be restored from there for 30 days.</item>
+        <item quantity="other">Move %1$d photos let go to the system trash? They can be restored from there for 30 days.</item>
+    </plurals>
+    <plurals name="culling_trashed">
+        <item quantity="one">%1$d photo moved to the trash</item>
+        <item quantity="other">%1$d photos moved to the trash</item>
+    </plurals>
+    <string name="culling_trash_failed">These photos cannot be moved to the trash.</string>
 </resources>
