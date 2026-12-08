@@ -476,6 +476,7 @@ internal fun paramLabel(id: String): Int = when (id) {
     "clarity" -> R.string.param_clarity
     "dehaze" -> R.string.param_dehaze
     "blur" -> R.string.param_lens_blur
+    "noise" -> R.string.param_local_noise
     "aiDenoise" -> R.string.param_ai_denoise
     "noiseReduction" -> R.string.param_noise_reduction
     "colorNoiseReduction" -> R.string.param_color_noise_reduction

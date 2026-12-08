@@ -236,8 +236,12 @@ uniform mediump sampler2DArray uBrush;
 uniform vec4 uLocA[8];
 // Temperature, tint, saturation, clarity.
 uniform vec4 uLocB[8];
-// Texture and dehaze.
-uniform vec2 uLocEffects[8];
+// Whites, blacks, vibrance, sharpness (below 0 softens).
+uniform vec4 uLocC[8];
+// Texture, dehaze, noise, and 1 when the mask's curve applies.
+uniform vec4 uLocEffects[8];
+// One 256-texel row per mask index: its curves, as uCurve (see ShaderParams.maskCurvesLut).
+uniform sampler2D uLocCurves;
 // Lens blur, 0..1, of each mask; uLensBlurOn when any is above 0.
 uniform float uLocBlur[8];
 uniform bool uLensBlurOn;
@@ -422,10 +426,20 @@ vec3 applyCurves(vec3 v) {
         texture(uCurve, vec2(t.b, 0.5)).b);
 }
 
+// The same lookup in the row of mask [i] of uLocCurves.
+vec3 applyMaskCurves(vec3 v, int i) {
+    vec3 t = v * (255.0 / 256.0) + 0.5 / 256.0;
+    float row = (float(i) + 0.5) / 8.0;
+    return vec3(
+        texture(uLocCurves, vec2(t.r, row)).r,
+        texture(uLocCurves, vec2(t.g, row)).g,
+        texture(uLocCurves, vec2(t.b, row)).b);
+}
+
 // Edge-preserving luminance smoothing (5x5 bilateral) and chroma smoothing (5x5 Gaussian).
-vec3 denoise(vec3 s) {
+vec3 denoise(vec3 s, float lumaNr, float chromaNr) {
     float ls = dot(s, LUMA);
-    float sigmaR = 0.02 + 0.12 * uLumaNr;
+    float sigmaR = 0.02 + 0.12 * lumaNr;
     vec3 accL = vec3(0.0);
     float wL = 0.0;
     vec3 accC = vec3(0.0);
@@ -442,9 +456,24 @@ vec3 denoise(vec3 s) {
             wC += ws;
         }
     }
-    vec3 o = mix(s, accL / wL, uLumaNr);
+    vec3 o = mix(s, accL / wL, lumaNr);
     float lo = dot(o, LUMA);
-    return clamp(lo + mix(o - lo, accC / wC, uChromaNr), 0.0, 1.0);
+    return clamp(lo + mix(o - lo, accC / wC, chromaNr), 0.0, 1.0);
+}
+
+// Gaussian 5x5 blur scaled with the output, so a mask softens alike in preview and export.
+vec3 soften(vec3 s) {
+    vec2 r = uGeoTexel * max(1.0, 0.001 * uLongEdgePx);
+    vec3 acc = vec3(0.0);
+    float total = 0.0;
+    for (int y = -2; y <= 2; y++) {
+        for (int x = -2; x <= 2; x++) {
+            float w = exp(-float(x * x + y * y) / 4.5);
+            acc += w * texture(uGeo, vCoord + vec2(float(x), float(y)) * r).rgb;
+            total += w;
+        }
+    }
+    return acc / total;
 }
 
 // Same as ShaderParams.whiteBalanceGains.
@@ -568,7 +597,7 @@ vec3 lensBlur(vec3 s, float radius) {
 }
 
 // Unsharp mask on encoded RGB. The masking slider rejects weak luminance gradients.
-vec3 sharpen(vec3 source) {
+vec3 sharpen(vec3 source, float amount) {
     vec2 radius = uGeoTexel * uSharpnessRadius;
     vec3 left = texture(uGeo, vCoord - vec2(radius.x, 0.0)).rgb;
     vec3 right = texture(uGeo, vCoord + vec2(radius.x, 0.0)).rgb;
@@ -583,7 +612,7 @@ vec3 sharpen(vec3 source) {
         float cutoff = 0.10 * uSharpnessMasking;
         weight = mix(1.0, smoothstep(cutoff, 2.0 * cutoff, edge), min(1.0, 4.0 * uSharpnessMasking));
     }
-    return clamp(source + detail * uSharpness * 1.5 * weight, 0.0, 1.0);
+    return clamp(source + detail * amount * 1.5 * weight, 0.0, 1.0);
 }
 
 // Binomial 3x3 smoothing at two scales. Subtracting the two responses isolates
@@ -668,13 +697,18 @@ vec3 process(vec3 s, vec2 pos) {
     if (uDefringe) s = defringe(s);
     vec4 la = vec4(0.0);
     vec4 lb = vec4(0.0);
-    vec2 effects = vec2(0.0);
+    vec4 lc = vec4(0.0);
+    vec4 effects = vec4(0.0);
+    // Strength of each mask whose curve applies, kept for the curves step.
+    float curveWeight[8] = float[8](0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
     for (int i = 0; i < 8; i++) {
         if (i >= uMaskCount) break;
         float w = maskWeight(i, pos, s);
         la += w * uLocA[i];
         lb += w * uLocB[i];
-        effects += w * uLocEffects[i];
+        lc += w * uLocC[i];
+        effects += w * vec4(uLocEffects[i].xyz, 0.0);
+        if (uLocEffects[i].w > 0.5) curveWeight[i] = w;
     }
     float textureAmount = clamp(uTextureAmount + effects.x, -1.0, 1.0);
     float dehaze = clamp(uDehaze + effects.y, -1.0, 1.0);
@@ -684,11 +718,15 @@ vec3 process(vec3 s, vec2 pos) {
 
     // Defocused areas have no detail left to clean up or bring out.
     textureDelta *= 1.0 - gDefocus;
-    if ((uLumaNr > 0.0 || uChromaNr > 0.0) && gDefocus < 1.0) {
-        s = mix(denoise(s), s, gDefocus);
+    float lumaNr = clamp(uLumaNr + effects.z, 0.0, 1.0);
+    float chromaNr = clamp(uChromaNr + 0.5 * effects.z, 0.0, 1.0);
+    if ((lumaNr > 0.0 || chromaNr > 0.0) && gDefocus < 1.0) {
+        s = mix(denoise(s, lumaNr, chromaNr), s, gDefocus);
     }
 
-    if (uSharpness > 0.0 && gDefocus < 1.0) s = mix(sharpen(s), s, gDefocus);
+    float sharpness = clamp(uSharpness + lc.w, -1.0, 1.0);
+    if (sharpness > 0.0 && gDefocus < 1.0) s = mix(sharpen(s, sharpness), s, gDefocus);
+    else if (sharpness < 0.0 && gDefocus < 1.0) s = mix(s, soften(s), -sharpness * (1.0 - gDefocus));
 
     vec3 c = toLinear(s);
     vec3 bl = toLinear(texture(uBlur, vCoord).rgb);
@@ -721,8 +759,8 @@ vec3 process(vec3 s, vec2 pos) {
         v = mix(v, vec3(0.85), -dehaze * 0.5);
     }
 
-    float bp = -uBlacks * 0.15;
-    float wp = 1.0 - uWhites * 0.2;
+    float bp = -(uBlacks + lc.y) * 0.15;
+    float wp = 1.0 - (uWhites + lc.x) * 0.2;
     v = clamp((v - bp) / (wp - bp), 0.0, 1.0);
 
     if (uProfileOn) {
@@ -753,9 +791,14 @@ vec3 process(vec3 s, vec2 pos) {
         v = applyCurves(clamp(v, 0.0, 1.0));
     }
 
+    for (int i = 0; i < 8; i++) {
+        if (i >= uMaskCount) break;
+        if (curveWeight[i] > 0.0) v = mix(v, applyMaskCurves(clamp(v, 0.0, 1.0), i), curveWeight[i]);
+    }
+
     float y = dot(v, LUMA);
     float sat = max(v.r, max(v.g, v.b)) - min(v.r, min(v.g, v.b));
-    v = mix(vec3(y), v, 1.0 + uVibrance * (1.0 - sat) * 1.2);
+    v = mix(vec3(y), v, 1.0 + (uVibrance + lc.z) * (1.0 - sat) * 1.2);
     v = mix(vec3(y), v, max(0.0, 1.0 + uSaturation + lb.z));
 
     if (uHslOn > 0.5) {

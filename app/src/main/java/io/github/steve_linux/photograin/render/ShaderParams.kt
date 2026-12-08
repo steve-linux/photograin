@@ -5,6 +5,7 @@ import io.github.steve_linux.photograin.math.Affine
 import io.github.steve_linux.photograin.model.Adjustments
 import io.github.steve_linux.photograin.model.Background
 import io.github.steve_linux.photograin.model.ColorProfile
+import io.github.steve_linux.photograin.model.Curves
 import io.github.steve_linux.photograin.model.HslBand
 import io.github.steve_linux.photograin.model.LocalAdjustment
 import io.github.steve_linux.photograin.model.MaskRange
@@ -132,9 +133,12 @@ object ShaderParams {
         val range: FloatArray,
         val locA: FloatArray,
         val locB: FloatArray,
+        /** Per mask: texture, dehaze, noise, and 1 when its curve applies. */
         val effects: FloatArray,
         /** Lens blur of each mask, 0..1. */
         val blur: FloatArray,
+        /** Per mask: whites, blacks, vibrance, sharpness. */
+        val locC: FloatArray = FloatArray(LocalAdjustment.MAX * 4),
     ) {
         /** Whether any mask defocuses the photo, so the shader runs the lens blur. */
         val lensBlur: Boolean get() = blur.any { it > 0f }
@@ -147,8 +151,9 @@ object ShaderParams {
         val range = FloatArray(LocalAdjustment.MAX * 4)
         val locA = FloatArray(LocalAdjustment.MAX * 4)
         val locB = FloatArray(LocalAdjustment.MAX * 4)
-        val effects = FloatArray(LocalAdjustment.MAX * 2)
+        val effects = FloatArray(LocalAdjustment.MAX * 4)
         val blur = FloatArray(LocalAdjustment.MAX)
+        val locC = FloatArray(LocalAdjustment.MAX * 4)
         for (i in 0 until n) {
             val l = masks[i]
             val m = l.mask
@@ -184,11 +189,29 @@ object ShaderParams {
             if (!l.enabled) continue
             locA[k] = l.exposure; locA[k + 1] = l.contrast; locA[k + 2] = l.highlights; locA[k + 3] = l.shadows
             locB[k] = l.temperature; locB[k + 1] = l.tint; locB[k + 2] = l.saturation; locB[k + 3] = l.clarity
-            effects[i * 2] = l.texture
-            effects[i * 2 + 1] = l.dehaze
+            locC[k] = l.whites; locC[k + 1] = l.blacks; locC[k + 2] = l.vibrance; locC[k + 3] = l.sharpness
+            effects[k] = l.texture
+            effects[k + 1] = l.dehaze
+            effects[k + 2] = l.noise
+            effects[k + 3] = if (l.curves.isIdentity) 0f else 1f
             blur[i] = l.blur.coerceIn(0f, 1f)
         }
-        return MaskUniforms(n, geo, opt, range, locA, locB, effects, blur)
+        return MaskUniforms(n, geo, opt, range, locA, locB, effects, blur, locC)
+    }
+
+    /**
+     * The curves of the first [LocalAdjustment.MAX] masks as a 256x8 RGBA8 lookup, one row per
+     * mask index (see Curves.toLut); rows of masks without a curve stay identity.
+     */
+    fun maskCurvesLut(masks: List<LocalAdjustment>): ByteArray {
+        val out = ByteArray(256 * 4 * LocalAdjustment.MAX)
+        val identity = Curves().toLut()
+        for (i in 0 until LocalAdjustment.MAX) {
+            val curves = masks.getOrNull(i)?.curves
+            val row = if (curves == null || curves.isIdentity) identity else curves.toLut()
+            row.copyInto(out, i * 256 * 4)
+        }
+        return out
     }
 
     /**
