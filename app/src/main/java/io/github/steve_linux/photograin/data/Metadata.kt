@@ -59,6 +59,8 @@ enum class MetadataGroup(@param:StringRes val label: Int, val tags: List<String>
             ExifInterface.TAG_GPS_DATESTAMP,
         ),
     ),
+    /** The rating, reject flag and color label given in Photograin, written as XMP. */
+    RATING(R.string.metadata_rating, emptyList()),
 }
 
 /** One line of the photo's information: what it is and its value, ready to show. */

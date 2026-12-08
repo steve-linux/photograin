@@ -14,6 +14,7 @@ object TiffWriter {
     /** One IFD entry. [data] holds the values little-endian; [sub] is the IFD a pointer tag leads to. */
     internal class Entry(val tag: Int, val type: Int, val count: Int, val data: ByteArray, val sub: List<Entry>? = null)
 
+    private const val BYTE = 1
     private const val SHORT = 3
     private const val LONG = 4
     private const val ASCII = 2
@@ -43,6 +44,8 @@ object TiffWriter {
         icc: ByteArray?,
         exif: ByteArray?,
         software: String,
+        /** An XMP packet for the main IFD (tag 700), where TIFF readers look for ratings and labels. */
+        xmp: ByteArray? = null,
         row: (y: Int, samples: ShortArray) -> Unit,
     ) {
         require(width > 0 && height > 0)
@@ -101,6 +104,7 @@ object TiffWriter {
             entries += ascii(305, software)
             entries += shorts(317, 2)
             if (icc != null) entries += Entry(34675, UNDEFINED, icc.size, icc)
+            if (xmp != null) entries += Entry(700, BYTE, xmp.size, xmp)
             exif?.let { runCatching { exifEntries(it) }.getOrNull() }?.let { entries += it }
 
             val start = raf.filePointer

@@ -89,12 +89,31 @@ object ExportWriter {
                 check(bitmap.compress(compressFormat(options.format), options.quality, out)) { "Encoding failed" }
             }
             runCatching { copyMetadata(context, original, tmp, options) }
+            runCatching { xmpPacket(context, original, options)?.let { addXmp(tmp, options.format, it) } }
             val out = context.contentResolver.openOutputStream(destination, "wt")
                 ?: throw IOException("Cannot write $destination")
             out.use { stream -> tmp.inputStream().use { it.copyTo(stream) } }
         } finally {
             tmp.delete()
         }
+    }
+
+    /** The photo's rating, reject flag and color label as XMP, if the export keeps them and it has any. */
+    private fun xmpPacket(context: Context, original: Uri, options: ExportOptions): String? {
+        if (MetadataGroup.RATING !in options.keptGroups) return null
+        val preferences = Preferences(context)
+        return XmpRating.packet(preferences.rating(original), preferences.flag(original), preferences.label(original))
+    }
+
+    private fun addXmp(file: File, format: ExportFormat, packet: String) {
+        val bytes = file.readBytes()
+        val withXmp = when (format) {
+            ExportFormat.JPEG -> XmpRating.intoJpeg(bytes, packet)
+            ExportFormat.PNG -> XmpRating.intoPng(bytes, packet)
+            ExportFormat.WEBP -> XmpRating.intoWebp(bytes, packet)
+            else -> return
+        }
+        file.writeBytes(withXmp)
     }
 
     private fun copyMetadata(context: Context, original: Uri, file: File, options: ExportOptions) {
@@ -120,6 +139,7 @@ object ExportWriter {
      */
     private fun writeTiff(context: Context, bitmap: Bitmap, original: Uri, destination: Uri, options: ExportOptions) {
         val exif = runCatching { exifPayload(context, original, options) }.getOrNull()
+        val xmp = runCatching { xmpPacket(context, original, options) }.getOrNull()?.toByteArray(Charsets.UTF_8)
         val icc = bitmap.colorSpace?.let(::iccProfile)
         val w = bitmap.width
         val deep = bitmap.config == Bitmap.Config.RGBA_F16
@@ -131,7 +151,7 @@ object ExportWriter {
         var halves = buffer.asShortBuffer()
         val tmp = File.createTempFile("export", ".tif", context.cacheDir)
         try {
-            TiffWriter.write(tmp, w, bitmap.height, icc, exif, "Photograin") { y, samples ->
+            TiffWriter.write(tmp, w, bitmap.height, icc, exif, "Photograin", xmp) { y, samples ->
                 if (bandTop < 0 || y >= bandTop + bandRows) {
                     bandTop = y
                     bandRows = minOf(band, bitmap.height - y)

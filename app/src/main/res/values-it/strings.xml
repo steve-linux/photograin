@@ -189,6 +189,7 @@
     <string name="metadata_settings">Impostazioni di scatto</string>
     <string name="metadata_author">Autore</string>
     <string name="metadata_location">Posizione</string>
+    <string name="metadata_rating">Valutazione ed etichetta</string>
     <string name="metadata_taken">Scattata il</string>
     <string name="metadata_camera_model">Modello</string>
     <string name="metadata_lens">Obiettivo</string>
@@ -641,6 +642,19 @@
     <string name="photo_flag">Contrassegno</string>
     <string name="photo_flag_pick">Scelta</string>
     <string name="photo_flag_reject">Scartata</string>
+    <string name="photo_label">Etichetta colore</string>
+    <string name="photo_label_none">Nessuna etichetta</string>
+    <string name="photo_label_red">Rosso</string>
+    <string name="photo_label_yellow">Giallo</string>
+    <string name="photo_label_green">Verde</string>
+    <string name="photo_label_blue">Blu</string>
+    <string name="photo_label_purple">Viola</string>
+    <string name="library_label_all">Tutte le etichette</string>
+    <string name="library_label_none">Senza etichetta</string>
+    <plurals name="library_label_count">
+        <item quantity="one">%d etichetta</item>
+        <item quantity="other">%d etichette</item>
+    </plurals>
     <string name="library_flag_all">Tutti i contrassegni</string>
     <string name="library_flag_picked">Scelte</string>
     <string name="library_flag_unflagged">Senza contrassegno</string>

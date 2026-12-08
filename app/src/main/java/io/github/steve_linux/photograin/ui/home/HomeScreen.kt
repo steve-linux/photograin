@@ -13,6 +13,8 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import androidx.compose.material.icons.automirrored.outlined.Label
+import androidx.compose.material3.Checkbox
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
@@ -569,6 +571,9 @@ private fun LibraryTab(
     var sort by rememberSaveable { mutableStateOf(PhotoLibraryQuery.Sort.RECENT) }
     var status by rememberSaveable { mutableStateOf(PhotoLibraryQuery.Status.ALL) }
     var flagFilter by rememberSaveable { mutableStateOf(PhotoLibraryQuery.FlagFilter.ALL) }
+    // Kept as the filter's bit mask, which survives a restart of the activity as a plain number.
+    var labelMask by rememberSaveable { mutableIntStateOf(0) }
+    val labelFilter = PhotoLibraryQuery.LabelFilter(labelMask)
     val context = LocalContext.current
     val catalogStore = remember { CatalogStore.get(context) }
     val catalog by catalogStore.state.collectAsStateWithLifecycle()
@@ -601,21 +606,26 @@ private fun LibraryTab(
         val preferences = Preferences(context)
         sources.associateWith(preferences::flag)
     }
+    val labels = remember(context, sources) {
+        val preferences = Preferences(context)
+        sources.associateWith(preferences::label)
+    }
     val contentTerms = rememberContentTerms()
     val entries = loadedEntries.orEmpty()
     val versionNames = entries.map { it.version.name ?: stringResource(R.string.version_number, it.version.id) }
-    val metadata = remember(entries, ratings, flags, versionNames, catalog) {
+    val metadata = remember(entries, ratings, flags, labels, versionNames, catalog) {
         entries.mapIndexed { i, entry ->
             PhotoLibraryQuery.Entry(
                 entry.key, entry.name, versionNames[i], ratings[entry.uri] ?: 0, entry.edited,
                 flags[entry.uri] ?: PhotoLibraryQuery.Flag.NONE,
                 catalog.searchText(CatalogStore.keyOf(entry.uri), entry.uri.toString(), contentTerms),
+                labels[entry.uri] ?: PhotoLibraryQuery.ColorLabel.NONE,
             )
         }
     }
-    val visible = remember(entries, metadata, query, minimumRating, status, sort, flagFilter) {
+    val visible = remember(entries, metadata, query, minimumRating, status, sort, flagFilter, labelMask) {
         val byKey = entries.associateBy { it.key }
-        PhotoLibraryQuery.apply(metadata, query, minimumRating, status, sort, flagFilter).map { byKey.getValue(it.key) }
+        PhotoLibraryQuery.apply(metadata, query, minimumRating, status, sort, flagFilter, labelFilter).map { byKey.getValue(it.key) }
     }
     // Three photos a row to start, like Lightroom; two fingers change it.
     val columns = rememberSaveable { mutableIntStateOf(3) }
@@ -657,15 +667,18 @@ private fun LibraryTab(
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     LibraryStatusFilter(status) { status = it }
                     LibraryFlagFilter(flagFilter) { flagFilter = it }
+                    LibraryLabelFilter(labelFilter) { labelMask = it.mask }
                     LibrarySortFilter(sort) { sort = it }
                     if (query.isNotBlank() || minimumRating > 0 || status != PhotoLibraryQuery.Status.ALL ||
-                        sort != PhotoLibraryQuery.Sort.RECENT || flagFilter != PhotoLibraryQuery.FlagFilter.ALL
+                        sort != PhotoLibraryQuery.Sort.RECENT || flagFilter != PhotoLibraryQuery.FlagFilter.ALL ||
+                        !labelFilter.isAll
                     ) {
                         TextButton(onClick = {
                             query = ""
                             status = PhotoLibraryQuery.Status.ALL
                             sort = PhotoLibraryQuery.Sort.RECENT
                             flagFilter = PhotoLibraryQuery.FlagFilter.ALL
+                            labelMask = 0
                             onMinimumRating(0)
                         }) {
                             Text(stringResource(R.string.library_reset_filters))
@@ -689,17 +702,18 @@ private fun LibraryTab(
         } else if (comparing) {
             item(span = { GridItemSpan(maxLineSpan) }) { CompareHeader() }
             items(visible, key = { "compare ${it.key}" }, span = { GridItemSpan(maxLineSpan) }) { entry ->
-                CompareRow(entry, ratings[entry.uri] ?: 0) { onOpen(entry.uri, entry.version.id) }
+                CompareRow(entry, ratings[entry.uri] ?: 0, labels[entry.uri] ?: PhotoLibraryQuery.ColorLabel.NONE) { onOpen(entry.uri, entry.version.id) }
             }
         } else {
             items(visible, key = { it.key }) { entry ->
                 val stars = ratings[entry.uri] ?: 0
                 val flag = flags[entry.uri] ?: PhotoLibraryQuery.Flag.NONE
+                val label = labels[entry.uri] ?: PhotoLibraryQuery.ColorLabel.NONE
                 Column {
                     if (entry.count > 1) {
-                        VersionTile(entry, stars, flag) { onOpen(entry.uri, entry.version.id) }
+                        VersionTile(entry, stars, flag, label) { onOpen(entry.uri, entry.version.id) }
                     } else {
-                        RecentThumbnail(entry.uri, onClick = { onOpen(entry.uri, 1) }, modifier = Modifier, rating = stars, flag = flag)
+                        RecentThumbnail(entry.uri, onClick = { onOpen(entry.uri, 1) }, modifier = Modifier, rating = stars, flag = flag, label = label)
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(entry.name, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -750,15 +764,21 @@ private fun RatingFilter(minimumRating: Int, onMinimumRating: (Int) -> Unit) {
 }
 
 @Composable
-private fun RatingBadge(rating: Int, modifier: Modifier = Modifier, flag: PhotoLibraryQuery.Flag = PhotoLibraryQuery.Flag.NONE) {
-    if (rating == 0 && flag == PhotoLibraryQuery.Flag.NONE) return
+private fun RatingBadge(
+    rating: Int,
+    modifier: Modifier = Modifier,
+    flag: PhotoLibraryQuery.Flag = PhotoLibraryQuery.Flag.NONE,
+    label: PhotoLibraryQuery.ColorLabel = PhotoLibraryQuery.ColorLabel.NONE,
+) {
+    if (rating == 0 && flag == PhotoLibraryQuery.Flag.NONE && label == PhotoLibraryQuery.ColorLabel.NONE) return
     val stars = if (rating == 0) "" else pluralStringResource(R.plurals.photo_rating_stars, rating, rating)
     val flagged = when (flag) {
         PhotoLibraryQuery.Flag.NONE -> ""
         PhotoLibraryQuery.Flag.PICK -> stringResource(R.string.photo_flag_pick)
         PhotoLibraryQuery.Flag.REJECT -> stringResource(R.string.photo_flag_reject)
     }
-    val description = listOf(flagged, stars).filter { it.isNotEmpty() }.joinToString(", ")
+    val labelled = if (label == PhotoLibraryQuery.ColorLabel.NONE) "" else stringResource(colorLabelName(label))
+    val description = listOf(labelled, flagged, stars).filter { it.isNotEmpty() }.joinToString(", ")
     Row(
         modifier.clip(RoundedCornerShape(4.dp))
             .background(MaterialTheme.colorScheme.surface)
@@ -767,6 +787,7 @@ private fun RatingBadge(rating: Int, modifier: Modifier = Modifier, flag: PhotoL
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
+        if (label != PhotoLibraryQuery.ColorLabel.NONE) ColorLabelDot(label, 10.dp)
         when (flag) {
             PhotoLibraryQuery.Flag.PICK ->
                 Icon(Icons.Filled.Flag, contentDescription = null, modifier = Modifier.size(12.dp), tint = MaterialTheme.colorScheme.primary)
@@ -832,6 +853,7 @@ internal fun RecentThumbnail(
     modifier: Modifier = Modifier.clip(RoundedCornerShape(8.dp)),
     rating: Int = 0,
     flag: PhotoLibraryQuery.Flag = PhotoLibraryQuery.Flag.NONE,
+    label: PhotoLibraryQuery.ColorLabel = PhotoLibraryQuery.ColorLabel.NONE,
 ) {
     val context = LocalContext.current
     // The edited photo, as Lightroom shows it; the original until that is ready or without edits.
@@ -854,7 +876,7 @@ internal fun RecentThumbnail(
                 modifier = Modifier.fillMaxSize(),
             )
         }
-        RatingBadge(rating, Modifier.align(Alignment.TopEnd).padding(4.dp), flag)
+        RatingBadge(rating, Modifier.align(Alignment.TopEnd).padding(4.dp), flag, label)
     }
 }
 
@@ -865,7 +887,13 @@ private data class HomeEntry(val uri: Uri, val version: RecipeVersion, val count
 
 /** A version of a photo with several: its own edit, and its name in a corner. */
 @Composable
-private fun VersionTile(entry: HomeEntry, rating: Int, flag: PhotoLibraryQuery.Flag, onClick: () -> Unit) {
+private fun VersionTile(
+    entry: HomeEntry,
+    rating: Int,
+    flag: PhotoLibraryQuery.Flag,
+    label: PhotoLibraryQuery.ColorLabel,
+    onClick: () -> Unit,
+) {
     val context = LocalContext.current
     val thumb: Bitmap? by produceState<Bitmap?>(null, entry.uri, entry.version.id) {
         value = EditedThumbnails.load(context, entry.uri, 384, entry.version.id)
@@ -887,7 +915,7 @@ private fun VersionTile(entry: HomeEntry, rating: Int, flag: PhotoLibraryQuery.F
             )
         }
         VersionBadge(entry.version, Modifier.align(Alignment.BottomStart).padding(4.dp))
-        RatingBadge(rating, Modifier.align(Alignment.TopEnd).padding(4.dp), flag)
+        RatingBadge(rating, Modifier.align(Alignment.TopEnd).padding(4.dp), flag, label)
     }
 }
 
@@ -923,7 +951,7 @@ private fun CompareHeader() {
 
 /** The original and the edited photo side by side, whole, so the change is easy to judge. */
 @Composable
-private fun CompareRow(entry: HomeEntry, rating: Int, onClick: () -> Unit) {
+private fun CompareRow(entry: HomeEntry, rating: Int, label: PhotoLibraryQuery.ColorLabel, onClick: () -> Unit) {
     val context = LocalContext.current
     val uri = entry.uri
     val original: Bitmap? by produceState<Bitmap?>(null, uri) {
@@ -955,7 +983,7 @@ private fun CompareRow(entry: HomeEntry, rating: Int, onClick: () -> Unit) {
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
-                if (index == 1) RatingBadge(rating, Modifier.align(Alignment.TopEnd).padding(4.dp))
+                if (index == 1) RatingBadge(rating, Modifier.align(Alignment.TopEnd).padding(4.dp), label = label)
                 if (entry.count > 1 && bitmap != null && bitmap !== original) {
                     VersionBadge(entry.version, Modifier.align(Alignment.BottomStart).padding(4.dp))
                 }
@@ -1002,6 +1030,57 @@ private fun LibraryFlagFilter(value: PhotoLibraryQuery.FlagFilter, onSelect: (Ph
         DropdownMenu(open, { open = false }) {
             PhotoLibraryQuery.FlagFilter.entries.forEach { filter ->
                 DropdownMenuItem(text = { Text(stringResource(label(filter))) }, onClick = { onSelect(filter); open = false })
+            }
+        }
+    }
+}
+
+/**
+ * Lightroom's label filter: any number of colors, plus photos without a label. A photo shows
+ * when its label is one of those ticked; with none ticked every photo shows.
+ */
+@Composable
+private fun LibraryLabelFilter(value: PhotoLibraryQuery.LabelFilter, onChange: (PhotoLibraryQuery.LabelFilter) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val chosen = PhotoLibraryQuery.ColorLabel.entries.filter { it in value }
+    Box {
+        FilterChip(
+            !value.isAll, { open = true },
+            label = {
+                Text(
+                    when (chosen.size) {
+                        0 -> stringResource(R.string.library_label_all)
+                        1 -> stringResource(colorLabelName(chosen[0]))
+                        else -> pluralStringResource(R.plurals.library_label_count, chosen.size, chosen.size)
+                    },
+                )
+            },
+            leadingIcon = {
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    val dots = chosen.filter { it != PhotoLibraryQuery.ColorLabel.NONE }
+                    if (dots.isEmpty()) {
+                        Icon(Icons.AutoMirrored.Outlined.Label, contentDescription = null, Modifier.size(18.dp))
+                    } else {
+                        dots.take(3).forEach { ColorLabelDot(it, 12.dp) }
+                    }
+                }
+            },
+        )
+        DropdownMenu(open, { open = false }) {
+            // The menu stays open, so several colors can be ticked in one go.
+            for (label in PhotoLibraryQuery.ColorLabel.entries.drop(1) + PhotoLibraryQuery.ColorLabel.NONE) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(if (label == PhotoLibraryQuery.ColorLabel.NONE) R.string.library_label_none else colorLabelName(label))) },
+                    leadingIcon = { Checkbox(checked = label in value, onCheckedChange = null) },
+                    trailingIcon = { if (label != PhotoLibraryQuery.ColorLabel.NONE) ColorLabelDot(label, 14.dp) },
+                    onClick = { onChange(value.toggled(label)) },
+                )
+            }
+            if (!value.isAll) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.library_label_all)) },
+                    onClick = { onChange(PhotoLibraryQuery.LabelFilter.ALL); open = false },
+                )
             }
         }
     }

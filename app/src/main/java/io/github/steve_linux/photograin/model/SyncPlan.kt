@@ -6,7 +6,7 @@ import java.security.MessageDigest
 import java.util.Locale
 
 /**
- * One photo's edits, rating, flag and keywords as they travel through the sync folder. A photo
+ * One photo's edits, rating, flag, color label and keywords as they travel through the sync folder. A photo
  * is known by [fingerprint], its file name and size, so the same photo on another phone, which
  * has another content URI there, still finds its edits.
  */
@@ -19,6 +19,7 @@ data class SyncedPhoto(
     val rating: Int = 0,
     val flag: PhotoLibraryQuery.Flag = PhotoLibraryQuery.Flag.NONE,
     val keywords: List<String> = emptyList(),
+    val label: PhotoLibraryQuery.ColorLabel = PhotoLibraryQuery.ColorLabel.NONE,
 ) {
     /** Both sides changed: every edit of both is kept, each once, and keywords are joined. */
     fun mergedWith(other: SyncedPhoto): SyncedPhoto {
@@ -29,6 +30,7 @@ data class SyncedPhoto(
             rating = if (rating != 0) rating else other.rating,
             flag = if (flag != PhotoLibraryQuery.Flag.NONE) flag else other.flag,
             keywords = Catalog.cleanKeywords(keywords + other.keywords),
+            label = if (label != PhotoLibraryQuery.ColorLabel.NONE) label else other.label,
         )
     }
 }
