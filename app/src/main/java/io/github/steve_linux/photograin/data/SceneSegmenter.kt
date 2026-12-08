@@ -156,6 +156,22 @@ object SceneSegmenter {
         return pixels
     }
 
+    /**
+     * Loads another model of the same kind (one RGBA square in, float tensors out; see
+     * scene.h), for [FaceRecognizer]. [mean] and [deviation] apply to every channel of v / 255.
+     * Returns a handle for [runModel] and [freeModel].
+     */
+    internal fun loadModel(param: String, bin: String, size: Int, mean: Float, deviation: Float, outputs: Int): Long {
+        if (!loaded) throw IOException("AI models are not available on this device")
+        return nativeLoad(param, bin, size, FloatArray(3) { mean }, FloatArray(3) { deviation }, outputs)
+    }
+
+    /** The outputs of the model [handle] for the ARGB_8888 square [input]. */
+    internal fun runModel(handle: Long, input: Bitmap): Array<FloatArray> =
+        nativeRun(handle, input) ?: throw IOException("The model failed")
+
+    internal fun freeModel(handle: Long) = nativeFree(handle)
+
     @JvmStatic private external fun nativeLoad(
         param: String, model: String, size: Int, mean: FloatArray, deviation: FloatArray, outputs: Int,
     ): Long

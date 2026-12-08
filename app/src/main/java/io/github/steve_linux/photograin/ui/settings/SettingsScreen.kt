@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -34,6 +35,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -58,6 +60,9 @@ import io.github.steve_linux.photograin.data.Sync
 import android.text.format.DateUtils
 import io.github.steve_linux.photograin.data.ExportDestination
 import io.github.steve_linux.photograin.data.FileNaming
+import io.github.steve_linux.photograin.data.FaceIndexer
+import io.github.steve_linux.photograin.data.FaceRecognizer
+import io.github.steve_linux.photograin.data.FaceStore
 import io.github.steve_linux.photograin.data.ModelPacks
 import io.github.steve_linux.photograin.data.SaveLocation
 import io.github.steve_linux.photograin.data.SettingsStore
@@ -92,6 +97,8 @@ private val LIBRARIES = listOf(
     "SCUNet (AI noise reduction), model pack" to "Apache-2.0",
     "MediaPipe Selfie Multiclass and Face Landmarker (Google), AI masks pack" to "Apache-2.0",
     "DeepLab v3+ MobileNetV2 ADE20K (TensorFlow Model Garden), AI masks pack" to "Apache-2.0",
+    "YuNet (Shiqi Yu, OpenCV Model Zoo), faces pack" to "MIT",
+    "SFace (Yaoyao Zhong, OpenCV Model Zoo), faces pack" to "Apache-2.0",
     "AndroidX, Jetpack Compose, Material" to "Apache-2.0",
     "Kotlin, kotlinx.coroutines, kotlinx.serialization" to "Apache-2.0",
     "Source Sans 3" to "SIL Open Font License 1.1",
@@ -224,6 +231,8 @@ fun SettingsScreen(onClose: () -> Unit, onShowTips: () -> Unit) {
 
             ModelsSection()
 
+            PeopleSection()
+
             SyncSection()
 
             Section(R.string.settings_about)
@@ -314,6 +323,7 @@ private fun ModelsSection() {
         val (title, description) = when (pack) {
             ModelPack.DENOISE -> R.string.settings_model_denoise to R.string.settings_model_denoise_desc
             ModelPack.MASKS -> R.string.settings_model_masks to R.string.settings_model_masks_desc
+            ModelPack.FACES -> R.string.settings_model_faces to R.string.settings_model_faces_desc
             else -> R.string.settings_model_isnet to R.string.settings_model_isnet_desc
         }
         InfoRow(
@@ -359,6 +369,104 @@ private fun ModelsSection() {
             style = MaterialTheme.typography.bodySmall,
             color = if (it == R.string.settings_model_imported) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+        )
+    }
+}
+
+/**
+ * The People view (see [FaceStore]): off until turned on, its data on the phone only, and the
+ * button that deletes all of it.
+ */
+@Composable
+private fun PeopleSection() {
+    val context = LocalContext.current
+    val store = remember { FaceStore.get(context) }
+    val enabled by store.enabled.collectAsStateWithLifecycle()
+    var turningOff by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
+    var deleted by remember { mutableStateOf(false) }
+
+    Section(R.string.settings_people)
+    Row(
+        Modifier.fillMaxWidth()
+            .toggleable(value = enabled, role = Role.Switch, onValueChange = { on ->
+                if (on) {
+                    store.setEnabled(true)
+                    deleted = false
+                } else {
+                    turningOff = true
+                }
+            })
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.settings_people_enable), style = MaterialTheme.typography.bodyLarge)
+            Text(
+                stringResource(R.string.settings_people_enable_desc),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(checked = enabled, onCheckedChange = null, modifier = Modifier.padding(start = 16.dp))
+    }
+    Text(
+        stringResource(R.string.people_privacy),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 16.dp),
+    )
+    OutlinedButton(onClick = { deleting = true }, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Text(stringResource(R.string.settings_people_delete))
+    }
+    if (deleted) {
+        Text(
+            stringResource(R.string.settings_people_deleted),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
+    }
+
+    fun delete() {
+        store.clear()
+        FaceRecognizer.free()
+        deleted = true
+    }
+    if (turningOff) {
+        AlertDialog(
+            onDismissRequest = { turningOff = false },
+            title = { Text(stringResource(R.string.settings_people_off_title)) },
+            text = { Text(stringResource(R.string.settings_people_off_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    store.setEnabled(false)
+                    delete()
+                    turningOff = false
+                }) { Text(stringResource(R.string.settings_people_off_delete)) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    store.setEnabled(false)
+                    FaceIndexer.cancel()
+                    FaceRecognizer.free()
+                    turningOff = false
+                }) { Text(stringResource(R.string.settings_people_off_keep)) }
+            },
+        )
+    }
+    if (deleting) {
+        AlertDialog(
+            onDismissRequest = { deleting = false },
+            title = { Text(stringResource(R.string.settings_people_delete)) },
+            text = { Text(stringResource(R.string.settings_people_delete_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    delete()
+                    deleting = false
+                }) { Text(stringResource(R.string.settings_people_delete_confirm)) }
+            },
+            dismissButton = { TextButton(onClick = { deleting = false }) { Text(stringResource(R.string.look_cancel)) } },
         )
     }
 }

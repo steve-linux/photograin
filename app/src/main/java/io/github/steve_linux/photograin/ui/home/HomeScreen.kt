@@ -21,6 +21,8 @@ import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Smartphone
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Face
+import io.github.steve_linux.photograin.ui.people.PeopleTab
 import androidx.compose.material3.Button
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
@@ -135,8 +137,8 @@ import io.github.steve_linux.photograin.ui.guide.guideHighlights
 import io.github.steve_linux.photograin.ui.theme.PhotoWorkspaceTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-/** The three places of the start screen, as tabs along the bottom like Lightroom's. */
-enum class HomeTab { HOME, LIBRARY, GALLERY }
+/** The places of the start screen, as tabs along the bottom like Lightroom's. */
+enum class HomeTab { HOME, LIBRARY, GALLERY, PEOPLE }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -174,6 +176,7 @@ fun HomeScreen(
                                     HomeTab.HOME -> R.string.app_name
                                     HomeTab.LIBRARY -> R.string.home_tab_library
                                     HomeTab.GALLERY -> R.string.home_tab_gallery
+                                    HomeTab.PEOPLE -> R.string.home_tab_people
                                 },
                             ),
                             style = MaterialTheme.typography.titleLarge,
@@ -271,6 +274,12 @@ fun HomeScreen(
                     onOpenPicker = onOpenPicker,
                     onBatch = onBatchPhotos,
                 )
+                HomeTab.PEOPLE -> PeopleTab(
+                    modifier = content,
+                    recents = recents,
+                    onOpen = { onOpen(it, 1) },
+                    onSettings = onSettings,
+                )
             }
         }
     }
@@ -288,6 +297,7 @@ private fun HomeTabBar(selected: HomeTab, onSelect: (HomeTab) -> Unit) {
                     HomeTab.HOME -> Icons.Outlined.Home to R.string.home_tab_home
                     HomeTab.LIBRARY -> Icons.Outlined.PhotoLibrary to R.string.home_tab_library
                     HomeTab.GALLERY -> Icons.Outlined.Smartphone to R.string.home_tab_gallery
+                    HomeTab.PEOPLE -> Icons.Outlined.Face to R.string.home_tab_people
                 }
                 Column(
                     Modifier.weight(1f).heightIn(min = 56.dp)
