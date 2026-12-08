@@ -823,4 +823,50 @@
     <string name="msg_preset_mask_added">Maschera aggiunta: rifiniscila in Ritocco</string>
     <string name="mask_save_preset">Salva come preset adattivo</string>
     <string name="mask_save_preset_hint">Si adattano ad altre foto solo le maschere IA (soggetto, cielo, persone, paesaggio) e gli intervalli di toni o colori; le pennellate non vengono salvate.</string>
+    <!-- Raccolta assistita -->
+    <string name="culling_title">Raccolta assistita</string>
+    <string name="culling_analyzing">Esamino le foto: %1$d di %2$d</string>
+    <string name="culling_needs_masks">Installa il pacchetto maschere IA da Impostazioni → Modelli IA per controllare anche gli occhi aperti e la messa a fuoco sui volti.</string>
+    <string name="culling_filter_all">Tutti i gruppi</string>
+    <string name="culling_filter_duplicates">Doppioni</string>
+    <string name="culling_filter_similar">Simili</string>
+    <string name="culling_strict">Rigorosa</string>
+    <string name="culling_normal">Normale</string>
+    <string name="culling_loose">Ampia</string>
+    <string name="culling_waiting">I gruppi compaiono qui man mano che le foto vengono esaminate.</string>
+    <string name="culling_none">Nessuna foto simile o doppione qui.</string>
+    <plurals name="culling_summary">
+        <item quantity="one">%1$d gruppo: %2$d da tenere, %3$d da scartare. Tocca una foto per tenerla o scartarla; tieni premuto per aprirla.</item>
+        <item quantity="other">%1$d gruppi: %2$d da tenere, %3$d da scartare. Tocca una foto per tenerla o scartarla; tieni premuto per aprirla.</item>
+    </plurals>
+    <plurals name="culling_group_duplicates">
+        <item quantity="one">%1$d doppione · %2$s</item>
+        <item quantity="other">%1$d doppioni · %2$s</item>
+    </plurals>
+    <plurals name="culling_group_similar">
+        <item quantity="one">%1$d foto simile · %2$s</item>
+        <item quantity="other">%1$d foto simili · %2$s</item>
+    </plurals>
+    <string name="culling_best">Migliore</string>
+    <string name="culling_kept">Tenuta</string>
+    <string name="culling_let_go">Scartata</string>
+    <string name="culling_reason_sharpest">La più nitida</string>
+    <string name="culling_reason_eyes_open">Occhi aperti</string>
+    <string name="culling_reason_eyes_closed">Occhi chiusi</string>
+    <string name="culling_reason_blurry">Sfocata</string>
+    <string name="culling_reason_exposure">Luci o ombre bruciate</string>
+    <string name="culling_reason_duplicate">Copia</string>
+    <string name="culling_flag">Segna scelte e scarti</string>
+    <string name="culling_flagged">Fatto: %1$d scelte, %2$d scartate.</string>
+    <string name="culling_trash">Sposta nel cestino</string>
+    <string name="culling_trash_go">Sposta</string>
+    <plurals name="culling_trash_confirm">
+        <item quantity="one">Spostare %1$d foto scartata nel cestino di sistema? Si può recuperare da lì per 30 giorni.</item>
+        <item quantity="other">Spostare %1$d foto scartate nel cestino di sistema? Si possono recuperare da lì per 30 giorni.</item>
+    </plurals>
+    <plurals name="culling_trashed">
+        <item quantity="one">%1$d foto spostata nel cestino</item>
+        <item quantity="other">%1$d foto spostate nel cestino</item>
+    </plurals>
+    <string name="culling_trash_failed">Non è possibile spostare queste foto nel cestino.</string>
 </resources>

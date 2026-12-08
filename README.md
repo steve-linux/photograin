@@ -109,6 +109,12 @@ Editor fotografico non distruttivo per Android, libero (GPL-3.0-or-later) e pens
   nome, cartella, parole chiave, album e ciò che la foto mostra (persone, cielo, tramonto, mare,
   spiaggia, montagne, edifici, veicoli, animali, cibo, interni, notte…), riconosciuto offline dal
   modello di scena del pacchetto «Maschere IA».
+- **Raccolta assistita**: dalla Galleria (pulsante raffica) raggruppa le foto simili, come le
+  raffiche e gli scatti ripetuti, e i doppioni anche a giorni di distanza, e in ogni gruppo
+  suggerisce la migliore per nitidezza, occhi aperti ed esposizione. Un tocco tiene o scarta una
+  foto; le scelte diventano bandierine Scelta/Scartata e gli scarti si possono spostare nel cestino
+  di sistema (da Android 11). Tutto offline: occhi e volti con il pacchetto «Maschere IA», il resto
+  senza modelli. Dettagli in [docs/CULLING.md](docs/CULLING.md).
 - **Sincronizzazione senza Internet**: in Impostazioni → Sincronizzazione scegli una cartella
   (di Syncthing, o di un'app cloud come Nextcloud che la offre ad Android): modifiche, versioni,
   valutazioni, etichette, parole chiave e album ci vengono salvati e uniti con quelli di altri telefoni

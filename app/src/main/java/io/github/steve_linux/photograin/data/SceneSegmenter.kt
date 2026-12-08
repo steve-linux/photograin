@@ -133,6 +133,26 @@ object SceneSegmenter {
         return out
     }
 
+    /** One face's landmarks (x, y, z per point, in the face model's square) and the square [left], [top], [side] it was seen through, in upright pixels. */
+    class FaceLandmarks(val landmarks: FloatArray, val left: Float, val top: Float, val side: Float)
+
+    /**
+     * The faces in the [w] x [h] upright ARGB [pixels], largest first, each with its landmarks,
+     * as the facial masks find them. Blocking: call from a background thread. Throws
+     * [MissingPack] without the masks pack.
+     */
+    fun faceLandmarks(context: Context, pixels: IntArray, w: Int, h: Int): List<FaceLandmarks> {
+        val n = SceneParsing.PEOPLE_SIZE
+        val logits = run(context, PEOPLE, SubjectMask.modelInput(pixels, w, h, BaseOrientation(), n))[0]
+        val faces = SceneParsing.faces(SceneParsing.peopleChance(logits, SceneRegion.FACE_SKIN, n), n)
+        return faces.mapNotNull { face ->
+            val (left, top, side) = SceneParsing.faceCrop(face, w, h)
+            val result = run(context, FACE, SceneParsing.crop(pixels, w, h, left, top, side, SceneParsing.FACE_SIZE))
+            // The second output says how sure the model is that it sees a face.
+            if (result[1][0] <= 0f) null else FaceLandmarks(result[0], left, top, side)
+        }
+    }
+
     /**
      * What the upright photo [upright] shows (see [ContentTag]), for searching photos by their
      * content. Blocking: call from a background thread. Throws [MissingPack] without the masks pack.
