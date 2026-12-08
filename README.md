@@ -92,6 +92,10 @@ Editor fotografico non distruttivo per Android, libero (GPL-3.0-or-later) e pens
   scritte dipingendoci sopra; [MI-GAN](https://github.com/Picsart-AI-Research/MI-GAN), eseguito
   da ncnn sul telefono, ricostruisce lo sfondo. Le pennellate restano nella ricetta e si ricalcolano
   all'esportazione. Nessuna connessione.
+- **Rimozione distrazioni**: nel Ritocco, "Rimuovi persone" trova da sola le persone sullo sfondo
+  (con il pacchetto Maschere IA) e le toglie lasciando il soggetto; "Rimuovi polvere" corregge i
+  granelli di polvere del sensore sulle zone uniformi, e "Visualizza macchie" mostra la foto in
+  bianco e nero per scovare quelli rimasti. Vedi [docs/DISTRACTIONS.md](docs/DISTRACTIONS.md).
 - **Unione HDR**: dalla schermata iniziale scegli 2-9 scatti della stessa scena fatti a esposizioni
   diverse (bracketing, anche RAW); vengono allineati se fatti a mano libera, uniti con la fusione
   di esposizioni di Mertens e ripuliti dai "fantasmi" di ciò che si è mosso. Il risultato si

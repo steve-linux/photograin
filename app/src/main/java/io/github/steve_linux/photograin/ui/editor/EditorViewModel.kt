@@ -39,6 +39,7 @@ import io.github.steve_linux.photograin.model.AutoLight
 import io.github.steve_linux.photograin.model.AutoWhiteBalance
 import io.github.steve_linux.photograin.model.CropRect
 import io.github.steve_linux.photograin.model.CropSamples
+import io.github.steve_linux.photograin.model.Distractions
 import io.github.steve_linux.photograin.model.CubeLut
 import io.github.steve_linux.photograin.model.Curves
 import io.github.steve_linux.photograin.model.EditState
@@ -115,8 +116,11 @@ enum class Message {
     EXPORTED, EXPORTED_TO_PICTURES, EXPORTED_TO_DOWNLOADS, EXPORT_FAILED, LOAD_FAILED, ADJUSTMENTS_COPIED, ADJUSTMENTS_PASTED, OUT_OF_MEMORY,
     LUT_IMPORTED, LUT_INVALID, LUT_MISSING, PRESET_SAVED, PRESET_FAILED, HORIZON_NOT_FOUND, SUBJECT_FAILED, SKY_NOT_FOUND, SKY_FAILED,
     REGION_NOT_FOUND, REGION_FAILED, MASKS_PACK_MISSING, MASKS_FULL, PRESET_MASK_ADDED,
-    REMOVE_FAILED, DENOISE_FAILED, DENOISE_MEMORY, AUTO_LIGHT_UNAVAILABLE, HSL_COLOR_NOT_FOUND, AUTO_WB_UNAVAILABLE, BACKDROP_FAILED,
+    REMOVE_FAILED, PEOPLE_NOT_FOUND, DUST_NOT_FOUND, DISTRACTIONS_FAILED, DENOISE_FAILED, DENOISE_MEMORY, AUTO_LIGHT_UNAVAILABLE, HSL_COLOR_NOT_FOUND, AUTO_WB_UNAVAILABLE, BACKDROP_FAILED,
 }
+
+/** The kinds of distraction found by themselves for removal. */
+enum class Distraction { PEOPLE, DUST }
 
 /** What gestures on the photo move after a cut-out. */
 enum class PlaceTarget { SUBJECT, BACKGROUND }
@@ -202,6 +206,14 @@ data class EditorUiState(
     val removeDraft: BrushStroke? = null,
     /** The inpainting model is filling a removal spot. */
     val removing: Boolean = false,
+    /** People or dust are being looked for, to remove them; null when not. */
+    val findingDistractions: Distraction? = null,
+    /** Shows the photo's fine detail in black and white so that dust stands out ("Visualize spots"). */
+    val showSpots: Boolean = false,
+    /** How faint the dust that the spot view shows and the dust finder finds may be, 0..1. */
+    val spotSensitivity: Float = 0.5f,
+    /** The spot view of the retouched preview, once computed. */
+    val spotView: Bitmap? = null,
     /** In the Effects tab: 0 effects, 1 frame, 2 text, 3 shapes, 4 vignette, 5 grain. */
     val effectsMode: Int = 0,
     /** The text being edited, by index in [EditState.texts]. */
@@ -297,6 +309,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         }
         watchDenoise()
         watchRetouch()
+        watchSpotView()
         watchSubject()
         watchSky()
         watchRegions()
@@ -1240,6 +1253,11 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         val h = bitmap.height
         val pixels = IntArray(w * h)
         bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
+        return spotSource(pixels, w, h, x, y, radius, type)
+    }
+
+    /** [findSpotSource] on the [w] x [h] ARGB [pixels] of the picture. */
+    private fun spotSource(pixels: IntArray, w: Int, h: Int, x: Float, y: Float, radius: Float, type: RetouchType): Pair<Float, Float> {
         val rPx = radius * maxOf(w, h).toDouble()
         return Retouch.findSource(w, h, x * w.toDouble(), y * h.toDouble(), rPx, type == RetouchType.HEAL) { px, py ->
             rgbAt(pixels[py * w + px])
@@ -1322,6 +1340,135 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setSpotSize(size: Float) = _state.update { it.copy(spotSize = size) }
+
+    // --- Removing distractions -----------------------------------------------------------------
+
+    fun setShowSpots(on: Boolean) = _state.update { it.copy(showSpots = on) }
+
+    fun setSpotSensitivity(value: Float) = _state.update { it.copy(spotSensitivity = value.coerceIn(0f, 1f)) }
+
+    /**
+     * Finds the people of the photo with the masks pack and adds a removal for each, except
+     * the subject and those too small or too large ([Distractions.removable]) and those already
+     * covered by a removal. Each is its own spot, so one to keep can be deleted.
+     */
+    fun removePeople() {
+        val s = _state.value
+        val image = s.image ?: return
+        val preview = image.preview
+        if (s.findingDistractions != null || !ObjectRemover.available) return
+        _state.update { it.copy(findingDistractions = Distraction.PEOPLE, selectedSpot = null) }
+        viewModelScope.launch {
+            val found = withContext(Dispatchers.Default) {
+                runCatching {
+                    val mask = SceneSegmenter.people(getApplication(), preview, image.base)
+                    val people = Distractions.removable(Distractions.people(mask.data, mask.width, mask.height), mask.width * mask.height)
+                    people.map { Distractions.strokes(it, mask.width, mask.height) }
+                }.onFailure { if (it !is SceneSegmenter.MissingPack) Log.e(TAG, "Cannot find people", it) }
+            }
+            _state.update { it.copy(findingDistractions = null) }
+            val current = _state.value
+            if (current.image?.preview !== preview) return@launch
+            val all = found.getOrNull()
+            if (all == null) {
+                val missing = found.exceptionOrNull() is SceneSegmenter.MissingPack
+                _state.update { it.copy(message = if (missing) Message.MASKS_PACK_MISSING else Message.DISTRACTIONS_FAILED) }
+                return@launch
+            }
+            val w = preview.width
+            val h = preview.height
+            val existing = current.edit.retouch
+            val spots = all.mapNotNull { strokes ->
+                val (cx, cy, r) = Removal.circle(strokes, w, h) ?: return@mapNotNull null
+                RetouchSpot(RetouchType.REMOVE, cx, cy, cx, cy, r, strokes = strokes)
+            }.filter { spot -> existing.none { it.type == RetouchType.REMOVE && covers(it, spot.x, spot.y, w, h) } }
+                .take(Retouch.MAX_SPOTS - existing.size)
+            if (spots.isEmpty()) {
+                _state.update { it.copy(message = Message.PEOPLE_NOT_FOUND) }
+                return@launch
+            }
+            updateLive { it.copy(retouch = it.retouch + spots) }
+            commit()
+        }
+    }
+
+    /**
+     * Finds specks of sensor dust on the retouched preview ([Distractions.dust], as faint as
+     * [EditorUiState.spotSensitivity] allows) and heals each with a matching nearby patch.
+     */
+    fun removeDust() {
+        val s = _state.value
+        val image = s.image ?: return
+        if (s.findingDistractions != null) return
+        val room = Retouch.MAX_SPOTS - s.edit.retouch.size
+        if (room <= 0) return
+        val bitmap = s.retouchedPreview ?: s.basePreview ?: image.preview
+        val sensitivity = s.spotSensitivity
+        _state.update { it.copy(findingDistractions = Distraction.DUST, selectedSpot = null) }
+        viewModelScope.launch {
+            val spots = withContext(Dispatchers.Default) {
+                val w = bitmap.width
+                val h = bitmap.height
+                val pixels = IntArray(w * h)
+                bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
+                val existing = s.edit.retouch
+                Distractions.dust(Distractions.luminance(pixels), w, h, sensitivity, room)
+                    .filter { speck -> existing.none { covers(it, speck.x, speck.y, w, h) } }
+                    .map { speck ->
+                        val (sx, sy) = spotSource(pixels, w, h, speck.x, speck.y, speck.radius, RetouchType.HEAL)
+                        RetouchSpot(RetouchType.HEAL, speck.x, speck.y, sx, sy, speck.radius)
+                    }
+            }
+            _state.update { it.copy(findingDistractions = null) }
+            if (_state.value.image !== image) return@launch
+            if (spots.isEmpty()) {
+                _state.update { it.copy(message = Message.DUST_NOT_FOUND) }
+                return@launch
+            }
+            updateLive { it.copy(retouch = (it.retouch + spots).take(Retouch.MAX_SPOTS)) }
+            commit()
+        }
+    }
+
+    /** Whether [spot]'s circle covers source-normalized ([x], [y]) of a [w] x [h] picture. */
+    private fun covers(spot: RetouchSpot, x: Float, y: Float, w: Int, h: Int): Boolean {
+        val long = maxOf(w, h).toFloat()
+        val dx = (spot.x - x) * w / long
+        val dy = (spot.y - y) * h / long
+        return dx * dx + dy * dy <= spot.radius * spot.radius
+    }
+
+    /**
+     * Keeps [EditorUiState.spotView] in step with the retouched preview while the spot view
+     * is on, so a speck disappears from it once healed.
+     */
+    private fun watchSpotView() {
+        viewModelScope.launch {
+            _state.map { s ->
+                val on = s.showSpots && s.retouchMode && s.tool == ToolGroup.LOCAL
+                if (on) Pair(s.retouchedPreview ?: s.basePreview, s.spotSensitivity) else null
+            }.distinctUntilChanged().collectLatest { wanted ->
+                val bitmap = wanted?.first
+                val level = wanted?.second ?: 0f
+                if (bitmap == null) {
+                    _state.update { it.copy(spotView = null) }
+                    return@collectLatest
+                }
+                // While the slider moves, draw only once it rests for a moment.
+                delay(SPOT_VIEW_DELAY_MS)
+                val view = withContext(Dispatchers.Default) {
+                    val w = bitmap.width
+                    val h = bitmap.height
+                    val pixels = IntArray(w * h)
+                    bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
+                    val on = Distractions.spotView(Distractions.luminance(pixels), w, h, level)
+                    for (i in pixels.indices) pixels[i] = if (on[i].toInt() != 0) -1 else 0xFF000000.toInt()
+                    Bitmap.createBitmap(pixels, w, h, Bitmap.Config.ARGB_8888)
+                }
+                _state.update { it.copy(spotView = view) }
+            }
+        }
+    }
 
     /**
      * Keeps [EditorUiState.denoisedPreview] in step with the AI noise reduction. The model runs
@@ -2010,6 +2157,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     private companion object {
         const val TAG = "EditorViewModel"
         const val DENOISE_BLEND_DELAY_MS = 80L
+        const val SPOT_VIEW_DELAY_MS = 120L
 
         /** Least distance between lasso points, source-normalized. */
         const val LASSO_STEP = 0.002f

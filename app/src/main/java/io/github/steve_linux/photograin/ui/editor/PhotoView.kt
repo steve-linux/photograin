@@ -268,6 +268,8 @@ internal fun PhotoView(
             val currentRemoving by rememberUpdatedState(
                 (state.activeSpot?.let { state.edit.retouch[it].type } ?: state.spotType) == RetouchType.REMOVE,
             )
+            val spotView = state.spotView
+            if (space != null && retouchMode && state.showSpots && spotView != null) SpotViewOverlay(spotView, space)
             if (space != null && retouchMode) RetouchOverlay(state.edit.retouch, state.activeSpot, space, state.removeDraft)
             if (space != null && maskMode) {
                 MaskOverlay(

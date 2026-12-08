@@ -134,6 +134,26 @@ object SceneSegmenter {
     }
 
     /**
+     * Where the people are in [image], the whole source as stored, shown with orientation
+     * [base]: a mask over its [BrushRaster] grid, empty when nobody is there. For removing
+     * people with [io.github.steve_linux.photograin.model.Distractions]. Blocking: call from
+     * a background thread. Throws [MissingPack] without the masks pack.
+     */
+    fun people(context: Context, image: Bitmap, base: BaseOrientation): SubjectMask {
+        val grid = BrushRaster.size(image.width, image.height)
+        val scaled = Bitmap.createScaledBitmap(image, grid.width, grid.height, true)
+        val pixels = IntArray(grid.width * grid.height)
+        try {
+            scaled.getPixels(pixels, 0, grid.width, 0, 0, grid.width, grid.height)
+        } finally {
+            if (scaled !== image) scaled.recycle()
+        }
+        val n = SceneParsing.PEOPLE_SIZE
+        val logits = run(context, PEOPLE, SubjectMask.modelInput(pixels, grid.width, grid.height, base, n))[0]
+        return SceneParsing.toMask(SceneParsing.personChance(logits, n), base, grid.width, grid.height, n, minFound = 1)
+    }
+
+    /**
      * What the upright photo [upright] shows (see [ContentTag]), for searching photos by their
      * content. Blocking: call from a background thread. Throws [MissingPack] without the masks pack.
      */

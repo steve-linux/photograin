@@ -560,6 +560,7 @@ internal fun helpFor(@StringRes label: Int): Int? = when (label) {
     R.string.range_tolerance -> R.string.help_range_tolerance
     R.string.look_amount -> R.string.help_look_amount
     R.string.retouch_opacity -> R.string.help_retouch_opacity
+    R.string.distractions_sensitivity -> R.string.help_distractions_sensitivity
     R.string.straighten -> R.string.help_straighten
     R.string.perspective_vertical -> R.string.help_perspective_vertical
     R.string.perspective_horizontal -> R.string.help_perspective_horizontal
