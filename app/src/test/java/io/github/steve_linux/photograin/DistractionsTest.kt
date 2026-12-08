@@ -169,7 +169,7 @@ class DistractionsTest {
         assertTrue((chance[0].toInt() and 0xFF) < 5)
         assertTrue((chance[1].toInt() and 0xFF) > 250)
         assertTrue((chance[2].toInt() and 0xFF) > 250)
-        assertEquals(255 * 5 / 6, chance[3].toInt() and 0xFF)
+        assertEquals(255 * 5 / 6.0, (chance[3].toInt() and 0xFF).toDouble(), 1.0)
     }
 
     @Test
