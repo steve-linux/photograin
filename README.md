@@ -96,6 +96,11 @@ Editor fotografico non distruttivo per Android, libero (GPL-3.0-or-later) e pens
   diverse (bracketing, anche RAW); vengono allineati se fatti a mano libera, uniti con la fusione
   di esposizioni di Mertens e ripuliti dai "fantasmi" di ciò che si è mosso. Il risultato si
   apre nell'editor. Algoritmo classico, nessuna IA. Dettagli in [docs/HDR_MERGE.md](docs/HDR_MERGE.md).
+- **Unione panorama**: dal menu della schermata iniziale scegli 2-30 scatti fatti ruotando sul
+  posto (una o più file, fino a 360°); vengono allineati da soli, uniformati nell'esposizione e
+  fusi senza giunture visibili, in proiezione sferica, cilindrica o prospettica, con ritaglio
+  automatico o bordi riempiti. Algoritmo classico, nessuna IA, nessuna connessione. Dettagli in
+  [docs/PANORAMA.md](docs/PANORAMA.md).
 - **Impostazioni**: le foto si salvano in `Immagini/Photograin` (o in una cartella a scelta, o chiedendo
   ogni volta), con nome originale o data e ora; formato, qualità, dimensione, profilo colore e dati
   EXIF/GPS predefiniti; tema chiaro, scuro o di sistema; lingua.

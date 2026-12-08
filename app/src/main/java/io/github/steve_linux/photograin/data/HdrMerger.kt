@@ -144,8 +144,11 @@ object HdrMerger {
         }
     }
 
-    /** One frame, upright, exactly [width] x [height]: RAW as half floats, everything else at 8 bits. */
-    private fun decode(context: Context, uri: Uri, frame: HdrFrame, profile: ColorProfile, width: Int, height: Int): Bitmap {
+    /**
+     * One frame, upright, exactly [width] x [height]: RAW as half floats, everything else at 8 bits.
+     * The panorama stitcher decodes its shots the same way.
+     */
+    internal fun decode(context: Context, uri: Uri, frame: HdrFrame, profile: ColorProfile, width: Int, height: Int): Bitmap {
         val mime = context.contentResolver.getType(uri)
         val name = ImageLoader.queryName(context, uri)
         val longEdge = max(width, height)
