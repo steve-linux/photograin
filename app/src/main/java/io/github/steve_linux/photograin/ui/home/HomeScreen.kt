@@ -64,6 +64,7 @@ import androidx.compose.material.icons.outlined.Compare
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.HdrStrong
+import androidx.compose.material.icons.outlined.Panorama
 import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Settings
@@ -125,6 +126,7 @@ import io.github.steve_linux.photograin.ui.catalog.rememberContentTerms
 import io.github.steve_linux.photograin.model.PhotoLibraryQuery
 import io.github.steve_linux.photograin.model.EditState
 import io.github.steve_linux.photograin.data.HdrMerger
+import io.github.steve_linux.photograin.data.PanoramaStitcher
 import io.github.steve_linux.photograin.data.ImageLoader
 import io.github.steve_linux.photograin.data.Preferences
 import io.github.steve_linux.photograin.data.RecipeStore
@@ -149,6 +151,7 @@ fun HomeScreen(
     onQuickAction: (QuickAction) -> Unit,
     onBatch: () -> Unit,
     onHdr: () -> Unit,
+    onPanorama: () -> Unit,
     onCamera: () -> Unit,
     onVideo: () -> Unit,
     onBatchPhotos: (List<Uri>) -> Unit,
@@ -218,6 +221,13 @@ fun HomeScreen(
                                         text = { Text(stringResource(R.string.home_hdr)) },
                                         leadingIcon = { Icon(Icons.Outlined.HdrStrong, contentDescription = null) },
                                         onClick = { menu = false; onHdr() },
+                                    )
+                                }
+                                if (PanoramaStitcher.available) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.home_panorama)) },
+                                        leadingIcon = { Icon(Icons.Outlined.Panorama, contentDescription = null) },
+                                        onClick = { menu = false; onPanorama() },
                                     )
                                 }
                                 DropdownMenuItem(

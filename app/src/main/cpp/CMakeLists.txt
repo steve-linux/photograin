@@ -46,6 +46,17 @@ if(ANDROID)
     target_link_options(photograin_hdr PRIVATE "-Wl,-z,max-page-size=16384")
 endif()
 
+# Panorama stitching: own code only, like the HDR merge.
+add_library(pano_core STATIC pano_stitch.cpp)
+target_compile_options(pano_core PRIVATE -Wall -O3 -fexceptions)
+
+if(ANDROID)
+    add_library(photograin_pano SHARED pano_jni.cpp)
+    target_link_libraries(photograin_pano PRIVATE pano_core jnigraphics log)
+    target_compile_options(photograin_pano PRIVATE -Wall -fexceptions)
+    target_link_options(photograin_pano PRIVATE "-Wl,-z,max-page-size=16384")
+endif()
+
 # --- JPEG XL and AVIF ----------------------------------------------------------------------
 # libjxl (BSD-3-Clause) with its highway, brotli and skcms submodules; libavif (BSD-2-Clause)
 # with libaom (BSD-2-Clause) as the AV1 encoder. All are git submodules built from source,
