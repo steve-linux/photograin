@@ -117,6 +117,12 @@
     <string name="monochrome_enable">Black and white</string>
     <string name="monochrome_luminance">Gray brightness</string>
     <string name="monochrome_reset">Reset mix</string>
+    <string name="mode_calibration">Calibration</string>
+    <string name="calibration_hint">Changes how the photo\'s colors are read, before every other color setting. Grays stay gray.</string>
+    <string name="calibration_red">Red primary</string>
+    <string name="calibration_green">Green primary</string>
+    <string name="calibration_blue">Blue primary</string>
+    <string name="calibration_reset">Reset calibration</string>
     <string name="mode_grading">Grading</string>
     <string name="grade_midtones">Midtones</string>
     <string name="grade_highlights">Highlights</string>

@@ -105,6 +105,12 @@
     <string name="monochrome_enable">Bianco e nero</string>
     <string name="monochrome_luminance">Luminosità dei grigi</string>
     <string name="monochrome_reset">Azzera mix</string>
+    <string name="mode_calibration">Calibrazione</string>
+    <string name="calibration_hint">Cambia come vengono letti i colori della foto, prima di ogni altra regolazione del colore. I grigi restano grigi.</string>
+    <string name="calibration_red">Primario rosso</string>
+    <string name="calibration_green">Primario verde</string>
+    <string name="calibration_blue">Primario blu</string>
+    <string name="calibration_reset">Azzera calibrazione</string>
     <string name="mode_grading">Grading</string>
     <string name="grade_midtones">Mezzitoni</string>
     <string name="grade_highlights">Alte luci</string>

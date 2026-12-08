@@ -71,6 +71,7 @@ import io.github.steve_linux.photograin.model.RangeType
 import io.github.steve_linux.photograin.model.MaskRange
 import io.github.steve_linux.photograin.model.MaskType
 import io.github.steve_linux.photograin.model.MonochromeMix
+import io.github.steve_linux.photograin.model.Calibration
 import io.github.steve_linux.photograin.model.ColorGrade
 import io.github.steve_linux.photograin.model.Hsl
 import io.github.steve_linux.photograin.model.HslBand
@@ -647,6 +648,9 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setMonochrome(mix: MonochromeMix) =
         updateLive { it.copy(adjustments = it.adjustments.copy(monochrome = mix)) }
+
+    fun setCalibration(calibration: Calibration) =
+        updateLive { it.copy(adjustments = it.adjustments.copy(calibration = calibration)) }
 
     fun resetParam(spec: ParamSpec) {
         setParam(spec, spec.default)

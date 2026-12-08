@@ -540,7 +540,7 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                 } else if (state.tool == ToolGroup.COLOR) {
                     val modes = listOf(
                         R.string.panel_balance, R.string.panel_mix, R.string.panel_point_color,
-                        R.string.mode_grading, R.string.mode_monochrome,
+                        R.string.mode_grading, R.string.mode_monochrome, R.string.mode_calibration,
                     )
                     WorkspaceModeTabs(modes, colorMode, scrollable = true) { index ->
                         if (colorMode != index) {
@@ -590,6 +590,11 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                     state.tool == ToolGroup.COLOR && colorMode == 4 -> MonochromePanel(
                         mix = state.edit.adjustments.monochrome,
                         onChange = viewModel::setMonochrome,
+                        onCommit = viewModel::commit,
+                    )
+                    state.tool == ToolGroup.COLOR && colorMode == 5 -> CalibrationPanel(
+                        calibration = state.edit.adjustments.calibration,
+                        onChange = viewModel::setCalibration,
                         onCommit = viewModel::commit,
                     )
                     else -> {
