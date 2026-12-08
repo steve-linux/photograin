@@ -28,11 +28,13 @@ class HdrTest {
     fun shoulderLeavesSdrAloneAndRollsOffAboveTheKnee() {
         for (x in listOf(0f, 0.2f, 0.5f, Hdr.KNEE)) assertEquals(x, Hdr.shoulder(x), 0f)
         var last = Hdr.KNEE
-        for (x in listOf(0.95f, 1f, 1.5f, 3f, 10f)) {
+        for (x in listOf(0.95f, 1f, 1.2f, 1.5f)) {
             val y = Hdr.shoulder(x)
             assertTrue("$x rolls into white", y < 1f && y > last)
             last = y
         }
+        // Far above white the roll-off reaches white itself, in float, but never passes it.
+        assertTrue(Hdr.shoulder(10f) <= 1f && Hdr.shoulder(10f) >= last)
         // Same slope at the knee: no visible step in a gradient.
         val slope = (Hdr.shoulder(Hdr.KNEE + 1e-3f) - Hdr.KNEE) / 1e-3f
         assertEquals(1f, slope, 0.01f)
