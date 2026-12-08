@@ -20,3 +20,23 @@ persistent library preference or album system.
 
 Tests cover case/accent/multiword matching, automatic labels, combined filters, stable
 ordering, empty results, Turkish system locale, and per-version edit state.
+
+## Color labels
+
+Next to stars and the pick/reject flag, a photo can carry one of Lightroom's five color
+labels: red, yellow, green, blue or purple. It is set in the photo information dialog (tap
+the chosen color again to clear it) and, like stars and flags, belongs to the source photo
+and is shared by its versions. Tiles show a dot of the label's color in the rating badge.
+
+The library's label filter ticks any number of colors plus "No label"; a photo shows when
+its label is one of those ticked, and with none ticked every photo shows. It combines with
+the star, flag, edit-status and text filters, and Reset filters clears it too. Labels travel
+through the sync folder with the rest of the photo's catalog data.
+
+Exports write the rating and label as XMP (`xmp:Rating`, `xmp:Label` with Lightroom's
+English names "Red", "Yellow", "Green", "Blue", "Purple"), where Lightroom, Bridge,
+darktable and digiKam read them: an APP1 XMP segment in JPEG, an iTXt `XML:com.adobe.xmp`
+chunk in PNG, an `XMP ` chunk in WebP and tag 700 in TIFF. A rejected photo is written as
+rating -1, the Bridge and darktable convention; picks have no standard XMP property. The
+export dialog's "Rating and label" chip leaves them out. AVIF and JPEG XL exports do not
+carry XMP yet: their native encoders take EXIF only.

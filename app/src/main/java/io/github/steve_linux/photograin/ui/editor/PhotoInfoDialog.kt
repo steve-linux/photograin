@@ -58,6 +58,7 @@ import io.github.steve_linux.photograin.data.Metadata
 import io.github.steve_linux.photograin.data.MetadataEntry
 import io.github.steve_linux.photograin.data.Preferences
 import io.github.steve_linux.photograin.model.PhotoLibraryQuery
+import io.github.steve_linux.photograin.ui.home.ColorLabelPicker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -68,6 +69,7 @@ fun PhotoInfoDialog(image: LoadedImage, onDismiss: () -> Unit) {
     val preferences = remember(context) { Preferences(context) }
     var rating by remember(image.uri, preferences) { mutableIntStateOf(preferences.rating(image.uri)) }
     var flag by remember(image.uri, preferences) { mutableStateOf(preferences.flag(image.uri)) }
+    var label by remember(image.uri, preferences) { mutableStateOf(preferences.label(image.uri)) }
     val entries by produceState<List<MetadataEntry>?>(null, image.uri) {
         value = withContext(Dispatchers.IO) { Metadata.read(context, image.uri) }
     }
@@ -90,6 +92,10 @@ fun PhotoInfoDialog(image: LoadedImage, onDismiss: () -> Unit) {
                 PhotoRatingPicker(rating) { stars ->
                     preferences.setRating(image.uri, stars)
                     rating = stars
+                }
+                ColorLabelPicker(label) { chosen ->
+                    preferences.setLabel(image.uri, chosen)
+                    label = chosen
                 }
                 PhotoCatalogInfo(image.uri, onKeywords = { catalogDialog = 1 }, onAlbums = { catalogDialog = 2 })
                 val list = entries ?: return@Column

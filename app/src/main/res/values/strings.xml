@@ -203,6 +203,7 @@
     <string name="metadata_settings">Shot settings</string>
     <string name="metadata_author">Author</string>
     <string name="metadata_location">Location</string>
+    <string name="metadata_rating">Rating and label</string>
     <string name="metadata_taken">Taken</string>
     <string name="metadata_camera_model">Model</string>
     <string name="metadata_lens">Lens</string>
@@ -655,6 +656,19 @@
     <string name="photo_flag">Flag</string>
     <string name="photo_flag_pick">Picked</string>
     <string name="photo_flag_reject">Rejected</string>
+    <string name="photo_label">Color label</string>
+    <string name="photo_label_none">No label</string>
+    <string name="photo_label_red">Red</string>
+    <string name="photo_label_yellow">Yellow</string>
+    <string name="photo_label_green">Green</string>
+    <string name="photo_label_blue">Blue</string>
+    <string name="photo_label_purple">Purple</string>
+    <string name="library_label_all">All labels</string>
+    <string name="library_label_none">No label</string>
+    <plurals name="library_label_count">
+        <item quantity="one">%d label</item>
+        <item quantity="other">%d labels</item>
+    </plurals>
     <string name="library_flag_all">All flags</string>
     <string name="library_flag_picked">Picked</string>
     <string name="library_flag_unflagged">Unflagged</string>
