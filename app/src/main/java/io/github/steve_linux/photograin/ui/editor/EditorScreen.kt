@@ -25,6 +25,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
@@ -88,7 +94,6 @@ import io.github.steve_linux.photograin.ui.guide.guideTopicFor
 import io.github.steve_linux.photograin.ui.theme.PhotoWorkspaceTheme
 import io.github.steve_linux.photograin.ui.theme.PhotoBackgroundDark
 import io.github.steve_linux.photograin.ui.theme.PhotoBackgroundLight
-import io.github.steve_linux.photograin.ui.camera.MiniHistogram
 import kotlinx.coroutines.launch
 
 @Composable
@@ -134,8 +139,14 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
     var hslControl by rememberSaveable { mutableStateOf(HslControl.SATURATION) }
     var histogramOpen by rememberSaveable { mutableStateOf(false) }
     var showClipping by rememberSaveable { mutableStateOf(false) }
-    // The small histogram over the photo, in every tool.
+    // The small histogram over the photo, in every tool; a two-finger tap on the photo shows or hides it.
     var histogramOverlay by rememberSaveable { mutableStateOf(false) }
+    // A second finger on the screen while a Light slider moves: the clipping shows on the photo meanwhile.
+    var clippingPeek by remember { mutableStateOf(false) }
+    val peekArea = remember { PeekArea() }
+    val peekInPanel: (Offset) -> Boolean = remember(peekArea) { { pos -> peekArea.contains(pos) } }
+    val setPeek: (Boolean) -> Unit = remember { { clippingPeek = it } }
+    val setClipping: (Boolean) -> Unit = remember { { showClipping = it } }
     val histogram = remember(state.image) { mutableStateOf<RgbHistogram?>(null) }
     val receiveHistogram: (RgbHistogram) -> Unit = remember(histogram) { { histogram.value = it } }
 
@@ -343,22 +354,29 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
         },
     ) { padding ->
         val photo: @Composable (Modifier) -> Unit = { boxModifier ->
-            Box(boxModifier, contentAlignment = Alignment.Center) {
+            Box(boxModifier.twoFingerTap { histogramOverlay = !histogramOverlay }, contentAlignment = Alignment.Center) {
                 if (state.image == null) {
                     CircularProgressIndicator()
                 } else {
                     val bg = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) PhotoBackgroundDark else PhotoBackgroundLight
                     val previewState = if (showActions) state.copy(tool = ToolGroup.LOOK, picker = Picker.NONE) else state
                     val diagnostics = previewState.tool == ToolGroup.LIGHT && histogramOpen && !fullPhoto
+                    // In Crop the histogram moves below the photo, off the frame's handles.
+                    val overlayOnPhoto = histogramOverlay && !diagnostics && previewState.tool != ToolGroup.CROP
                     PhotoView(
                         previewState, viewModel, bg,
                         hslControl = hslControl,
-                        onHistogram = receiveHistogram.takeIf { diagnostics || histogramOverlay },
-                        showClipping = diagnostics && showClipping,
+                        onHistogram = receiveHistogram.takeIf { diagnostics || histogramOverlay || clippingPeek },
+                        showClipping = clippingPeek || ((diagnostics || histogramOverlay) && showClipping),
                     )
-                    if (histogramOverlay) {
+                    if (overlayOnPhoto) {
                         histogram.value?.let { h ->
-                            MiniHistogram(h, Modifier.align(Alignment.TopStart).padding(12.dp).size(120.dp, 64.dp))
+                            HistogramGraph(
+                                h,
+                                Modifier.align(Alignment.TopStart).padding(12.dp).size(OVERLAY_WIDTH, OVERLAY_HEIGHT),
+                                showClipping = showClipping,
+                                onClippingChange = setClipping,
+                            )
                         }
                     }
                     // With the bars hidden, this is the way back.
@@ -511,6 +529,14 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                     )
                 }
             } else if (state.tool == ToolGroup.CROP) {
+                if (histogramOverlay) {
+                    HistogramGraph(
+                        histogram.value,
+                        Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().height(OVERLAY_HEIGHT),
+                        showClipping = showClipping,
+                        onClippingChange = setClipping,
+                    )
+                }
                 CropPanel(
                     geometry = state.edit.geometry,
                     onAspect = viewModel::setAspect,
@@ -662,25 +688,37 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                 }
             }
         }
+        val peek: Modifier.() -> Modifier = {
+            onGloballyPositioned { peekArea.origin = it.positionInWindow() }
+                .secondFingerPeek(
+                    enabled = state.tool == ToolGroup.LIGHT && !lightCurves && !showActions && !fullPhoto && state.image != null,
+                    inPanel = peekInPanel,
+                    onPeek = setPeek,
+                )
+        }
         if (landscape && state.image != null && !fullPhoto) {
             // Turned sideways, as in Lightroom: the photo on the left, the tools in a column on the right.
-            Row(Modifier.fillMaxSize().padding(padding)) {
+            Row(Modifier.fillMaxSize().padding(padding).peek()) {
                 photo(Modifier.weight(1f).fillMaxHeight())
                 VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Column(Modifier.width(SIDE_PANEL_WIDTH).fillMaxHeight()) {
+                Column(Modifier.width(SIDE_PANEL_WIDTH).fillMaxHeight().onGloballyPositioned { peekArea.panel = it.boundsInWindow() }) {
                     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) { panels() }
                     toolbar()
                 }
             }
         } else {
-            BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
+            BoxWithConstraints(Modifier.fillMaxSize().padding(padding).peek()) {
                 // The tools take at most half the height and scroll beyond it, so the photo always keeps the rest.
                 val panelMax = maxHeight * PANEL_MAX_FRACTION
                 Column(Modifier.fillMaxSize()) {
                     photo(Modifier.weight(1f).fillMaxWidth())
                     if (state.image != null && !fullPhoto) {
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        Column(Modifier.fillMaxWidth().heightIn(max = panelMax).verticalScroll(rememberScrollState())) { panels() }
+                        Column(
+                            Modifier.fillMaxWidth().heightIn(max = panelMax)
+                                .onGloballyPositioned { peekArea.panel = it.boundsInWindow() }
+                                .verticalScroll(rememberScrollState()),
+                        ) { panels() }
                     }
                 }
             }
@@ -810,6 +848,17 @@ private class CreateImageDocument : ActivityResultContract<Pair<String, String>,
 
 /** Width of the tool column beside the photo when the phone is held sideways. */
 private val SIDE_PANEL_WIDTH = 340.dp
+
+/** Size of the histogram over the photo. */
+private val OVERLAY_WIDTH = 132.dp
+private val OVERLAY_HEIGHT = 68.dp
+
+/** Where the tool panels sit, in window coordinates, and where the touch container starts. */
+private class PeekArea {
+    var origin: Offset = Offset.Zero
+    var panel: Rect = Rect.Zero
+    fun contains(local: Offset): Boolean = panel.contains(local + origin)
+}
 
 /** Share of the screen height the tool panels may take in portrait. */
 private const val PANEL_MAX_FRACTION = 0.5f
