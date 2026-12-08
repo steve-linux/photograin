@@ -88,8 +88,13 @@ internal fun PhotoView(
     val geometry = state.edit.geometry
     // Placing the four points: the photo as shot, so they go on its real edges.
     val quadDraft = state.quadDraft.takeIf { cropMode }
+    // Drawing the Guided Upright lines: likewise, so they go along the real edges.
+    val guidesDraft = state.guidesDraft.takeIf { cropMode }
     val displayGeometry = when {
-        quadDraft != null -> geometry.copy(crop = CropRect.FULL, straighten = 0f, vertical = 0f, horizontal = 0f, quad = null)
+        quadDraft != null || guidesDraft != null -> geometry.copy(
+            crop = CropRect.FULL, straighten = 0f, vertical = 0f, horizontal = 0f, quad = null, guides = emptyList(),
+            scale = 1f, stretch = 0f, offsetX = 0f, offsetY = 0f,
+        )
         cropMode -> geometry.copy(crop = CropRect.FULL)
         else -> geometry
     }
@@ -109,7 +114,7 @@ internal fun PhotoView(
     var zoom by remember { mutableFloatStateOf(1f) }
     var pan by remember { mutableStateOf(Offset.Zero) }
     // Reset zoom whenever what is displayed changes shape.
-    LaunchedEffect(image, cropMode, quadDraft != null, layout.size) {
+    LaunchedEffect(image, cropMode, quadDraft != null, guidesDraft != null, layout.size) {
         zoom = 1f
         pan = Offset.Zero
     }
@@ -204,7 +209,32 @@ internal fun PhotoView(
             )
         }
 
-        if (quadDraft != null) {
+        if (guidesDraft != null) {
+            val center = Offset(viewW / 2, viewH / 2)
+            GuidesOverlay(
+                guides = guidesDraft,
+                imageRect = rect,
+                space = MaskSpace(rect, mapper.normalizedOutputToSource(), image.preview.width, image.preview.height, lens),
+                bitmap = state.retouchedPreview ?: state.basePreview ?: image.preview,
+                zoomed = zoom > 1f,
+                onChange = viewModel::setGuidesDraft,
+                onTransform = { centroid, panChange, zoomChange ->
+                    val newZoom = (zoom * zoomChange).coerceIn(1f, 12f)
+                    val factor = newZoom / zoom
+                    pan = (pan - (centroid - center)) * factor + (centroid - center) + panChange
+                    zoom = newZoom
+                    if (zoom == 1f) pan = Offset.Zero
+                },
+                onDoubleTap = { tap ->
+                    if (zoom > 1f) {
+                        zoom = 1f; pan = Offset.Zero
+                    } else {
+                        zoom = 3f
+                        pan = (center - tap) * 2f
+                    }
+                },
+            )
+        } else if (quadDraft != null) {
             val center = Offset(viewW / 2, viewH / 2)
             QuadOverlay(
                 quad = quadDraft,

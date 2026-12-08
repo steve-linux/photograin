@@ -152,6 +152,7 @@
     <string name="msg_preset_saved">Preset salvato</string>
     <string name="msg_auto_light_unavailable">Impossibile stimare le regolazioni di luce per questa foto</string>
     <string name="msg_horizon_not_found">Nessuna linea abbastanza netta per raddrizzare</string>
+    <string name="msg_guides_unusable">Queste linee non si possono raddrizzare: convergono troppo o si incrociano</string>
     <string name="home_batch">In serie</string>
     <string name="batch_title">Modifica in serie (%1$d)</string>
     <string name="batch_apply_what">Da applicare a tutte le foto</string>
@@ -274,7 +275,7 @@
     <string name="guide_detail_title">Dettagli ed Effetti</string>
     <string name="guide_detail_body">In Dettagli regoli nitidezza, texture, chiarezza e foschia, e riduci il rumore delle foto scattate con poca luce. In Effetti aggiungi vignettatura e grana da pellicola.</string>
     <string name="guide_crop_title">Ritaglio</string>
-    <string name="guide_crop_body">Scegli un formato (1:1, 4:3, 16:9…), trascina gli angoli, raddrizza l\'orizzonte, ruota o capovolgi la foto. Con la prospettiva raddrizzi palazzi e linee che pendono. Raddrizza automaticamente livella la foto dalle sue linee; per un oggetto fotografato di sbieco usa la prospettiva a 4 punti: segni qualcosa di rettangolare e viene squadrato.</string>
+    <string name="guide_crop_body">Scegli un formato (1:1, 4:3, 16:9…), trascina gli angoli, raddrizza l\'orizzonte, ruota o capovolgi la foto. Con la prospettiva raddrizzi palazzi e linee che pendono. Raddrizza automaticamente livella la foto dalle sue linee; per un oggetto fotografato di sbieco usa la prospettiva a 4 punti: segni qualcosa di rettangolare e viene squadrato. Con Upright guidato tracci fino a quattro linee che dovrebbero essere verticali o orizzontali e la foto viene corretta di conseguenza. Scala, Proporzioni e Sposta recuperano poi quello che la correzione ha spinto fuori dalla cornice.</string>
     <string name="guide_copy_title">Stesse modifiche su più foto</string>
     <string name="guide_copy_body">Dal menu dell\'editor scegli quali gruppi di regolazioni copiare, poi incollali su un\'altra foto. Per molte foto insieme tocca «In serie» nella schermata iniziale: applichi le regolazioni copiate o un preset e, se vuoi, le esporti tutte in una volta.</string>
     <string name="guide_export_title">Salva la foto</string>
@@ -327,6 +328,16 @@
     <string name="quad_remove">Togli 4 punti</string>
     <string name="quad_hint">Trascina i quattro angoli sui bordi di qualcosa che dovrebbe essere rettangolare, come una facciata, una finestra o un foglio. Allarga con due dita per ingrandire e posizionarli con precisione; doppio tocco per ingrandire o tornare indietro.</string>
     <string name="quad_apply">Applica</string>
+    <string name="guides_start">Upright guidato</string>
+    <string name="guides_edit">Modifica linee</string>
+    <string name="guides_remove">Togli linee</string>
+    <string name="guides_hint">Traccia con un dito fino a quattro linee che dovrebbero essere dritte: gli spigoli di un palazzo, una porta, una finestra. Le linee azzurre diventano verticali, quelle gialle orizzontali. Trascina un\'estremità per correggerla; allarga con due dita per ingrandire, doppio tocco per ingrandire o tornare indietro.</string>
+    <string name="guides_count">%1$d di %2$d linee</string>
+    <string name="guides_remove_last">Togli l\'ultima</string>
+    <string name="transform_scale">Scala</string>
+    <string name="transform_aspect">Proporzioni</string>
+    <string name="transform_offset_x">Sposta X</string>
+    <string name="transform_offset_y">Sposta Y</string>
     <string name="mode_effects">Effetti</string>
     <string name="mode_frame">Cornice</string>
     <string name="mode_text">Testo</string>
@@ -494,6 +505,10 @@
     <string name="help_straighten">Ruota la foto di poco per mettere dritto un orizzonte storto.</string>
     <string name="help_perspective_vertical">Raddrizza le linee che convergono, come i palazzi fotografati dal basso.</string>
     <string name="help_perspective_horizontal">Corregge una foto scattata di sbieco, così la facciata torna dritta.</string>
+    <string name="help_transform_scale">Ingrandisce o rimpicciolisce la foto nella cornice. Sotto il 100% recupera quello che una correzione della prospettiva ha spinto fuori dai bordi.</string>
+    <string name="help_transform_aspect">Allarga la foto (a destra) o la allunga (a sinistra), per i palazzi che dopo una correzione sembrano schiacciati.</string>
+    <string name="help_transform_offset_x">Sposta la foto a sinistra o a destra nella cornice, per recuperare un lato tagliato dalla correzione.</string>
+    <string name="help_transform_offset_y">Sposta la foto in alto o in basso nella cornice, per recuperare la parte alta o bassa tagliata dalla correzione.</string>
     <string name="photo_full">Foto a schermo intero</string>
     <string name="photo_exit_full">Mostra i controlli</string>
     <string name="text_font">Carattere</string>
