@@ -71,7 +71,10 @@ internal fun PhotoView(
     onHistogram: ((RgbHistogram) -> Unit)? = null,
     showClipping: Boolean = false,
     hslControl: HslControl = HslControl.SATURATION,
+    /** A short tap on the photo, where the tool gives taps no other meaning: shows or hides the controls. */
+    onTap: (() -> Unit)? = null,
 ) {
+    val currentOnTap by rememberUpdatedState(onTap)
     val image = state.image ?: return
     val cropMode = state.tool == ToolGroup.CROP
     val localMode = state.tool == ToolGroup.LOCAL
@@ -300,8 +303,9 @@ internal fun PhotoView(
                                     pan = (center - tap) * 1.5f
                                 }
                             },
+                            onTap = { currentOnTap?.invoke() },
                             onPress = {
-                                // Holding the photo shows the original; a short tap does nothing.
+                                // Holding the photo shows the original; a short tap goes to onTap.
                                 coroutineScope {
                                     val reveal = launch {
                                         delay(180)

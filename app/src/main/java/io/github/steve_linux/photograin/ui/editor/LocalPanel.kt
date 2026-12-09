@@ -679,6 +679,7 @@ private fun RegionPicker(regions: List<SceneRegion>, selected: SceneRegion?, onP
 }
 
 /** Keep the component picker collapsed until a combination operation is requested. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ComponentControls(
     mask: Mask,
@@ -703,7 +704,8 @@ private fun ComponentControls(
         }
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
+        // Wraps rather than running off the edge: "Interseca selezione" did not fit one row.
+        FlowRow(Modifier.weight(1f)) {
             for (op in MaskOperation.entries) {
                 TextButton(enabled = mask.parts.size < Mask.MAX_PARTS, onClick = { operation = if (operation == op) null else op }) {
                     Text(stringResource(when (op) {
