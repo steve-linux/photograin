@@ -108,7 +108,7 @@ internal fun EditCategoryBar(selected: ToolGroup, onSelect: (ToolGroup) -> Unit,
                 ToolGroup.DECOR -> Icons.Outlined.FormatShapes
                 else -> Icons.Outlined.Details
             }
-            WorkspaceItem(Modifier.weight(1f), toolLabel(tool), icon, selected == tool, { onSelect(tool) }, tool in edited)
+            WorkspaceItem(Modifier.weight(1f), toolLabel(tool), icon, selected == tool, { onSelect(tool) }, tool in edited, compact = true)
         }
     }
 }
@@ -121,18 +121,23 @@ private fun WorkspaceItem(
     selected: Boolean,
     onClick: () -> Unit,
     edited: Boolean = false,
+    /** The row of panels above the sliders: shorter than the main toolbar, so the photo keeps the room. */
+    compact: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
     // As in Lightroom, the open tool shows as a blue icon with a bright label; the rest are gray.
     val color = if (selected) colors.onSurface else colors.onSurfaceVariant
     val iconColor = if (selected) colors.primary else colors.onSurfaceVariant
     Box(
-        modifier.heightIn(min = 52.dp)
+        modifier.heightIn(min = if (compact) 44.dp else 52.dp)
             .selectable(selected = selected, role = Role.Tab, onClick = onClick),
     ) {
-        Column(Modifier.align(Alignment.Center).padding(horizontal = 2.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            Modifier.align(Alignment.Center).padding(horizontal = 2.dp, vertical = if (compact) 3.dp else 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
             Box {
-                Icon(icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(22.dp))
+                Icon(icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(if (compact) 20.dp else 22.dp))
                 if (edited) {
                     Box(
                         Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-1).dp).size(5.dp)
@@ -170,7 +175,7 @@ internal fun WorkspaceModeTabs(
                     if (active && scrollable && placed) bringIntoView.bringIntoView()
                 }
                 Box(
-                    modifier = (if (scrollable) Modifier.width(112.dp) else Modifier.weight(1f)).heightIn(min = 44.dp)
+                    modifier = (if (scrollable) Modifier.width(112.dp) else Modifier.weight(1f)).heightIn(min = 40.dp)
                         .bringIntoViewRequester(bringIntoView)
                         .onGloballyPositioned { placed = true }
                         .selectable(selected = active, role = Role.Tab, onClick = { onSelect(index) })

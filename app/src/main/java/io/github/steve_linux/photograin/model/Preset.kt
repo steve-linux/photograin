@@ -141,7 +141,7 @@ data class Preset(
 
         private fun adapts(mask: Mask) = when (mask.type) {
             MaskType.SUBJECT -> mask.points.isEmpty()
-            MaskType.SKY, MaskType.PEOPLE, MaskType.LANDSCAPE, MaskType.FULL -> true
+            MaskType.SKY, MaskType.PEOPLE, MaskType.LANDSCAPE, MaskType.FULL, MaskType.DEPTH -> true
             MaskType.LINEAR, MaskType.RADIAL, MaskType.BRUSH -> false
         }
 

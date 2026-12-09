@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// JNI glue between the masks pack's models (scene.h) and io.github.steve_linux.photograin.data.SceneSegmenter.
+// JNI glue between the models of the masks and depth packs (scene.h) and
+// io.github.steve_linux.photograin.data.SceneSegmenter and DepthEstimator.
 #include <android/bitmap.h>
 #include <jni.h>
 
@@ -17,6 +18,9 @@ void throwIo(JNIEnv* env, const std::string& message) {
     if (cls != nullptr) env->ThrowNew(cls, message.c_str());
 }
 
+jlong load(JNIEnv* env, jstring param, jstring model, jint size, jfloatArray mean, jfloatArray deviation, jint outputs);
+jobjectArray run(JNIEnv* env, jlong handle, jobject input);
+
 }  // namespace
 
 extern "C" {
@@ -29,6 +33,42 @@ JNIEXPORT jlong JNICALL
 Java_io_github_steve_1linux_photograin_data_SceneSegmenter_nativeLoad(
         JNIEnv* env, jobject, jstring param, jstring model, jint size, jfloatArray mean, jfloatArray deviation,
         jint outputs) {
+    return load(env, param, model, size, mean, deviation, outputs);
+}
+
+JNIEXPORT jlong JNICALL
+Java_io_github_steve_1linux_photograin_data_DepthEstimator_nativeLoad(
+        JNIEnv* env, jobject, jstring param, jstring model, jint size, jfloatArray mean, jfloatArray deviation,
+        jint outputs) {
+    return load(env, param, model, size, mean, deviation, outputs);
+}
+
+JNIEXPORT void JNICALL
+Java_io_github_steve_1linux_photograin_data_SceneSegmenter_nativeFree(JNIEnv*, jobject, jlong handle) {
+    delete reinterpret_cast<SceneModel*>(handle);
+}
+
+JNIEXPORT void JNICALL
+Java_io_github_steve_1linux_photograin_data_DepthEstimator_nativeFree(JNIEnv*, jobject, jlong handle) {
+    delete reinterpret_cast<SceneModel*>(handle);
+}
+
+/** The model's outputs for the ARGB_8888 [input], one float array each, or null after throwing. */
+JNIEXPORT jobjectArray JNICALL
+Java_io_github_steve_1linux_photograin_data_SceneSegmenter_nativeRun(JNIEnv* env, jobject, jlong handle, jobject input) {
+    return run(env, handle, input);
+}
+
+JNIEXPORT jobjectArray JNICALL
+Java_io_github_steve_1linux_photograin_data_DepthEstimator_nativeRun(JNIEnv* env, jobject, jlong handle, jobject input) {
+    return run(env, handle, input);
+}
+
+}  // extern "C"
+
+namespace {
+
+jlong load(JNIEnv* env, jstring param, jstring model, jint size, jfloatArray mean, jfloatArray deviation, jint outputs) {
     if (env->GetArrayLength(mean) != 3 || env->GetArrayLength(deviation) != 3 || outputs < 1) {
         throwIo(env, "Bad model settings");
         return 0;
@@ -51,14 +91,7 @@ Java_io_github_steve_1linux_photograin_data_SceneSegmenter_nativeLoad(
     return reinterpret_cast<jlong>(scene);
 }
 
-JNIEXPORT void JNICALL
-Java_io_github_steve_1linux_photograin_data_SceneSegmenter_nativeFree(JNIEnv*, jobject, jlong handle) {
-    delete reinterpret_cast<SceneModel*>(handle);
-}
-
-/** The model's outputs for the ARGB_8888 [input], one float array each, or null after throwing. */
-JNIEXPORT jobjectArray JNICALL
-Java_io_github_steve_1linux_photograin_data_SceneSegmenter_nativeRun(JNIEnv* env, jobject, jlong handle, jobject input) {
+jobjectArray run(JNIEnv* env, jlong handle, jobject input) {
     AndroidBitmapInfo info;
     void* pixels = nullptr;
     if (AndroidBitmap_getInfo(env, input, &info) != ANDROID_BITMAP_RESULT_SUCCESS ||
@@ -94,4 +127,4 @@ Java_io_github_steve_1linux_photograin_data_SceneSegmenter_nativeRun(JNIEnv* env
     return result;
 }
 
-}  // extern "C"
+}  // namespace

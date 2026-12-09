@@ -34,6 +34,7 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.AutoFixOff
 import androidx.compose.material.icons.outlined.BlurOn
 import androidx.compose.material.icons.outlined.Brush
+import androidx.compose.material.icons.outlined.CenterFocusStrong
 import androidx.compose.material.icons.outlined.Colorize
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
@@ -73,6 +74,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.steve_linux.photograin.R
 import io.github.steve_linux.photograin.model.Background
+import io.github.steve_linux.photograin.model.DepthRange
 import io.github.steve_linux.photograin.model.LocalAdjustment
 import io.github.steve_linux.photograin.model.LocalParamSpec
 import io.github.steve_linux.photograin.model.LocalParams
@@ -126,6 +128,11 @@ fun LocalPanel(
     onClearObject: () -> Unit,
     onRemoveBackground: () -> Unit,
     onBlurBackground: () -> Unit,
+    /** Adds a lens blur by depth; see EditorViewModel.blurByDepth. */
+    onBlurByDepth: () -> Unit = {},
+    findingDepth: Boolean = false,
+    /** Whether the depth pack is installed, for depth masks. */
+    depthPack: Boolean = true,
     onBackground: (Background, Int?) -> Unit,
     /** Picks a picture to put behind the subject; see EditorViewModel.setMaskBackgroundImage. */
     onBackgroundImage: (Uri) -> Unit = {},
@@ -139,7 +146,8 @@ fun LocalPanel(
     var showNewMask by rememberSaveable(selected) { mutableStateOf(false) }
     // A mask made only to defocus opens on its blur slider, in the effects.
     var section by rememberSaveable(selected) {
-        mutableStateOf(if (masks.getOrNull(selected ?: -1)?.onlyBlurs == true) 3 else 0)
+        // A lens blur by depth keeps its controls with its focus, in the selection.
+        mutableStateOf(masks.getOrNull(selected ?: -1)?.let { if (it.onlyBlurs && !it.isDepthBlur) 3 else 0 } ?: 0)
     }
     val activeSection = if (selected == null) 0 else section
     Column(Modifier.fillMaxWidth().heightIn(max = 300.dp)) {
@@ -197,6 +205,13 @@ fun LocalPanel(
                             onClick = onBlurBackground,
                             label = { Text(stringResource(R.string.local_blur_background)) },
                             leadingIcon = { Icon(Icons.Outlined.BlurOn, contentDescription = null, Modifier.size(18.dp)) },
+                        )
+                        // Defocus by distance: sharp at the focus, softer in front and behind.
+                        AssistChip(
+                            enabled = canAdd,
+                            onClick = onBlurByDepth,
+                            label = { Text(stringResource(R.string.local_blur_by_depth)) },
+                            leadingIcon = { Icon(Icons.Outlined.CenterFocusStrong, contentDescription = null, Modifier.size(18.dp)) },
                         )
                     }
                 }
@@ -283,7 +298,10 @@ fun LocalPanel(
                             LinearProgressIndicator(Modifier.fillMaxWidth().padding(bottom = 8.dp))
                         }
                     }
-                    val tapped = local.mask.points.isNotEmpty()
+                    if (local.mask.type == MaskType.DEPTH) {
+                        DepthSection(local, whole.isDepthBlur && selectedPart == 0, findingDepth, depthPack, onShape, onParam, onChangeFinished)
+                    }
+                    val tapped = local.mask.points.isNotEmpty() && local.mask.type == MaskType.SUBJECT
                     if (local.mask.type == MaskType.SUBJECT && (if (tapped) selectingObject else findingSubject)) {
                         Text(
                             stringResource(if (tapped) R.string.local_selecting_object else R.string.local_finding_subject),
@@ -300,6 +318,7 @@ fun LocalPanel(
                             Text(
                                 stringResource(when {
                                     local.mask.type == MaskType.SUBJECT -> R.string.local_hint_subject
+                                    local.mask.type == MaskType.DEPTH -> R.string.local_hint_depth_brush
                                     regions.isNotEmpty() -> R.string.local_hint_region
                                     else -> R.string.local_hint_brush
                                 }),
@@ -636,6 +655,7 @@ private fun maskName(type: MaskType): Int = when (type) {
     MaskType.SKY -> R.string.local_sky_n
     MaskType.PEOPLE -> R.string.local_people_n
     MaskType.LANDSCAPE -> R.string.local_landscape_n
+    MaskType.DEPTH -> R.string.local_depth_n
 }
 
 private fun addLabel(type: MaskType): Int = when (type) {
@@ -647,6 +667,7 @@ private fun addLabel(type: MaskType): Int = when (type) {
     MaskType.SKY -> R.string.local_add_sky
     MaskType.PEOPLE -> R.string.local_add_people
     MaskType.LANDSCAPE -> R.string.local_add_landscape
+    MaskType.DEPTH -> R.string.local_add_depth
 }
 
 private fun regionName(region: SceneRegion): Int = when (region) {
@@ -679,6 +700,7 @@ private fun RegionPicker(regions: List<SceneRegion>, selected: SceneRegion?, onP
 }
 
 /** Keep the component picker collapsed until a combination operation is requested. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ComponentControls(
     mask: Mask,
@@ -703,7 +725,8 @@ private fun ComponentControls(
         }
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
+        // Wraps rather than running off the edge: "Interseca selezione" did not fit one row.
+        FlowRow(Modifier.weight(1f)) {
             for (op in MaskOperation.entries) {
                 TextButton(enabled = mask.parts.size < Mask.MAX_PARTS, onClick = { operation = if (operation == op) null else op }) {
                     Text(stringResource(when (op) {
@@ -770,4 +793,150 @@ private fun MaskNameDialog(
         confirmButton = { TextButton(onClick = { onDone(text) }) { Text(stringResource(android.R.string.ok)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } },
     )
+}
+
+/**
+ * The controls of a depth mask. A lens blur by depth ([blur]) is set by its focus: the
+ * distance in focus, how deep the sharp zone is and how gradually the blur grows, plus how
+ * strong the blur is; any other depth mask by the nearest and farthest distance it selects.
+ * A tap on the photo moves the range to the depth tapped.
+ */
+private const val DEFAULT_FOCUS = 0.9f
+
+@Composable
+private fun DepthSection(
+    local: LocalAdjustment,
+    blur: Boolean,
+    finding: Boolean,
+    installed: Boolean,
+    onShape: (Mask) -> Unit,
+    onParam: (LocalParamSpec, Float) -> Unit,
+    onChangeFinished: () -> Unit,
+) {
+    val range = local.mask.depth
+    if (!installed) {
+        Text(
+            stringResource(R.string.local_depth_pack_missing),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.padding(bottom = 4.dp),
+        )
+    } else if (finding) {
+        Text(
+            stringResource(R.string.local_finding_depth),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = 4.dp),
+        )
+        LinearProgressIndicator(Modifier.fillMaxWidth().padding(bottom = 8.dp))
+    }
+    Text(
+        stringResource(if (blur) R.string.local_hint_depth_blur else R.string.local_hint_depth),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(bottom = 4.dp),
+    )
+    fun set(value: DepthRange) = onShape(local.mask.copy(depth = value))
+    fun percent(v: Float) = "${Math.round(v * 100)}"
+    val lo = minOf(range.low, range.high)
+    val hi = maxOf(range.low, range.high)
+    if (blur) {
+        val spec = LocalParams.all.first { it.id == "blur" }
+        ParamSlider(
+            label = stringResource(R.string.param_lens_blur),
+            help = helpFor(R.string.param_lens_blur),
+            value = local.blur,
+            range = 0f..1f,
+            display = percent(local.blur),
+            onChange = { onParam(spec, it) },
+            onChangeFinished = onChangeFinished,
+            onReset = {
+                onParam(spec, LocalAdjustment.BACKGROUND_BLUR)
+                onChangeFinished()
+            },
+        )
+        val width = hi - lo
+        ParamSlider(
+            label = stringResource(R.string.depth_focus),
+            help = R.string.help_depth_focus,
+            value = (lo + hi) / 2f,
+            range = 0f..1f,
+            display = percent((lo + hi) / 2f),
+            onChange = { set(range.copy(low = lo, high = hi).focusedOn(it)) },
+            onChangeFinished = onChangeFinished,
+            onReset = {
+                set(range.copy(low = lo, high = hi).focusedOn(DEFAULT_FOCUS))
+                onChangeFinished()
+            },
+        )
+        ParamSlider(
+            label = stringResource(R.string.depth_of_field),
+            help = R.string.help_depth_of_field,
+            value = width,
+            range = 0f..1f,
+            display = percent(width),
+            onChange = { w ->
+                val center = (lo + hi) / 2f
+                set(range.copy(low = center - w / 2f, high = center + w / 2f).focusedOn(center))
+            },
+            onChangeFinished = onChangeFinished,
+            onReset = {
+                set(range.copy(low = 0f, high = DepthRange.FOCUS_WIDTH).focusedOn((lo + hi) / 2f))
+                onChangeFinished()
+            },
+        )
+        ParamSlider(
+            label = stringResource(R.string.depth_transition),
+            help = R.string.help_depth_transition,
+            value = range.feather,
+            range = 0.02f..1f,
+            display = percent(range.feather),
+            onChange = { set(range.copy(feather = it)) },
+            onChangeFinished = onChangeFinished,
+            onReset = {
+                set(range.copy(feather = DepthRange.BLUR_FEATHER))
+                onChangeFinished()
+            },
+        )
+    } else {
+        ParamSlider(
+            label = stringResource(R.string.depth_far),
+            help = R.string.help_depth_far,
+            value = lo,
+            range = 0f..1f,
+            display = percent(lo),
+            onChange = { set(range.copy(low = it.coerceAtMost(hi), high = hi)) },
+            onChangeFinished = onChangeFinished,
+            onReset = {
+                set(range.copy(low = DepthRange().low, high = hi).let { r -> r.copy(low = r.low.coerceAtMost(hi)) })
+                onChangeFinished()
+            },
+        )
+        ParamSlider(
+            label = stringResource(R.string.depth_near),
+            help = R.string.help_depth_near,
+            value = hi,
+            range = 0f..1f,
+            display = percent(hi),
+            onChange = { set(range.copy(low = lo, high = it.coerceAtLeast(lo))) },
+            onChangeFinished = onChangeFinished,
+            onReset = {
+                set(range.copy(low = lo, high = DepthRange().high))
+                onChangeFinished()
+            },
+        )
+        ParamSlider(
+            label = stringResource(R.string.local_feather),
+            help = R.string.help_depth_feather,
+            value = range.feather,
+            range = 0.02f..1f,
+            display = percent(range.feather),
+            onChange = { set(range.copy(feather = it)) },
+            onChangeFinished = onChangeFinished,
+            onReset = {
+                set(range.copy(feather = DepthRange().feather))
+                onChangeFinished()
+            },
+        )
+    }
 }
