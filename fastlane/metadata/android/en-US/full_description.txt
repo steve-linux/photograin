@@ -29,4 +29,6 @@ Exports are rendered tile by tile at full resolution, to JPEG, PNG, WebP, AVIF, 
 Press and hold the photo to see the original, or use the split view.
 
 <b>Private by design</b>
-No permissions, no network access, no ads, no tracking. Photos are opened and saved through the system dialogs, and the AI model is part of the app.
+No ads, no tracking, and everything works offline. Photos are opened and saved through the system dialogs, and the AI model is part of the app.
+
+Map: photos are placed on a map by their GPS data, read on the phone. The built-in world map works offline. The detailed OpenStreetMap map is optional and off until you turn it on: it then downloads map tiles from tile.openstreetmap.org, which receives your IP address and the map areas you view. Photos and their locations are never sent. The Internet permission is used only for this.

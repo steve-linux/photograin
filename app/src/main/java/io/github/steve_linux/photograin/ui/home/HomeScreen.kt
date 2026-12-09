@@ -23,6 +23,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Face
 import io.github.steve_linux.photograin.ui.people.PeopleTab
+import androidx.compose.material.icons.outlined.Map as MapIcon
+import io.github.steve_linux.photograin.ui.map.MapTab
 import androidx.compose.material3.Button
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
@@ -138,7 +140,7 @@ import io.github.steve_linux.photograin.ui.theme.PhotoWorkspaceTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 /** The places of the start screen, as tabs along the bottom like Lightroom's. */
-enum class HomeTab { HOME, LIBRARY, GALLERY, PEOPLE }
+enum class HomeTab { HOME, LIBRARY, GALLERY, PEOPLE, MAP }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -177,6 +179,7 @@ fun HomeScreen(
                                     HomeTab.LIBRARY -> R.string.home_tab_library
                                     HomeTab.GALLERY -> R.string.home_tab_gallery
                                     HomeTab.PEOPLE -> R.string.home_tab_people
+                                    HomeTab.MAP -> R.string.home_tab_map
                                 },
                             ),
                             style = MaterialTheme.typography.titleLarge,
@@ -235,8 +238,9 @@ fun HomeScreen(
             },
             bottomBar = { HomeTabBar(tab) { tab = it } },
             floatingActionButton = {
-                // One round "+" that adds a photo from anywhere, as in Lightroom.
-                FloatingActionButton(
+                // One round "+" that adds a photo from anywhere, as in Lightroom; not over the map,
+                // where it would hide the markers and the photo strip.
+                if (tab != HomeTab.MAP) FloatingActionButton(
                     onClick = onOpenPicker,
                     shape = CircleShape,
                     containerColor = MaterialTheme.colorScheme.primary,
@@ -280,6 +284,11 @@ fun HomeScreen(
                     onOpen = { onOpen(it, 1) },
                     onSettings = onSettings,
                 )
+                HomeTab.MAP -> MapTab(
+                    modifier = content,
+                    recents = recents,
+                    onOpen = { onOpen(it, 1) },
+                )
             }
         }
     }
@@ -298,6 +307,7 @@ private fun HomeTabBar(selected: HomeTab, onSelect: (HomeTab) -> Unit) {
                     HomeTab.LIBRARY -> Icons.Outlined.PhotoLibrary to R.string.home_tab_library
                     HomeTab.GALLERY -> Icons.Outlined.Smartphone to R.string.home_tab_gallery
                     HomeTab.PEOPLE -> Icons.Outlined.Face to R.string.home_tab_people
+                    HomeTab.MAP -> Icons.Outlined.MapIcon to R.string.home_tab_map
                 }
                 Column(
                     Modifier.weight(1f).heightIn(min = 56.dp)

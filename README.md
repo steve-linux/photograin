@@ -124,6 +124,12 @@ Editor fotografico non distruttivo per Android, libero (GPL-3.0-or-later) e pens
   nome, cartella, parole chiave, album e ciò che la foto mostra (persone, cielo, tramonto, mare,
   spiaggia, montagne, edifici, veicoli, animali, cibo, interni, notte…), riconosciuto offline dal
   modello di scena del pacchetto «Maschere IA».
+- **Mappa**: nella scheda Mappa le foto del telefono e quelle modificate compaiono dove sono state scattate
+  (dati GPS EXIF, letti sul telefono), raggruppate in marcatori con la foto più recente e il numero; un tocco
+  mostra le foto del gruppo e il luogo più vicino, un altro le apre. La mappa del mondo inclusa
+  ([Natural Earth](https://www.naturalearthdata.com), pubblico dominio) funziona offline; la mappa dettagliata
+  di OpenStreetMap è facoltativa e si attiva solo dopo un avviso su cosa riceve il server. Dettagli in
+  [docs/MAP.md](docs/MAP.md).
 - **Persone**: la scheda Persone raggruppa le foto per volto, come la vista Persone di Lightroom:
   dai un nome a ogni persona, unisci due gruppi della stessa persona, togli una foto sbagliata con
   «Non è questa persona». È spenta finché non la attivi e usa il pacchetto «Volti» (19 MB, YuNet e
