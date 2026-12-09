@@ -847,6 +847,62 @@
     <string name="msg_preset_mask_added">Mask added: fine-tune it in Retouch</string>
     <string name="mask_save_preset">Save as adaptive preset</string>
     <string name="mask_save_preset_hint">Only AI masks (subject, sky, people, landscape) and tone or color ranges adapt to other photos; brush strokes are not kept.</string>
+    <!-- People view -->
+    <string name="home_tab_people">People</string>
+    <string name="people_intro_title">Group your photos by person</string>
+    <string name="people_intro_body">Photograin can find the faces in your photos and put together the photos of the same person, so you can name them and find them again, as in Lightroom’s People view.</string>
+    <string name="people_privacy">Faces are analyzed on this phone, offline. What is found stays in the app’s private storage: it is never sent anywhere, is left out of backups and of transfers to a new phone, and can be deleted at any time in Settings → People.</string>
+    <string name="people_enable">Turn on People</string>
+    <string name="people_needs_pack">People needs the faces pack (about 19 MB): download it in Settings → AI models, then import it.</string>
+    <string name="people_open_settings">Open Settings</string>
+    <string name="people_analyzing">Looking for faces: %1$d of %2$d</string>
+    <string name="people_analyze">Look for faces</string>
+    <string name="people_show_all">Seen once too</string>
+    <string name="people_only_edited">Only the photos you edited are analyzed: allow the Gallery to read the phone’s photos to include them all.</string>
+    <string name="people_empty_yet">No people yet: they appear here as faces are found.</string>
+    <string name="people_empty">No people found. People seen in only one photo show with “Seen once too”.</string>
+    <string name="people_unnamed">Add a name</string>
+    <string name="people_merge">Merge</string>
+    <string name="people_merge_title">Merge these people?</string>
+    <string name="people_merge_body">Their photos become the photos of one person. Use it when the same person was split in two.</string>
+    <string name="people_rename">Name</string>
+    <string name="people_name_hint">Name of the person</string>
+    <string name="people_page_hint">Touch and hold a photo if this person is not in it.</string>
+    <string name="people_not_this_title">Not this person?</string>
+    <string name="people_not_this_body">This face leaves the group and is never put back with this person.</string>
+    <string name="people_not_this">Not this person</string>
+    <string name="people_forget">Forget this person</string>
+    <string name="people_forget_body">Their faces and name are deleted. The photos stay as they are and are not grouped under this person again.</string>
+    <string name="people_forget_confirm">Forget</string>
+    <plurals name="people_selected">
+        <item quantity="one">%1$d person</item>
+        <item quantity="other">%1$d people</item>
+    </plurals>
+    <plurals name="people_count">
+        <item quantity="one">%1$d person found</item>
+        <item quantity="other">%1$d people found</item>
+    </plurals>
+    <plurals name="people_unanalyzed">
+        <item quantity="one">%1$d photo not analyzed yet</item>
+        <item quantity="other">%1$d photos not analyzed yet</item>
+    </plurals>
+    <plurals name="people_photos">
+        <item quantity="one">%1$d photo</item>
+        <item quantity="other">%1$d photos</item>
+    </plurals>
+    <string name="settings_model_faces">Faces (YuNet and SFace)</string>
+    <string name="settings_model_faces_desc">Finds the faces in your photos and groups them by person, for the People view. Used only once you turn People on. %1$s</string>
+    <string name="settings_people">People</string>
+    <string name="settings_people_enable">Group photos by face</string>
+    <string name="settings_people_enable_desc">Finds the faces in your photos on this phone. Needs the faces pack.</string>
+    <string name="settings_people_delete">Delete all face data</string>
+    <string name="settings_people_delete_body">Every face found, every person and every name you gave is deleted from this phone. The photos are not touched.</string>
+    <string name="settings_people_delete_confirm">Delete</string>
+    <string name="settings_people_deleted">Face data deleted</string>
+    <string name="settings_people_off_title">Turn off People?</string>
+    <string name="settings_people_off_body">No more faces are looked for. You can also delete the faces and names found so far, or keep them for when you turn People on again.</string>
+    <string name="settings_people_off_delete">Turn off and delete</string>
+    <string name="settings_people_off_keep">Turn off, keep data</string>
     <string name="auto_short">Auto</string>
     <string name="panel_hide">Hide the panel</string>
     <string name="panel_show">Show the panel</string>

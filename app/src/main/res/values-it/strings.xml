@@ -833,6 +833,62 @@
     <string name="msg_preset_mask_added">Maschera aggiunta: rifiniscila in Ritocco</string>
     <string name="mask_save_preset">Salva come preset adattivo</string>
     <string name="mask_save_preset_hint">Si adattano ad altre foto solo le maschere IA (soggetto, cielo, persone, paesaggio) e gli intervalli di toni o colori; le pennellate non vengono salvate.</string>
+    <!-- Vista Persone -->
+    <string name="home_tab_people">Persone</string>
+    <string name="people_intro_title">Raggruppa le foto per persona</string>
+    <string name="people_intro_body">Photograin può trovare i volti nelle tue foto e riunire le foto della stessa persona, così puoi darle un nome e ritrovarle, come nella vista Persone di Lightroom.</string>
+    <string name="people_privacy">I volti vengono analizzati su questo telefono, senza rete. Quello che viene trovato resta nella memoria privata dell\'app: non viene mai inviato da nessuna parte, è escluso dai backup e dal trasferimento a un nuovo telefono e si può cancellare in qualsiasi momento da Impostazioni → Persone.</string>
+    <string name="people_enable">Attiva Persone</string>
+    <string name="people_needs_pack">Persone richiede il pacchetto Volti (circa 19 MB): scaricalo da Impostazioni → Modelli IA, poi importalo.</string>
+    <string name="people_open_settings">Apri le Impostazioni</string>
+    <string name="people_analyzing">Cerco i volti: %1$d di %2$d</string>
+    <string name="people_analyze">Cerca i volti</string>
+    <string name="people_show_all">Anche visti una volta</string>
+    <string name="people_only_edited">Vengono analizzate solo le foto che hai modificato: consenti alla Galleria di leggere le foto del telefono per includerle tutte.</string>
+    <string name="people_empty_yet">Ancora nessuna persona: compaiono qui man mano che i volti vengono trovati.</string>
+    <string name="people_empty">Nessuna persona trovata. Le persone viste in una sola foto compaiono con «Anche visti una volta».</string>
+    <string name="people_unnamed">Aggiungi un nome</string>
+    <string name="people_merge">Unisci</string>
+    <string name="people_merge_title">Unire queste persone?</string>
+    <string name="people_merge_body">Le loro foto diventano le foto di una sola persona. Serve quando la stessa persona è stata divisa in due.</string>
+    <string name="people_rename">Nome</string>
+    <string name="people_name_hint">Nome della persona</string>
+    <string name="people_page_hint">Tieni premuta una foto se questa persona non c\'è.</string>
+    <string name="people_not_this_title">Non è questa persona?</string>
+    <string name="people_not_this_body">Questo volto esce dal gruppo e non viene più messo con questa persona.</string>
+    <string name="people_not_this">Non è questa persona</string>
+    <string name="people_forget">Dimentica questa persona</string>
+    <string name="people_forget_body">I suoi volti e il suo nome vengono cancellati. Le foto restano come sono e non vengono più raggruppate sotto questa persona.</string>
+    <string name="people_forget_confirm">Dimentica</string>
+    <plurals name="people_selected">
+        <item quantity="one">%1$d persona</item>
+        <item quantity="other">%1$d persone</item>
+    </plurals>
+    <plurals name="people_count">
+        <item quantity="one">%1$d persona trovata</item>
+        <item quantity="other">%1$d persone trovate</item>
+    </plurals>
+    <plurals name="people_unanalyzed">
+        <item quantity="one">%1$d foto ancora da analizzare</item>
+        <item quantity="other">%1$d foto ancora da analizzare</item>
+    </plurals>
+    <plurals name="people_photos">
+        <item quantity="one">%1$d foto</item>
+        <item quantity="other">%1$d foto</item>
+    </plurals>
+    <string name="settings_model_faces">Volti (YuNet e SFace)</string>
+    <string name="settings_model_faces_desc">Trova i volti nelle foto e li raggruppa per persona, per la vista Persone. Usato solo se attivi Persone. %1$s</string>
+    <string name="settings_people">Persone</string>
+    <string name="settings_people_enable">Raggruppa le foto per volto</string>
+    <string name="settings_people_enable_desc">Trova i volti nelle foto, su questo telefono. Richiede il pacchetto Volti.</string>
+    <string name="settings_people_delete">Cancella tutti i dati dei volti</string>
+    <string name="settings_people_delete_body">Tutti i volti trovati, le persone e i nomi che hai dato vengono cancellati da questo telefono. Le foto non vengono toccate.</string>
+    <string name="settings_people_delete_confirm">Cancella</string>
+    <string name="settings_people_deleted">Dati dei volti cancellati</string>
+    <string name="settings_people_off_title">Disattivare Persone?</string>
+    <string name="settings_people_off_body">Non verranno più cercati volti. Puoi anche cancellare i volti e i nomi trovati finora, oppure tenerli per quando riattiverai Persone.</string>
+    <string name="settings_people_off_delete">Disattiva e cancella</string>
+    <string name="settings_people_off_keep">Disattiva, tieni i dati</string>
     <string name="auto_short">Auto</string>
     <string name="panel_hide">Nascondi il pannello</string>
     <string name="panel_show">Mostra il pannello</string>
