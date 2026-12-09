@@ -483,6 +483,13 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                         size = state.spotSize,
                         canRemove = ObjectRemover.available,
                         removing = state.removing,
+                        finding = state.findingDistractions,
+                        showSpots = state.showSpots,
+                        sensitivity = state.spotSensitivity,
+                        onRemovePeople = viewModel::removePeople,
+                        onRemoveDust = viewModel::removeDust,
+                        onShowSpots = viewModel::setShowSpots,
+                        onSensitivity = viewModel::setSpotSensitivity,
                         onType = viewModel::setSpotType,
                         onSize = viewModel::setSpotSize,
                         onSpot = viewModel::setSpot,
@@ -819,6 +826,9 @@ private fun messageText(m: Message): Int = when (m) {
     Message.REGION_FAILED -> R.string.msg_region_failed
     Message.MASKS_PACK_MISSING -> R.string.msg_masks_pack_missing
     Message.REMOVE_FAILED -> R.string.msg_remove_failed
+    Message.PEOPLE_NOT_FOUND -> R.string.msg_people_not_found
+    Message.DUST_NOT_FOUND -> R.string.msg_dust_not_found
+    Message.DISTRACTIONS_FAILED -> R.string.msg_distractions_failed
     Message.DENOISE_FAILED -> R.string.msg_denoise_failed
     Message.DENOISE_MEMORY -> R.string.msg_denoise_memory
     Message.BACKDROP_FAILED -> R.string.msg_backdrop_failed

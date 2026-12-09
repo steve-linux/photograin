@@ -330,9 +330,15 @@
     <string name="retouch_hint_remove">Paint over what you want to remove: people, wires, writing. The AI fills it in from what is around it, on the phone.</string>
     <string name="retouch_hint_remove_more">Paint more strokes over this removal to grow it: they are filled together. Paint away from it for a new one.</string>
     <string name="retouch_removing">Removing…</string>
+    <string name="distractions_people">Remove people</string>
+    <string name="distractions_dust">Remove dust</string>
+    <string name="distractions_show_spots">Visualize spots</string>
+    <string name="distractions_sensitivity">Sensitivity</string>
+    <string name="distractions_finding_people">Looking for people…</string>
+    <string name="distractions_finding_dust">Looking for dust…</string>
     <string name="retouch_hint_red_eye">Tap each red pupil: the circle fits itself to the red and turns it dark. If some red is left at the edge, make the circle larger with Brush size.</string>
     <string name="guide_heal_title">Remove blemishes</string>
-    <string name="guide_heal_body">In Retouch, choose Heal and tap what you want to remove: a spot, a speck of dust, a wire. Photograin covers it with a matching nearby area. Drag the dashed circle to pick a different source, and use Clone for an exact copy. Red eye turns flash-lit pupils dark with one tap each. For larger things, such as a person or a sign, choose Remove and paint over them: the AI fills the area in.</string>
+    <string name="guide_heal_body">In Retouch, choose Heal and tap what you want to remove: a spot, a speck of dust, a wire. Photograin covers it with a matching nearby area. Drag the dashed circle to pick a different source, and use Clone for an exact copy. Red eye turns flash-lit pupils dark with one tap each. For larger things, such as a person or a sign, choose Remove and paint over them: the AI fills the area in. Remove people does it by itself for the people in the background, keeping the subject; delete a removal to keep someone. Remove dust heals the specks of sensor dust on smooth areas such as the sky, and Visualize spots shows the photo in black and white so the dust left stands out.</string>
     <string name="perspective_vertical">Vertical perspective</string>
     <string name="perspective_horizontal">Horizontal perspective</string>
     <string name="straighten_auto">Auto straighten</string>
@@ -397,6 +403,9 @@
     <string name="background_transparent_hint">PNG and WebP keep the transparency; other formats get a white background.</string>
     <string name="msg_subject_failed">Could not find the subject</string>
     <string name="msg_remove_failed">Could not remove the object</string>
+    <string name="msg_people_not_found">No people to remove: the subject is kept, and people already removed are skipped</string>
+    <string name="msg_dust_not_found">No dust found. Try a higher sensitivity with Visualize spots</string>
+    <string name="msg_distractions_failed">Could not look for distractions</string>
     <string name="msg_denoise_failed">Could not reduce the noise with AI</string>
     <string name="msg_denoise_memory">Not enough free memory for AI noise reduction: close other apps and try again</string>
     <string name="range_title">Range</string>
@@ -505,6 +514,7 @@
     <string name="help_range_tolerance">How similar a color has to be to the one you picked to be included.</string>
     <string name="help_look_amount">How strongly the chosen style or LUT is applied, from none to full.</string>
     <string name="help_retouch_opacity">How strongly the correction covers what is under it.</string>
+    <string name="help_distractions_sensitivity">How faint a speck may be for Visualize spots to show it and Remove dust to find it. Higher finds more, but may take texture for dust.</string>
     <string name="help_straighten">Rotates the photo by small amounts to level a tilted horizon.</string>
     <string name="help_perspective_vertical">Straightens lines that lean toward each other, like buildings shot from below.</string>
     <string name="help_perspective_horizontal">Corrects a photo taken at an angle from the side, so the front looks square.</string>

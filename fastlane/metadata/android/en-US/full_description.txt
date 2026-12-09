@@ -14,7 +14,7 @@ Edits are saved as a recipe next to the photo, not burned into it. Reopen a phot
 Aspect ratio presets, rotate and flip, straighten by hand or automatically from the lines in the photo, and perspective correction with sliders or by marking four corners of something rectangular.
 
 <b>Retouch</b>
-Heal and clone to remove spots, dust and small objects, and fix red eye with one tap per pupil.
+Heal and clone to remove spots, dust and small objects, and fix red eye with one tap per pupil. Remove background people and sensor dust automatically, with Visualize spots.
 
 <b>RAW and wide color</b>
 Opens DNG, CR2, CR3, NEF, ARW, RAF, ORF, RW2 and other RAW files with LibRaw, keeping 16 bits per channel all the way to the GPU. Photos with wide-gamut profiles (Display P3, Adobe RGB) keep their most saturated colors.
