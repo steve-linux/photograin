@@ -124,6 +124,11 @@ Editor fotografico non distruttivo per Android, libero (GPL-3.0-or-later) e pens
   nome, cartella, parole chiave, album e ciò che la foto mostra (persone, cielo, tramonto, mare,
   spiaggia, montagne, edifici, veicoli, animali, cibo, interni, notte…), riconosciuto offline dal
   modello di scena del pacchetto «Maschere IA».
+- **Persone**: la scheda Persone raggruppa le foto per volto, come la vista Persone di Lightroom:
+  dai un nome a ogni persona, unisci due gruppi della stessa persona, togli una foto sbagliata con
+  «Non è questa persona». È spenta finché non la attivi e usa il pacchetto «Volti» (19 MB, YuNet e
+  SFace); i volti si analizzano sul telefono, senza rete, e quello che viene trovato resta nella
+  memoria privata dell'app, escluso da backup e trasferimenti, cancellabile da Impostazioni → Persone.
 - **Sincronizzazione senza Internet**: in Impostazioni → Sincronizzazione scegli una cartella
   (di Syncthing, o di un'app cloud come Nextcloud che la offre ad Android): modifiche, versioni,
   valutazioni, etichette, parole chiave e album ci vengono salvati e uniti con quelli di altri telefoni
@@ -184,5 +189,6 @@ compatibile con la GPL-3.0.
 libjxl (con highway, brotli e skcms), libavif e libaom sono BSD, compatibili con la GPL-3.0.
 ncnn (BSD-3-Clause) con glslang (licenze BSD/MIT/Apache-2.0), il modello Real-ESRGAN (BSD-3-Clause)
 il modello U²-Net (Apache-2.0), il modello MI-GAN (MIT) e il modello MobileSAM (Apache-2.0) sono
-compatibili con la GPL-3.0, come i pacchetti facoltativi IS-Net e SCUNet (Apache-2.0).
+compatibili con la GPL-3.0, come i pacchetti facoltativi IS-Net e SCUNet (Apache-2.0) e Volti
+(YuNet, MIT, e SFace, Apache-2.0).
 Nessuna dipendenza da Google Play Services o servizi proprietari.
