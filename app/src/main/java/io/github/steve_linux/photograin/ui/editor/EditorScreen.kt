@@ -461,7 +461,7 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                     suggestions = state.suggestions,
                     analyzing = state.analyzing,
                     masksPack = state.masksPack,
-                    findingAreas = state.findingSubject || state.findingSky || state.findingRegions,
+                    findingAreas = state.findingSubject || state.findingSky || state.findingRegions || state.findingDepth,
                     onApplyPreset = viewModel::applyPreset,
                     onSavePreset = viewModel::savePreset,
                     onDeletePreset = viewModel::deletePreset,
@@ -566,6 +566,9 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                         onClearObject = viewModel::clearObject,
                         onRemoveBackground = viewModel::removeBackground,
                         onBlurBackground = viewModel::blurBackground,
+                        onBlurByDepth = viewModel::blurByDepth,
+                        findingDepth = state.findingDepth,
+                        depthPack = state.depthPack,
                         onBackground = viewModel::setMaskBackground,
                         onBackgroundImage = viewModel::setMaskBackgroundImage,
                         importingBackdrop = state.importingBackdrop,
@@ -881,6 +884,8 @@ private fun messageText(m: Message): Int = when (m) {
     Message.REGION_NOT_FOUND -> R.string.msg_region_not_found
     Message.REGION_FAILED -> R.string.msg_region_failed
     Message.MASKS_PACK_MISSING -> R.string.msg_masks_pack_missing
+    Message.DEPTH_PACK_MISSING -> R.string.msg_depth_pack_missing
+    Message.DEPTH_FAILED -> R.string.msg_depth_failed
     Message.REMOVE_FAILED -> R.string.msg_remove_failed
     Message.PEOPLE_NOT_FOUND -> R.string.msg_people_not_found
     Message.DUST_NOT_FOUND -> R.string.msg_dust_not_found

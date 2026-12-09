@@ -836,6 +836,31 @@
     <string name="msg_preset_mask_added">Maschera aggiunta: rifiniscila in Ritocco</string>
     <string name="mask_save_preset">Salva come preset adattivo</string>
     <string name="mask_save_preset_hint">Si adattano ad altre foto solo le maschere IA (soggetto, cielo, persone, paesaggio) e gli intervalli di toni o colori; le pennellate non vengono salvate.</string>
+    <!-- Profondità: maschere di profondità e sfocatura obiettivo con profondità -->
+    <string name="quick_lens_blur">Sfocatura obiettivo</string>
+    <string name="local_blur_by_depth">Sfocatura con profondità</string>
+    <string name="local_depth_n">Profondità %1$d</string>
+    <string name="local_add_depth">Intervallo di profondità</string>
+    <string name="local_finding_depth">Stima della profondità della foto…</string>
+    <string name="local_depth_pack_missing">Le maschere di profondità richiedono il pacchetto Profondità: scarica photograin-depth.zip col browser e importalo da Impostazioni → Modelli IA.</string>
+    <string name="local_hint_depth">Seleziona in base alla distanza dalla fotocamera, stimata senza connessione dal modello di profondità: 0 è la cosa più lontana della foto, 100 la più vicina. Tocca la foto per centrare l\'intervallo su quella distanza.</string>
+    <string name="local_hint_depth_blur">Tocca la foto per mettere a fuoco lì: ciò che sta a quella distanza resta nitido e la sfocatura cresce davanti e dietro, come con un obiettivo molto aperto.</string>
+    <string name="local_hint_depth_brush">Dipingi o cancella per correggere dove la profondità è sbagliata, per esempio sulle parti sottili contro il cielo.</string>
+    <string name="depth_focus">Distanza di messa a fuoco</string>
+    <string name="depth_of_field">Profondità di campo</string>
+    <string name="depth_transition">Transizione</string>
+    <string name="depth_far">Più lontano</string>
+    <string name="depth_near">Più vicino</string>
+    <string name="help_depth_focus">La distanza a fuoco, dalla cosa più lontana della foto (0) alla più vicina (100). Toccando la foto si sposta alla distanza toccata.</string>
+    <string name="help_depth_of_field">Quanto è profonda la zona nitida attorno al fuoco: più ampia tiene a fuoco più scena, come chiudere il diaframma.</string>
+    <string name="help_depth_transition">Quanto gradualmente cresce la sfocatura lontano dalla zona nitida: bassa dà uno stacco netto, alta un passaggio naturale con la distanza.</string>
+    <string name="help_depth_far">La distanza più lontana selezionata: 0 è la cosa più lontana della foto.</string>
+    <string name="help_depth_near">La distanza più vicina selezionata: 100 è la cosa più vicina della foto.</string>
+    <string name="help_depth_feather">Quanto gradualmente la selezione si spegne oltre la distanza più vicina e più lontana.</string>
+    <string name="msg_depth_pack_missing">Le maschere di profondità e la sfocatura con profondità richiedono il pacchetto Profondità: importalo da Impostazioni → Modelli IA.</string>
+    <string name="msg_depth_failed">Impossibile stimare la profondità di questa foto</string>
+    <string name="settings_model_depth">Profondità (Depth Anything V2)</string>
+    <string name="settings_model_depth_desc">Stima quanto è lontana ogni parte della foto, per la sfocatura obiettivo con profondità e le maschere Intervallo di profondità. Qualche secondo per foto. %1$s</string>
     <!-- Vista Persone -->
     <string name="home_tab_people">Persone</string>
     <string name="people_intro_title">Raggruppa le foto per persona</string>
