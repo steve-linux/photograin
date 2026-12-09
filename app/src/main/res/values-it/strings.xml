@@ -870,7 +870,7 @@
     <string name="settings_model_faces_desc">Trova i volti nelle foto e li raggruppa per persona, per la vista Persone. Usato solo se attivi Persone. %1$s</string>
     <string name="settings_people">Persone</string>
     <string name="settings_people_enable">Raggruppa le foto per volto</string>
-    <string name="settings_people_enable_desc">Disattivato finché non lo attivi. Richiede il pacchetto Volti.</string>
+    <string name="settings_people_enable_desc">Trova i volti nelle foto, su questo telefono. Richiede il pacchetto Volti.</string>
     <string name="settings_people_delete">Cancella tutti i dati dei volti</string>
     <string name="settings_people_delete_body">Tutti i volti trovati, le persone e i nomi che hai dato vengono cancellati da questo telefono. Le foto non vengono toccate.</string>
     <string name="settings_people_delete_confirm">Cancella</string>

@@ -32,7 +32,7 @@ data class Person(val id: Long, val name: String? = null)
 /** A person as the People view lists them. */
 data class PersonSummary(
     val person: Person,
-    /** The face shown for them: the largest. */
+    /** The face shown for them: the one most like their average face. */
     val cover: FaceEntry,
     /** Their photos, newest found last, each once. */
     val photos: List<String>,
@@ -200,7 +200,8 @@ class FaceIndex(
             val person = people[id] ?: return@mapNotNull null
             val photos = list.map { it.uri }.distinct()
             if (person.name == null && photos.size < minPhotos) return@mapNotNull null
-            PersonSummary(person, list.maxBy { (it.box[2] - it.box[0]) * (it.box[3] - it.box[1]) }, photos)
+            val centroid = centroids.getValue(id)
+            PersonSummary(person, list.maxBy { dot(it.features, centroid) }, photos)
         }.sortedWith(
             compareBy<PersonSummary> { it.person.name == null }
                 .thenBy { it.person.name?.lowercase() }

@@ -224,7 +224,7 @@ private fun People(modifier: Modifier, recents: List<Uri>, onOpen: (Uri) -> Unit
                 val waiting = sources?.count { !index.isScanned(RecipeStore.keyOf(it.toString())) } ?: 0
                 Text(
                     if (waiting == 0) {
-                        pluralStringResource(R.plurals.people_count, everyone.size, everyone.size)
+                        pluralStringResource(R.plurals.people_count, listed.size, listed.size)
                     } else {
                         pluralStringResource(R.plurals.people_unanalyzed, waiting, waiting)
                     },

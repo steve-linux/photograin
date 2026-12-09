@@ -884,7 +884,7 @@
     <string name="settings_model_faces_desc">Finds the faces in your photos and groups them by person, for the People view. Used only once you turn People on. %1$s</string>
     <string name="settings_people">People</string>
     <string name="settings_people_enable">Group photos by face</string>
-    <string name="settings_people_enable_desc">Off unless you turn it on. Needs the faces pack.</string>
+    <string name="settings_people_enable_desc">Finds the faces in your photos on this phone. Needs the faces pack.</string>
     <string name="settings_people_delete">Delete all face data</string>
     <string name="settings_people_delete_body">Every face found, every person and every name you gave is deleted from this phone. The photos are not touched.</string>
     <string name="settings_people_delete_confirm">Delete</string>
