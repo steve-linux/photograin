@@ -105,6 +105,8 @@
     <string name="auto_light">Auto light</string>
     <string name="histogram_rgb">RGB histogram</string>
     <string name="histogram_clipping">Clipping</string>
+    <string name="histogram_clip_shadows">Shadows clipped</string>
+    <string name="histogram_clip_highlights">Highlights clipped</string>
     <string name="histogram_clipping_legend">Blue: blocked shadows · Red: clipped highlights</string>
     <string name="mode_curves">Curves</string>
     <string name="mode_hsl" translatable="false">HSL</string>
@@ -282,7 +284,7 @@
     <string name="guide_look_title">Styles and presets</string>
     <string name="guide_look_body">In the Styles tab, pick a ready-made look with one tap and set its strength. You can import .cube styles from other programs. When you like the photo, tap “Save preset” to reuse the same edits on other photos.</string>
     <string name="guide_light_title">Light</string>
-    <string name="guide_light_body">Exposure, contrast, highlights, shadows, whites and blacks. Switch to “Curves” for finer control of the tones. Double-tap a slider\'s name to set it back to its starting value. Hold it down instead to read what that slider does.</string>
+    <string name="guide_light_body">Exposure, contrast, highlights, shadows, whites and blacks. Switch to “Curves” for finer control of the tones. Double-tap a slider\'s name to set it back to its starting value. Hold it down instead to read what that slider does. While you drag a slider, rest a second finger on the screen to see the clipped shadows in blue and the blown highlights in red. Tap the photo with two fingers to show or hide the histogram; its corner triangles light up when shadows or highlights clip, and tapping one shows them on the photo.</string>
     <string name="guide_color_title">Color</string>
     <string name="guide_color_body">Temperature, tint, vibrance and saturation. In “HSL” you change the hue, saturation and lightness of a single color, such as the blue of the sky. With the Eyedropper, tap something that should be white or gray and the white balance is set for you.</string>
     <string name="guide_detail_title">Detail and Effects</string>
@@ -519,6 +521,7 @@
     <string name="help_perspective_vertical">Straightens lines that lean toward each other, like buildings shot from below.</string>
     <string name="help_perspective_horizontal">Corrects a photo taken at an angle from the side, so the front looks square.</string>
     <string name="photo_full">Show the photo full screen</string>
+    <string name="histogram_show">Histogram</string>
     <string name="photo_exit_full">Show the controls</string>
     <string name="text_font">Font</string>
     <string name="versions_title">Versions</string>
