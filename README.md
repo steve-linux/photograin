@@ -92,6 +92,10 @@ Editor fotografico non distruttivo per Android, libero (GPL-3.0-or-later) e pens
   scritte dipingendoci sopra; [MI-GAN](https://github.com/Picsart-AI-Research/MI-GAN), eseguito
   da ncnn sul telefono, ricostruisce lo sfondo. Le pennellate restano nella ricetta e si ricalcolano
   all'esportazione. Nessuna connessione.
+- **Rimozione distrazioni**: nel Ritocco, "Rimuovi persone" trova da sola le persone sullo sfondo
+  (con il pacchetto Maschere IA) e le toglie lasciando il soggetto; "Rimuovi polvere" corregge i
+  granelli di polvere del sensore sulle zone uniformi, e "Visualizza macchie" mostra la foto in
+  bianco e nero per scovare quelli rimasti. Vedi [docs/DISTRACTIONS.md](docs/DISTRACTIONS.md).
 - **Unione HDR**: dalla schermata iniziale scegli 2-9 scatti della stessa scena fatti a esposizioni
   diverse (bracketing, anche RAW); vengono allineati se fatti a mano libera, uniti con la fusione
   di esposizioni di Mertens e ripuliti dai "fantasmi" di ciò che si è mosso. Il risultato si
@@ -115,6 +119,11 @@ Editor fotografico non distruttivo per Android, libero (GPL-3.0-or-later) e pens
   ([Natural Earth](https://www.naturalearthdata.com), pubblico dominio) funziona offline; la mappa dettagliata
   di OpenStreetMap è facoltativa e si attiva solo dopo un avviso su cosa riceve il server. Dettagli in
   [docs/MAP.md](docs/MAP.md).
+- **Persone**: la scheda Persone raggruppa le foto per volto, come la vista Persone di Lightroom:
+  dai un nome a ogni persona, unisci due gruppi della stessa persona, togli una foto sbagliata con
+  «Non è questa persona». È spenta finché non la attivi e usa il pacchetto «Volti» (19 MB, YuNet e
+  SFace); i volti si analizzano sul telefono, senza rete, e quello che viene trovato resta nella
+  memoria privata dell'app, escluso da backup e trasferimenti, cancellabile da Impostazioni → Persone.
 - **Sincronizzazione senza Internet**: in Impostazioni → Sincronizzazione scegli una cartella
   (di Syncthing, o di un'app cloud come Nextcloud che la offre ad Android): modifiche, versioni,
   valutazioni, etichette, parole chiave e album ci vengono salvati e uniti con quelli di altri telefoni
@@ -175,5 +184,6 @@ compatibile con la GPL-3.0.
 libjxl (con highway, brotli e skcms), libavif e libaom sono BSD, compatibili con la GPL-3.0.
 ncnn (BSD-3-Clause) con glslang (licenze BSD/MIT/Apache-2.0), il modello Real-ESRGAN (BSD-3-Clause)
 il modello U²-Net (Apache-2.0), il modello MI-GAN (MIT) e il modello MobileSAM (Apache-2.0) sono
-compatibili con la GPL-3.0, come i pacchetti facoltativi IS-Net e SCUNet (Apache-2.0).
+compatibili con la GPL-3.0, come i pacchetti facoltativi IS-Net e SCUNet (Apache-2.0) e Volti
+(YuNet, MIT, e SFace, Apache-2.0).
 Nessuna dipendenza da Google Play Services o servizi proprietari.

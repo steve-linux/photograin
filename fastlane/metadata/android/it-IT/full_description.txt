@@ -14,7 +14,7 @@ Le modifiche sono salvate come una "ricetta" a parte, non impresse nella foto. P
 Proporzioni predefinite, rotazione e specchio, raddrizzamento a mano o automatico dalle linee della foto, e correzione della prospettiva con i cursori o segnando quattro angoli di qualcosa di rettangolare.
 
 <b>Ritocco</b>
-Correttivo e clona per togliere macchie, polvere e piccoli oggetti, e occhi rossi corretti con un tocco per pupilla.
+Correttivo e clona per togliere macchie, polvere e piccoli oggetti, e occhi rossi corretti con un tocco per pupilla. Rimozione automatica delle persone sullo sfondo e della polvere del sensore, con Visualizza macchie.
 
 <b>RAW e colori ad ampia gamma</b>
 Apre DNG, CR2, CR3, NEF, ARW, RAF, ORF, RW2 e altri file RAW con LibRaw, mantenendo 16 bit per canale fino alla GPU. Le foto con profili ad ampia gamma (Display P3, Adobe RGB) conservano i colori più saturi.

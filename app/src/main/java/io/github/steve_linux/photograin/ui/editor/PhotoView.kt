@@ -30,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -58,6 +59,7 @@ import io.github.steve_linux.photograin.render.PreviewFrame
 import io.github.steve_linux.photograin.render.PreviewRenderer
 import io.github.steve_linux.photograin.render.RgbHistogram
 import kotlin.math.abs
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -71,7 +73,10 @@ internal fun PhotoView(
     onHistogram: ((RgbHistogram) -> Unit)? = null,
     showClipping: Boolean = false,
     hslControl: HslControl = HslControl.SATURATION,
+    /** A short tap on the photo, where the tool gives taps no other meaning: shows or hides the controls. */
+    onTap: (() -> Unit)? = null,
 ) {
+    val currentOnTap by rememberUpdatedState(onTap)
     val image = state.image ?: return
     val cropMode = state.tool == ToolGroup.CROP
     val localMode = state.tool == ToolGroup.LOCAL
@@ -115,13 +120,20 @@ internal fun PhotoView(
     }
 
     val density = LocalDensity.current
-    BoxWithConstraints(modifier.fillMaxSize()) {
+    // Clipped: a zoomed photo, its divider and overlays must not spill over the panels below.
+    BoxWithConstraints(modifier.fillMaxSize().clipToBounds()) {
         val viewW = constraints.maxWidth.toFloat()
         val viewH = constraints.maxHeight.toFloat()
         val padding = with(density) { (if (cropMode) 28.dp else 8.dp).toPx() }
         val total = layout.size
         val fit = min((viewW - 2 * padding) / total.width, (viewH - 2 * padding) / total.height)
         val scale = fit * zoom
+        // Panning stops at the photo's edges: it cannot be dragged out of the view.
+        val clampPan by rememberUpdatedState { p: Offset, z: Float ->
+            val maxX = max(0f, (total.width * fit * z - viewW) / 2)
+            val maxY = max(0f, (total.height * fit * z - viewH) / 2)
+            Offset(p.x.coerceIn(-maxX, maxX), p.y.coerceIn(-maxY, maxY))
+        }
         val frameLeft = (viewW - total.width * scale) / 2 + pan.x
         val frameTop = (viewH - total.height * scale) / 2 + pan.y
         val frameRect = RectF(frameLeft, frameTop, frameLeft + total.width * scale, frameTop + total.height * scale)
@@ -216,7 +228,7 @@ internal fun PhotoView(
                 onTransform = { centroid, panChange, zoomChange ->
                     val newZoom = (zoom * zoomChange).coerceIn(1f, 12f)
                     val factor = newZoom / zoom
-                    pan = (pan - (centroid - center)) * factor + (centroid - center) + panChange
+                    pan = clampPan((pan - (centroid - center)) * factor + (centroid - center) + panChange, newZoom)
                     zoom = newZoom
                     if (zoom == 1f) pan = Offset.Zero
                 },
@@ -225,7 +237,7 @@ internal fun PhotoView(
                         zoom = 1f; pan = Offset.Zero
                     } else {
                         zoom = 3f
-                        pan = (center - tap) * 2f
+                        pan = clampPan((center - tap) * 2f, 3f)
                     }
                 },
             )
@@ -268,6 +280,8 @@ internal fun PhotoView(
             val currentRemoving by rememberUpdatedState(
                 (state.activeSpot?.let { state.edit.retouch[it].type } ?: state.spotType) == RetouchType.REMOVE,
             )
+            val spotView = state.spotView
+            if (space != null && retouchMode && state.showSpots && spotView != null) SpotViewOverlay(spotView, space)
             if (space != null && retouchMode) RetouchOverlay(state.edit.retouch, state.activeSpot, space, state.removeDraft)
             if (space != null && maskMode) {
                 MaskOverlay(
@@ -284,7 +298,7 @@ internal fun PhotoView(
                             val factor = newZoom / zoom
                             // Zoom around the fingers: keep the point under the centroid fixed.
                             val center = Offset(viewW / 2, viewH / 2)
-                            pan = (pan - (centroid - center)) * factor + (centroid - center) + panChange
+                            pan = clampPan((pan - (centroid - center)) * factor + (centroid - center) + panChange, newZoom)
                             zoom = newZoom
                             if (zoom == 1f) pan = Offset.Zero
                         }
@@ -297,11 +311,12 @@ internal fun PhotoView(
                                 } else {
                                     val center = Offset(viewW / 2, viewH / 2)
                                     zoom = 2.5f
-                                    pan = (center - tap) * 1.5f
+                                    pan = clampPan((center - tap) * 1.5f, 2.5f)
                                 }
                             },
+                            onTap = { currentOnTap?.invoke() },
                             onPress = {
-                                // Holding the photo shows the original; a short tap does nothing.
+                                // Holding the photo shows the original; a short tap goes to onTap.
                                 coroutineScope {
                                     val reveal = launch {
                                         delay(180)
@@ -642,8 +657,12 @@ private fun SplitDivider(split: Float, rect: RectF, onSplit: (Float) -> Unit) {
     val currentRect by rememberUpdatedState(rect)
     val currentSplit by rememberUpdatedState(split)
     Canvas(Modifier.fillMaxSize()) {
-        drawLine(Color.White, Offset(x, rect.top), Offset(x, rect.bottom), strokeWidth = 2.dp.toPx())
-        drawCircle(color, radius = 12.dp.toPx(), center = Offset(x, rect.centerY()))
+        // Only the visible part of the photo: zoomed in, it reaches past the view.
+        val top = max(rect.top, 0f)
+        val bottom = min(rect.bottom, size.height)
+        if (bottom <= top) return@Canvas
+        drawLine(Color.White, Offset(x, top), Offset(x, bottom), strokeWidth = 2.dp.toPx())
+        drawCircle(color, radius = 12.dp.toPx(), center = Offset(x, (top + bottom) / 2))
     }
     val handle = 48.dp
     val handlePx = with(density) { handle.toPx() }

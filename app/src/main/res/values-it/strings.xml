@@ -98,6 +98,8 @@
     <string name="auto_light">Luce automatica</string>
     <string name="histogram_rgb">Istogramma RGB</string>
     <string name="histogram_clipping">Clipping</string>
+    <string name="histogram_clip_shadows">Ombre chiuse</string>
+    <string name="histogram_clip_highlights">Alte luci bruciate</string>
     <string name="histogram_clipping_legend">Blu: ombre chiuse · Rosso: alte luci bruciate</string>
     <string name="mode_curves">Curve</string>
     <string name="reset_curve">Ripristina curva</string>
@@ -264,11 +266,11 @@
     <string name="guide_open_title">Apri una foto</string>
     <string name="guide_open_body">Tocca «Apri foto» oppure condividi una foto con Photograin da un\'altra app. Funziona con JPEG, PNG, WebP, HEIC, AVIF, JPEG XL e con i file RAW delle fotocamere. L\'originale non viene mai modificato: le modifiche si salvano da sole e le ritrovi riaprendo la foto dalle recenti.</string>
     <string name="guide_compare_title">Confronta con l\'originale</string>
-    <string name="guide_compare_body">Tieni premuto sulla foto per vedere l\'originale, oppure tocca {icon} per dividere la foto in due e trascinare la linea tra prima e dopo. Usa la freccia in alto per annullare e il menu per ripetere.</string>
+    <string name="guide_compare_body">Tieni premuto sulla foto per vedere l\'originale, oppure tocca {icon} per dividere la foto in due e trascinare la linea tra prima e dopo. Un tocco breve sulla foto nasconde i controlli, un altro li riporta. Usa la freccia in alto per annullare e il menu per ripetere.</string>
     <string name="guide_look_title">Stili e preset</string>
     <string name="guide_look_body">Nella scheda Stili scegli un aspetto pronto con un tocco e regolane l\'intensità. Puoi importare stili .cube da altri programmi. Quando la foto ti piace, tocca «Salva preset» per riusare le stesse modifiche su altre foto.</string>
     <string name="guide_light_title">Luce</string>
-    <string name="guide_light_body">Esposizione, contrasto, luci, ombre, bianchi e neri. Passa a «Curve» per un controllo più fine dei toni. Tocca due volte il nome di un cursore per riportarlo al valore iniziale. Tienilo premuto invece per leggere a cosa serve quel cursore.</string>
+    <string name="guide_light_body">Esposizione, contrasto, luci, ombre, bianchi e neri. Passa a «Curve» per un controllo più fine dei toni. Tocca due volte il nome di un cursore per riportarlo al valore iniziale. Tienilo premuto invece per leggere a cosa serve quel cursore. Mentre muovi un cursore, appoggia un secondo dito sullo schermo per vedere in blu le ombre chiuse e in rosso le alte luci bruciate. Tocca la foto con due dita per mostrare o nascondere l\'istogramma: i triangoli negli angoli si accendono quando ombre o luci vanno in clipping, e toccandone uno le vedi sulla foto.</string>
     <string name="guide_color_title">Colore</string>
     <string name="guide_color_body">Temperatura, tinta, vividezza e saturazione. In «HSL» cambi tonalità, saturazione e luminosità di un solo colore, per esempio il blu del cielo. Col Contagocce tocchi qualcosa che dovrebbe essere bianco o grigio e il bilanciamento del bianco si regola da solo.</string>
     <string name="guide_detail_title">Dettagli ed Effetti</string>
@@ -316,9 +318,15 @@
     <string name="retouch_hint_remove">Dipingi sopra ciò che vuoi togliere: persone, cavi, scritte. L\'IA lo riempie con quello che c\'è intorno, sul telefono.</string>
     <string name="retouch_hint_remove_more">Dipingi altre pennellate su questa rimozione per allargarla: si riempiono insieme. Dipingi lontano per una nuova.</string>
     <string name="retouch_removing">Rimozione in corso…</string>
+    <string name="distractions_people">Rimuovi persone</string>
+    <string name="distractions_dust">Rimuovi polvere</string>
+    <string name="distractions_show_spots">Visualizza macchie</string>
+    <string name="distractions_sensitivity">Sensibilità</string>
+    <string name="distractions_finding_people">Ricerca delle persone…</string>
+    <string name="distractions_finding_dust">Ricerca della polvere…</string>
     <string name="retouch_hint_red_eye">Tocca ogni pupilla rossa: il cerchio si adatta al rosso e lo scurisce. Se resta del rosso sul bordo, allarga il cerchio con Dimensione pennello.</string>
     <string name="guide_heal_title">Togliere i difetti</string>
-    <string name="guide_heal_body">In Ritocco scegli Correggi e tocca quello che vuoi togliere: una macchia, un granello di polvere, un filo. Photograin lo copre con una zona vicina simile. Trascina il cerchio tratteggiato per scegliere un\'altra zona, e usa Clona per una copia esatta. Occhi rossi scurisce le pupille rosse del flash con un tocco ciascuna. Per cose più grandi, come una persona o un cartello, scegli Rimuovi e dipingici sopra: l\'IA riempie la zona.</string>
+    <string name="guide_heal_body">In Ritocco scegli Correggi e tocca quello che vuoi togliere: una macchia, un granello di polvere, un filo. Photograin lo copre con una zona vicina simile. Trascina il cerchio tratteggiato per scegliere un\'altra zona, e usa Clona per una copia esatta. Occhi rossi scurisce le pupille rosse del flash con un tocco ciascuna. Per cose più grandi, come una persona o un cartello, scegli Rimuovi e dipingici sopra: l\'IA riempie la zona. Rimuovi persone lo fa da sola per le persone sullo sfondo, lasciando il soggetto; elimina una rimozione per tenere qualcuno. Rimuovi polvere corregge i granelli di polvere del sensore sulle zone uniformi come il cielo, e Visualizza macchie mostra la foto in bianco e nero, così la polvere rimasta salta all\'occhio.</string>
     <string name="perspective_vertical">Prospettiva verticale</string>
     <string name="perspective_horizontal">Prospettiva orizzontale</string>
     <string name="straighten_auto">Raddrizza automaticamente</string>
@@ -383,6 +391,9 @@
     <string name="background_transparent_hint">PNG e WebP mantengono la trasparenza; gli altri formati ricevono uno sfondo bianco.</string>
     <string name="msg_subject_failed">Impossibile trovare il soggetto</string>
     <string name="msg_remove_failed">Impossibile rimuovere l\'oggetto</string>
+    <string name="msg_people_not_found">Nessuna persona da rimuovere: il soggetto resta, e chi è già stato rimosso viene saltato</string>
+    <string name="msg_dust_not_found">Nessuna polvere trovata. Prova una sensibilità più alta con Visualizza macchie</string>
+    <string name="msg_distractions_failed">Impossibile cercare le distrazioni</string>
     <string name="msg_denoise_failed">Impossibile ridurre il rumore con l\'IA</string>
     <string name="msg_denoise_memory">Memoria libera insufficiente per la riduzione rumore con l\'IA: chiudi altre app e riprova</string>
     <string name="range_title">Intervallo</string>
@@ -491,10 +502,12 @@
     <string name="help_range_tolerance">Quanto un colore deve somigliare a quello scelto per essere incluso.</string>
     <string name="help_look_amount">Quanto forte viene applicato lo stile o la LUT scelta, da niente a pieno.</string>
     <string name="help_retouch_opacity">Quanto la correzione copre ciò che c\'è sotto.</string>
+    <string name="help_distractions_sensitivity">Quanto può essere tenue una macchia perché Visualizza macchie la mostri e Rimuovi polvere la trovi. Più alta ne trova di più, ma può scambiare una trama per polvere.</string>
     <string name="help_straighten">Ruota la foto di poco per mettere dritto un orizzonte storto.</string>
     <string name="help_perspective_vertical">Raddrizza le linee che convergono, come i palazzi fotografati dal basso.</string>
     <string name="help_perspective_horizontal">Corregge una foto scattata di sbieco, così la facciata torna dritta.</string>
     <string name="photo_full">Foto a schermo intero</string>
+    <string name="histogram_show">Istogramma</string>
     <string name="photo_exit_full">Mostra i controlli</string>
     <string name="text_font">Carattere</string>
     <string name="versions_title">Versioni</string>
@@ -851,4 +864,63 @@
         <item quantity="one">%d foto</item>
         <item quantity="other">%d foto</item>
     </plurals>
+    <!-- Vista Persone -->
+    <string name="home_tab_people">Persone</string>
+    <string name="people_intro_title">Raggruppa le foto per persona</string>
+    <string name="people_intro_body">Photograin può trovare i volti nelle tue foto e riunire le foto della stessa persona, così puoi darle un nome e ritrovarle, come nella vista Persone di Lightroom.</string>
+    <string name="people_privacy">I volti vengono analizzati su questo telefono, senza rete. Quello che viene trovato resta nella memoria privata dell\'app: non viene mai inviato da nessuna parte, è escluso dai backup e dal trasferimento a un nuovo telefono e si può cancellare in qualsiasi momento da Impostazioni → Persone.</string>
+    <string name="people_enable">Attiva Persone</string>
+    <string name="people_needs_pack">Persone richiede il pacchetto Volti (circa 19 MB): scaricalo da Impostazioni → Modelli IA, poi importalo.</string>
+    <string name="people_open_settings">Apri le Impostazioni</string>
+    <string name="people_analyzing">Cerco i volti: %1$d di %2$d</string>
+    <string name="people_analyze">Cerca i volti</string>
+    <string name="people_show_all">Anche visti una volta</string>
+    <string name="people_only_edited">Vengono analizzate solo le foto che hai modificato: consenti alla Galleria di leggere le foto del telefono per includerle tutte.</string>
+    <string name="people_empty_yet">Ancora nessuna persona: compaiono qui man mano che i volti vengono trovati.</string>
+    <string name="people_empty">Nessuna persona trovata. Le persone viste in una sola foto compaiono con «Anche visti una volta».</string>
+    <string name="people_unnamed">Aggiungi un nome</string>
+    <string name="people_merge">Unisci</string>
+    <string name="people_merge_title">Unire queste persone?</string>
+    <string name="people_merge_body">Le loro foto diventano le foto di una sola persona. Serve quando la stessa persona è stata divisa in due.</string>
+    <string name="people_rename">Nome</string>
+    <string name="people_name_hint">Nome della persona</string>
+    <string name="people_page_hint">Tieni premuta una foto se questa persona non c\'è.</string>
+    <string name="people_not_this_title">Non è questa persona?</string>
+    <string name="people_not_this_body">Questo volto esce dal gruppo e non viene più messo con questa persona.</string>
+    <string name="people_not_this">Non è questa persona</string>
+    <string name="people_forget">Dimentica questa persona</string>
+    <string name="people_forget_body">I suoi volti e il suo nome vengono cancellati. Le foto restano come sono e non vengono più raggruppate sotto questa persona.</string>
+    <string name="people_forget_confirm">Dimentica</string>
+    <plurals name="people_selected">
+        <item quantity="one">%1$d persona</item>
+        <item quantity="other">%1$d persone</item>
+    </plurals>
+    <plurals name="people_count">
+        <item quantity="one">%1$d persona trovata</item>
+        <item quantity="other">%1$d persone trovate</item>
+    </plurals>
+    <plurals name="people_unanalyzed">
+        <item quantity="one">%1$d foto ancora da analizzare</item>
+        <item quantity="other">%1$d foto ancora da analizzare</item>
+    </plurals>
+    <plurals name="people_photos">
+        <item quantity="one">%1$d foto</item>
+        <item quantity="other">%1$d foto</item>
+    </plurals>
+    <string name="settings_model_faces">Volti (YuNet e SFace)</string>
+    <string name="settings_model_faces_desc">Trova i volti nelle foto e li raggruppa per persona, per la vista Persone. Usato solo se attivi Persone. %1$s</string>
+    <string name="settings_people">Persone</string>
+    <string name="settings_people_enable">Raggruppa le foto per volto</string>
+    <string name="settings_people_enable_desc">Trova i volti nelle foto, su questo telefono. Richiede il pacchetto Volti.</string>
+    <string name="settings_people_delete">Cancella tutti i dati dei volti</string>
+    <string name="settings_people_delete_body">Tutti i volti trovati, le persone e i nomi che hai dato vengono cancellati da questo telefono. Le foto non vengono toccate.</string>
+    <string name="settings_people_delete_confirm">Cancella</string>
+    <string name="settings_people_deleted">Dati dei volti cancellati</string>
+    <string name="settings_people_off_title">Disattivare Persone?</string>
+    <string name="settings_people_off_body">Non verranno più cercati volti. Puoi anche cancellare i volti e i nomi trovati finora, oppure tenerli per quando riattiverai Persone.</string>
+    <string name="settings_people_off_delete">Disattiva e cancella</string>
+    <string name="settings_people_off_keep">Disattiva, tieni i dati</string>
+    <string name="auto_short">Auto</string>
+    <string name="panel_hide">Nascondi il pannello</string>
+    <string name="panel_show">Mostra il pannello</string>
 </resources>

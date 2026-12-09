@@ -74,7 +74,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
@@ -101,6 +100,7 @@ import io.github.steve_linux.photograin.model.PxSize
 import io.github.steve_linux.photograin.render.LiveLook
 import io.github.steve_linux.photograin.render.LiveRenderer
 import io.github.steve_linux.photograin.render.RgbHistogram
+import io.github.steve_linux.photograin.ui.editor.HistogramGraph
 import io.github.steve_linux.photograin.ui.editor.presetLabel
 import io.github.steve_linux.photograin.ui.live.LiveView
 import kotlinx.coroutines.Dispatchers
@@ -584,30 +584,10 @@ private fun CameraChip(selected: Boolean, label: String, onClick: () -> Unit) {
     )
 }
 
-/** A small RGB histogram, drawn as three translucent areas. */
+/** A small RGB histogram, drawn as in the editor. */
 @Composable
 private fun MiniHistogram(histogram: RgbHistogram, modifier: Modifier) {
-    Canvas(modifier.background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(6.dp))) {
-        val channels = listOf(
-            histogram.red to Color(0xFFFF5252),
-            histogram.green to Color(0xFF69F0AE),
-            histogram.blue to Color(0xFF448AFF),
-        )
-        // Scale to the tallest bin away from the ends, so clipped pixels do not flatten the rest.
-        val peak = channels.maxOf { (bins, _) -> (2..253).maxOf { bins[it] } }.coerceAtLeast(1)
-        for ((bins, color) in channels) {
-            val path = Path()
-            path.moveTo(0f, size.height)
-            for (i in 0 until 256) {
-                val x = i / 255f * size.width
-                val y = size.height - (bins[i].toFloat() / peak).coerceAtMost(1f) * size.height
-                path.lineTo(x, y)
-            }
-            path.lineTo(size.width, size.height)
-            path.close()
-            drawPath(path, color.copy(alpha = 0.45f))
-        }
-    }
+    HistogramGraph(histogram, modifier)
 }
 
 private fun CameraControl.label(): Int = when (this) {
