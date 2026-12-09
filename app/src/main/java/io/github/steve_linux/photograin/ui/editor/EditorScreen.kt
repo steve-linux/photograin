@@ -479,7 +479,7 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                     group = ToolGroup.EFFECTS,
                     parameterIds = when (state.effectsMode) {
                         4 -> Params.all.filter { it.id.startsWith("vignette") }.map { it.id }.toSet()
-                        5 -> setOf("grain", "grainSize")
+                        5 -> setOf("grain", "grainSize", "grainRoughness")
                         else -> setOf("texture", "clarity", "dehaze")
                     },
                     adjustments = state.edit.adjustments,
@@ -727,7 +727,7 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                             } else if (state.tool == ToolGroup.DETAIL) {
                                 if (detailMode == 0) setOf("sharpness", "sharpnessRadius", "sharpnessMasking")
                                 else if (detailMode == 1) setOfNotNull("aiDenoise".takeIf { state.denoiseAvailable }, "noiseReduction")
-                                else setOf("colorNoiseReduction")
+                                else setOf("colorNoiseReduction", "moire")
                             } else null,
                             adjustments = state.edit.adjustments,
                             onChange = viewModel::setParam,

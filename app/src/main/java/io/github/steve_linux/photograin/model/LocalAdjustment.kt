@@ -267,6 +267,11 @@ data class LocalAdjustment(
     val subjectPlacement: Placement = Placement(),
     /** Where the picture behind the subject sits, for [Background.IMAGE]. */
     val backgroundPlacement: Placement = Placement(),
+    /**
+     * Color moiré removal added to the global one in the masked area (-1..1); negative takes
+     * the global removal away there, for colored details it should not touch.
+     */
+    val moire: Float = 0f,
 ) {
     /** A mask that defocuses what lies nearer or farther than the focus, as [depthBlur] makes it. */
     val isDepthBlur: Boolean
@@ -395,6 +400,7 @@ object LocalParams {
         LocalParamSpec("texture", -1f, 1f, { it.texture }, { a, v -> a.copy(texture = v) }),
         LocalParamSpec("clarity", -1f, 1f, { it.clarity }, { a, v -> a.copy(clarity = v) }),
         LocalParamSpec("dehaze", -1f, 1f, { it.dehaze }, { a, v -> a.copy(dehaze = v) }),
+        LocalParamSpec("moire", -1f, 1f, { it.moire }, { a, v -> a.copy(moire = v) }),
         LocalParamSpec("blur", 0f, 1f, { it.blur }, { a, v -> a.copy(blur = v) }),
     )
 }

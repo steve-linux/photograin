@@ -85,6 +85,30 @@ object ShaderParams {
      */
     fun grainCellFraction(a: Adjustments): Float = (0.0004 + 0.0018 * a.grainSize).toFloat()
 
+    /**
+     * Shape of the grain for its roughness, as the shader's uGrainShape: weight of the second
+     * and third noise octaves, the exponent that softens (above 1) or hardens (below 1) each
+     * speck, and how much a coarse noise clumps the grain into denser and emptier patches.
+     * Roughness 0.5 gives the grain of the versions before the slider: (0.5, 0, 1, 0).
+     */
+    fun grainShape(a: Adjustments): FloatArray {
+        val r = a.grainRoughness.coerceIn(0f, 1f)
+        return if (r <= 0.5f) {
+            val t = r / 0.5f
+            floatArrayOf(0.15f + 0.35f * t, 0f, 1.5f - 0.5f * t, 0f)
+        } else {
+            val t = (r - 0.5f) / 0.5f
+            floatArrayOf(0.5f, 0.6f * t, 1f - 0.4f * t, 0.8f * t)
+        }
+    }
+
+    /**
+     * Reach of the color moiré removal, as a fraction of the output long edge, for a strength
+     * [amount] (0..1): from 3 px to 16 px on a 2000 px wide photo, enough to cover the
+     * stripes of a fabric without bleeding color across real edges, which the filter skips.
+     */
+    fun moireRadiusFraction(amount: Float): Float = 0.0015f + 0.0065f * amount.coerceIn(0f, 1f)
+
     /** HSL as 8 vec3 (hue shift, saturation, luminance) packed for glUniform3fv. */
     fun hslUniform(a: Adjustments): FloatArray {
         val out = FloatArray(HslBand.entries.size * 3)
@@ -135,9 +159,14 @@ object ShaderParams {
         val effects: FloatArray,
         /** Lens blur of each mask, 0..1. */
         val blur: FloatArray,
+        /** Color moiré removal of each mask, -1..1, added to the global one. */
+        val moire: FloatArray = FloatArray(LocalAdjustment.MAX),
     ) {
         /** Whether any mask defocuses the photo, so the shader runs the lens blur. */
         val lensBlur: Boolean get() = blur.any { it > 0f }
+
+        /** Whether any mask adds color moiré removal, so the shader runs it even with none globally. */
+        val removesMoire: Boolean get() = moire.any { it > 0f }
     }
 
     fun maskUniforms(masks: List<LocalAdjustment>): MaskUniforms {
@@ -149,6 +178,7 @@ object ShaderParams {
         val locB = FloatArray(LocalAdjustment.MAX * 4)
         val effects = FloatArray(LocalAdjustment.MAX * 2)
         val blur = FloatArray(LocalAdjustment.MAX)
+        val moire = FloatArray(LocalAdjustment.MAX)
         for (i in 0 until n) {
             val l = masks[i]
             val m = l.mask
@@ -187,8 +217,9 @@ object ShaderParams {
             effects[i * 2] = l.texture
             effects[i * 2 + 1] = l.dehaze
             blur[i] = l.blur.coerceIn(0f, 1f)
+            moire[i] = l.moire.coerceIn(-1f, 1f)
         }
-        return MaskUniforms(n, geo, opt, range, locA, locB, effects, blur)
+        return MaskUniforms(n, geo, opt, range, locA, locB, effects, blur, moire)
     }
 
     /**
