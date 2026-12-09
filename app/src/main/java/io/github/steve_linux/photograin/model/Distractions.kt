@@ -135,16 +135,28 @@ object Distractions {
     /** The most a speck's surroundings may vary (standard deviation, 0..255 levels). */
     private const val SMOOTH = 3.0
 
+    /** The most a speck may darken its surroundings, as a part of their brightness. */
+    const val MAX_DEPTH = 0.35
+
+    /** The most a speck's color may move from its surroundings', in chromaticity (r or g over r + g + b). */
+    private const val MAX_COLOR_SHIFT = 0.05
+
     /** The largest speck, as a part of the long edge. */
     const val MAX_SPECK = 0.008
 
     /**
      * Specks of dust in a [w] x [h] picture of luminance [lum] (0..255), strongest first, at
      * most [limit]. A speck is a small round blot darker than its smooth surroundings by more
-     * than the noise there; [sensitivity] (0..1) finds fainter ones.
+     * than the noise there; [sensitivity] (0..1) finds fainter ones. With the ARGB [rgb]
+     * pixels the speck must also keep the color of what is around it, as dust does.
+     *
+     * Leaves and twigs against the sky are dark blots too, so a speck is also rejected when it
+     * is too dark for dust ([MAX_DEPTH]), when other dark things are near it (the rest of the
+     * branch), and when its color differs from the sky's.
      */
-    fun dust(lum: FloatArray, w: Int, h: Int, sensitivity: Float, limit: Int = 60): List<Speck> {
+    fun dust(lum: FloatArray, w: Int, h: Int, sensitivity: Float, limit: Int = 60, rgb: IntArray? = null): List<Speck> {
         require(lum.size == w * h)
+        require(rgb == null || rgb.size == w * h)
         if (w < 16 || h < 16 || limit <= 0) return emptyList()
         val long = max(w, h)
         val maxR = max(3.0, long * MAX_SPECK)
@@ -189,6 +201,11 @@ object Distractions {
             if (depth < floor + k * ring.deviation || ring.lowest - darkest < floor * 0.5) continue
             // Dust only shows, and only gets found, on smooth areas such as the sky.
             if (ring.deviation > max(SMOOTH, depth * 0.1)) continue
+            // Dust is a thin shadow on the sensor: it dims what is behind it, never blacks it out.
+            if (depth > MAX_DEPTH * ring.mean) continue
+            // Alone: a leaf has other leaves and its branch nearby, a speck has clear sky.
+            if (!alone(pixels, dark, w, h, cx, cy, size, max(floor, depth * 0.4))) continue
+            if (rgb != null && !sameColor(rgb, pixels, w, h, cx, cy, size + 2, 2 * size + 4)) continue
             val radius = size * 1.6 + 1.5
             val strength = (depth / max(ring.deviation, 0.5)).toFloat()
             found += Speck(
@@ -252,6 +269,60 @@ object Distractions {
             }
         }
         return out
+    }
+
+    /**
+     * Whether a speck of [pixels] around ([cx], [cy]) of radius [size] is the only thing whose
+     * darkening [dark] (against its surroundings) is above [above] within 5 times its radius (and at least 8 pixels): a few stray pixels are
+     * allowed, for the noise.
+     */
+    private fun alone(pixels: IntArray, dark: FloatArray, w: Int, h: Int, cx: Double, cy: Double, size: Double, above: Double): Boolean {
+        val reach = max(8.0, 5 * size)
+        val own = pixels.toHashSet()
+        val x0 = max(0, (cx - reach).toInt())
+        val x1 = min(w - 1, ceil(cx + reach).toInt())
+        val y0 = max(0, (cy - reach).toInt())
+        val y1 = min(h - 1, ceil(cy + reach).toInt())
+        var others = 0
+        val allowed = max(2, pixels.size / 4)
+        for (y in y0..y1) for (x in x0..x1) {
+            val i = y * w + x
+            if (dark[i] > above && i !in own) {
+                others++
+                if (others > allowed) return false
+            }
+        }
+        return true
+    }
+
+    /**
+     * Whether the speck of [pixels] has about the color of the ring between [inner] and
+     * [outer] pixels from ([cx], [cy]) in the ARGB [rgb] picture: dust dims, it does not tint.
+     */
+    private fun sameColor(rgb: IntArray, pixels: IntArray, w: Int, h: Int, cx: Double, cy: Double, inner: Double, outer: Double): Boolean {
+        val speck = chroma(rgb, pixels.asIterable())
+        val ring = mutableListOf<Int>()
+        val x0 = max(0, (cx - outer).toInt())
+        val x1 = min(w - 1, ceil(cx + outer).toInt())
+        val y0 = max(0, (cy - outer).toInt())
+        val y1 = min(h - 1, ceil(cy + outer).toInt())
+        for (y in y0..y1) for (x in x0..x1) {
+            val d2 = (x - cx) * (x - cx) + (y - cy) * (y - cy)
+            if (d2 >= inner * inner && d2 <= outer * outer) ring += y * w + x
+        }
+        val around = chroma(rgb, ring)
+        return abs(speck.first - around.first) <= MAX_COLOR_SHIFT && abs(speck.second - around.second) <= MAX_COLOR_SHIFT
+    }
+
+    /** Red and green over red + green + blue, of the summed [indices] of [rgb]. */
+    private fun chroma(rgb: IntArray, indices: Iterable<Int>): Pair<Double, Double> {
+        var r = 0.0; var g = 0.0; var b = 0.0
+        for (i in indices) {
+            val c = rgb[i]
+            r += (c shr 16) and 0xFF; g += (c shr 8) and 0xFF; b += c and 0xFF
+        }
+        val sum = max(r + g + b, 1.0)
+        return r / sum to g / sum
     }
 
     private class Ring(val mean: Double, val deviation: Double, val lowest: Float)

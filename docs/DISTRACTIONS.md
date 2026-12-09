@@ -35,7 +35,11 @@ cerca così:
 2. i candidati che si toccano formano una macchia; si scartano quelle sul bordo, troppo grandi,
    allungate (fili, bordi) o poco piene;
 3. l'anello attorno a ogni macchia deve essere uniforme e più chiaro su tutti i lati: così trame,
-   fogliame e bordi non vengono scambiati per polvere.
+   fogliame e bordi non vengono scambiati per polvere;
+4. foglie e rametti contro il cielo sono macchie scure anche loro, quindi si scartano le macchie
+   troppo scure per essere polvere (oltre il 35% della luminosità attorno: la polvere attenua, non
+   annerisce), quelle con altre cose scure entro 5 volte il loro raggio (il resto del ramo) e
+   quelle di un colore diverso dal cielo attorno (la polvere scurisce senza cambiare tinta).
 
 La **Sensibilità** abbassa sia la soglia sia il multiplo della trama richiesto. Ogni granello
 diventa una correzione Correggi (`RetouchType.HEAL`) con la sorgente scelta come per un tocco a

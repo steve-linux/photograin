@@ -144,6 +144,47 @@ class DistractionsTest {
         assertEquals(emptyList<Distractions.Speck>(), Distractions.dust(lum, w, h, 1f))
     }
 
+    /** A sharp dark disk of [radius], as a leaf seen against the sky. */
+    private fun leaf(lum: FloatArray, w: Int, cx: Int, cy: Int, radius: Int, value: Float) {
+        for (y in cy - radius..cy + radius) for (x in cx - radius..cx + radius) {
+            if ((x - cx) * (x - cx) + (y - cy) * (y - cy) <= radius * radius) lum[y * w + x] = value
+        }
+    }
+
+    @Test
+    fun leavesAndTwigsAgainstTheSkyAreNotDust() {
+        val w = 800
+        val h = 600
+        val lum = sky(w, h)
+        // A branch with leaves along it, a lone dark leaf far from it, and real dust.
+        for (x in 100..400) for (y in 300..301) lum[y * w + x] = 40f
+        for (x in 110..390 step 25) leaf(lum, w, x, 290 + (x % 3) * 6, 3, 50f)
+        leaf(lum, w, 650, 120, 3, 45f)
+        speck(lum, w, 600, 450, 3.0, 12f)
+        val found = Distractions.dust(lum, w, h, 1f)
+        assertEquals(1, found.size)
+        assertEquals(600f, found[0].x * w, 2f)
+    }
+
+    @Test
+    fun aSpeckOfAnotherColorIsNotDust() {
+        val w = 800
+        val h = 600
+        val lum = sky(w, h)
+        speck(lum, w, 200, 150, 3.0, 12f)
+        // Blue sky; the blot is green.
+        val rgb = IntArray(w * h) { i ->
+            val v = lum[i].toInt().coerceIn(0, 255)
+            (0xFF shl 24) or ((v * 0.7).toInt() shl 16) or ((v * 0.9).toInt() shl 8) or v
+        }
+        assertEquals(1, Distractions.dust(lum, w, h, 0.5f, rgb = rgb).size)
+        for (y in 146..154) for (x in 196..204) {
+            val v = lum[y * w + x].toInt().coerceIn(0, 255)
+            if ((x - 200) * (x - 200) + (y - 150) * (y - 150) <= 16) rgb[y * w + x] = (0xFF shl 24) or ((v * 0.5).toInt() shl 16) or (v shl 8) or (v * 0.4).toInt()
+        }
+        assertEquals(0, Distractions.dust(lum, w, h, 0.5f, rgb = rgb).size)
+    }
+
     @Test
     fun spotViewIsBlackOnSmoothAreasAndShowsSpecks() {
         val w = 400

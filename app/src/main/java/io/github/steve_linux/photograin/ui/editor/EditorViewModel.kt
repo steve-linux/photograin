@@ -1412,7 +1412,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                 val pixels = IntArray(w * h)
                 bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
                 val existing = s.edit.retouch
-                Distractions.dust(Distractions.luminance(pixels), w, h, sensitivity, room)
+                Distractions.dust(Distractions.luminance(pixels), w, h, sensitivity, room, pixels)
                     .filter { speck -> existing.none { covers(it, speck.x, speck.y, w, h) } }
                     .map { speck ->
                         val (sx, sy) = spotSource(pixels, w, h, speck.x, speck.y, speck.radius, RetouchType.HEAL)
