@@ -218,6 +218,8 @@ internal fun Modifier.twoFingerTap(onTap: () -> Unit): Modifier = pointerInput(U
                 val origin = origins[change.id] ?: continue
                 if (change.pressed && (change.position - origin).getDistance() > slop) moved = true
             }
+            // A tap with two fingers is not also a one-finger tap on the photo (which hides the controls).
+            if (origins.size == 2 && !moved) event.changes.filter { !it.pressed }.forEach { it.consume() }
             if (event.changes.none { it.pressed }) {
                 val quick = event.changes.first().uptimeMillis - first.uptimeMillis < TWO_FINGER_TAP_MS
                 if (origins.size == 2 && !moved && quick) onTap()

@@ -9,7 +9,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -123,7 +122,14 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
     var editTool by rememberSaveable { mutableStateOf(ToolGroup.LIGHT) }
     val edited = remember(state.edit) { EditedTools.of(state.edit) }
 
-    fun selectTool(tool: ToolGroup) {
+    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    // Folded away, only the bars stay and the photo takes the room. Tapping the open tool again
+    // folds or unfolds its panel, as in Lightroom; another tool always opens unfolded.
+    var panelOpen by rememberSaveable { mutableStateOf(true) }
+
+    fun selectTool(tool: ToolGroup, toggle: Boolean = false) {
+        val again = toggle && !showActions && tool == state.tool
+        panelOpen = if (again && !landscape) !panelOpen else true
         showActions = false
         viewModel.selectTool(tool)
         // Effects and Graphics share one mode id; each opens on a tab of its own.
@@ -209,7 +215,6 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
         }
     }
 
-    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val toolbar: @Composable () -> Unit = {
         WorkspaceToolbar(
             tool = state.tool,
@@ -219,12 +224,13 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
             onActions = {
                 viewModel.setPicker(Picker.NONE)
                 showActions = !showActions
+                panelOpen = true
             },
-            onLooks = { selectTool(ToolGroup.LOOK) },
-            onCrop = { selectTool(ToolGroup.CROP) },
-            onEdit = { selectTool(editTool) },
+            onLooks = { selectTool(ToolGroup.LOOK, toggle = true) },
+            onCrop = { selectTool(ToolGroup.CROP, toggle = true) },
+            onEdit = { selectTool(editTool, toggle = state.tool in colorAndToneTools) },
             onLocal = { retouch ->
-                selectTool(ToolGroup.LOCAL)
+                selectTool(ToolGroup.LOCAL, toggle = state.retouchMode == retouch)
                 viewModel.setRetouchMode(retouch)
             },
             edited = edited,
@@ -363,11 +369,19 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                     val diagnostics = previewState.tool == ToolGroup.LIGHT && histogramOpen && !fullPhoto
                     // In Crop the histogram moves below the photo, off the frame's handles.
                     val overlayOnPhoto = histogramOverlay && !diagnostics && previewState.tool != ToolGroup.CROP
+                    // As in Lightroom, a tap on the photo hides the controls and another brings them
+                    // back, in the tools where a tap on the photo means nothing else.
+                    val tapShowsPhoto = previewState.picker == Picker.NONE && previewState.split == null && when (previewState.tool) {
+                        ToolGroup.CROP, ToolGroup.LOCAL -> false
+                        ToolGroup.DECOR -> previewState.effectsMode !in setOf(2, 3)
+                        else -> true
+                    }
                     PhotoView(
                         previewState, viewModel, bg,
                         hslControl = hslControl,
                         onHistogram = receiveHistogram.takeIf { diagnostics || histogramOverlay || clippingPeek },
                         showClipping = clippingPeek || ((diagnostics || histogramOverlay) && showClipping),
+                        onTap = { fullPhoto = !fullPhoto }.takeIf { tapShowsPhoto },
                     )
                     if (overlayOnPhoto) {
                         histogram.value?.let { h ->
@@ -391,14 +405,39 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                 }
             }
         }
-        val panels: @Composable ColumnScope.() -> Unit = {
+        // The panel row and its slim title bar stay in place; the panel under them scrolls or folds.
+        val panelTop: @Composable ColumnScope.() -> Unit = {
             if (!showActions && state.tool in colorAndToneTools) {
-                EditCategoryBar(selected = state.tool, onSelect = ::selectTool, edited = edited)
-                PanelHeader(toolLabel(state.tool), edited = state.tool in edited) {
-                    viewModel.setPicker(Picker.NONE)
-                    viewModel.resetPanel(state.tool)
+                EditCategoryBar(selected = state.tool, onSelect = { selectTool(it, toggle = true) }, edited = edited)
+                PanelBar(
+                    toolLabel(state.tool),
+                    edited = state.tool in edited,
+                    onReset = {
+                        viewModel.setPicker(Picker.NONE)
+                        viewModel.resetPanel(state.tool)
+                    },
+                    open = panelOpen.takeIf { !landscape },
+                    onOpenChange = { panelOpen = it },
+                ) {
+                    if (state.tool == ToolGroup.LIGHT) {
+                        LightPanelActions(
+                            autoLightEnabled = !state.autoAdjusting,
+                            onAutoLight = {
+                                lightCurves = false
+                                panelOpen = true
+                                viewModel.autoLight()
+                            },
+                            histogramOpen = histogramOpen,
+                            onHistogramOpen = {
+                                histogramOpen = it
+                                if (it) panelOpen = true
+                            },
+                        )
+                    }
                 }
             }
+        }
+        val panels: @Composable ColumnScope.() -> Unit = {
             if (showActions) {
                 QuickActionsBar(onAction = ::quickAction)
             } else if (state.tool == ToolGroup.LOOK && lookMode == 0) {
@@ -577,6 +616,7 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                         onExpandedChange = { histogramOpen = it },
                         showClipping = showClipping,
                         onClippingChange = { showClipping = it },
+                        chips = false,
                     )
                     PanelModeSelector(
                         secondLabel = R.string.mode_curves,
@@ -691,7 +731,7 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
         val peek: Modifier.() -> Modifier = {
             onGloballyPositioned { peekArea.origin = it.positionInWindow() }
                 .secondFingerPeek(
-                    enabled = state.tool == ToolGroup.LIGHT && !lightCurves && !showActions && !fullPhoto && state.image != null,
+                    enabled = state.tool == ToolGroup.LIGHT && !lightCurves && !showActions && !fullPhoto && (landscape || panelOpen) && state.image != null,
                     inPanel = peekInPanel,
                     onPeek = setPeek,
                 )
@@ -702,23 +742,28 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                 photo(Modifier.weight(1f).fillMaxHeight())
                 VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Column(Modifier.width(SIDE_PANEL_WIDTH).fillMaxHeight().onGloballyPositioned { peekArea.panel = it.boundsInWindow() }) {
+                    panelTop()
                     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) { panels() }
                     toolbar()
                 }
             }
         } else {
-            BoxWithConstraints(Modifier.fillMaxSize().padding(padding).peek()) {
-                // The tools take at most half the height and scroll beyond it, so the photo always keeps the rest.
-                val panelMax = maxHeight * PANEL_MAX_FRACTION
-                Column(Modifier.fillMaxSize()) {
-                    photo(Modifier.weight(1f).fillMaxWidth())
-                    if (state.image != null && !fullPhoto) {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Column(Modifier.fillMaxSize().padding(padding).peek()) {
+                photo(Modifier.weight(1f).fillMaxWidth())
+                if (state.image != null && !fullPhoto) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    panelTop()
+                    // Lightroom keeps the photo on most of the screen: the panel takes at most this
+                    // share of it and scrolls past that, and can fold away completely.
+                    if (panelOpen) {
+                        val maxPanel = (LocalConfiguration.current.screenHeightDp * PANEL_SCREEN_SHARE).dp
                         Column(
-                            Modifier.fillMaxWidth().heightIn(max = panelMax)
+                            Modifier.fillMaxWidth().heightIn(max = maxPanel)
                                 .onGloballyPositioned { peekArea.panel = it.boundsInWindow() }
                                 .verticalScroll(rememberScrollState()),
-                        ) { panels() }
+                        ) {
+                            panels()
+                        }
                     }
                 }
             }
@@ -846,6 +891,9 @@ private class CreateImageDocument : ActivityResultContract<Pair<String, String>,
     override fun parseResult(resultCode: Int, intent: Intent?): Uri? = intent?.data
 }
 
+/** The most of the screen's height the open panel takes when the phone is upright. */
+private const val PANEL_SCREEN_SHARE = 0.42f
+
 /** Width of the tool column beside the photo when the phone is held sideways. */
 private val SIDE_PANEL_WIDTH = 340.dp
 
@@ -860,5 +908,3 @@ private class PeekArea {
     fun contains(local: Offset): Boolean = panel.contains(local + origin)
 }
 
-/** Share of the screen height the tool panels may take in portrait. */
-private const val PANEL_MAX_FRACTION = 0.5f
