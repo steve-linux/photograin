@@ -33,7 +33,9 @@ Editor fotografico non distruttivo per Android, libero (GPL-3.0-or-later) e pens
 - **Modifica in serie**: scegli più foto e applica a tutte un preset o le regolazioni copiate;
   ogni foto mantiene il suo ritaglio, e puoi esportarle tutte in una cartella.
 - **Ritaglio**: proporzioni predefinite, raddrizzamento ±45° anche automatico (dalle linee della foto),
-  rotazione, specchio, prospettiva con cursori o a 4 punti (segni qualcosa di rettangolare e viene squadrato).
+  rotazione, specchio, prospettiva con cursori o a 4 punti (segni qualcosa di rettangolare e viene squadrato),
+  Upright guidato (tracci fino a 4 linee che devono diventare verticali o orizzontali) e trasformazione
+  manuale con Scala, Proporzioni e Sposta X/Y per recuperare quello che la correzione spinge fuori.
 - **Ritocco**: correttivo e clona per togliere macchie, polvere e piccoli oggetti; occhi rossi con un
   tocco per pupilla (il cerchio si adatta da solo al rosso).
 - **Confronto prima/dopo**: tieni premuto sulla foto, oppure vista divisa con cursore.

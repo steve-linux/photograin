@@ -169,6 +169,7 @@
     <string name="msg_preset_saved">Preset saved</string>
     <string name="msg_auto_light_unavailable">Could not estimate light adjustments from this photo</string>
     <string name="msg_horizon_not_found">No clear lines to straighten by</string>
+    <string name="msg_guides_unusable">These lines can\'t be straightened: they converge too much or cross each other</string>
     <string name="home_batch">Batch</string>
     <string name="batch_title">Batch edit (%1$d)</string>
     <string name="batch_apply_what">Apply to every photo</string>
@@ -292,7 +293,7 @@
     <string name="guide_detail_title">Detail and Effects</string>
     <string name="guide_detail_body">In Detail you set sharpness, texture, clarity and haze, and reduce the noise of shots taken in low light. Effects adds a vignette and film grain.</string>
     <string name="guide_crop_title">Crop</string>
-    <string name="guide_crop_body">Choose a ratio (1:1, 4:3, 16:9…), drag the corners, straighten the horizon, rotate or flip the photo. The perspective sliders straighten buildings and lines that lean. Auto straighten levels the photo from its lines; for something shot at an angle, use 4-point perspective: mark something rectangular and it is squared up.</string>
+    <string name="guide_crop_body">Choose a ratio (1:1, 4:3, 16:9…), drag the corners, straighten the horizon, rotate or flip the photo. The perspective sliders straighten buildings and lines that lean. Auto straighten levels the photo from its lines; for something shot at an angle, use 4-point perspective: mark something rectangular and it is squared up. With Guided Upright you draw up to four lines that should be upright or level, and the photo is corrected to match. Scale, Aspect and Offset then bring back what the correction pushed out of the frame.</string>
     <string name="guide_copy_title">Same edits on many photos</string>
     <string name="guide_copy_body">From the editor menu, choose which adjustment groups to copy, then paste them onto another photo. For many photos at once, tap “Batch” on the home screen: apply the copied adjustments or a preset and, if you like, export them all in one go.</string>
     <string name="guide_export_title">Save the photo</string>
@@ -351,6 +352,16 @@
     <string name="quad_remove">Remove 4 points</string>
     <string name="quad_hint">Drag the four corners onto the edges of something that should be rectangular, such as a facade, a window or a sheet of paper. Pinch to zoom in for precision; double tap to zoom in or out.</string>
     <string name="quad_apply">Apply</string>
+    <string name="guides_start">Guided Upright</string>
+    <string name="guides_edit">Edit lines</string>
+    <string name="guides_remove">Remove lines</string>
+    <string name="guides_hint">Draw with one finger along up to four lines that should be straight: the edges of a building, a door, a window. Blue lines become vertical, yellow ones horizontal. Drag an end to adjust it; pinch to zoom in, double tap to zoom in or out.</string>
+    <string name="guides_count">%1$d of %2$d lines</string>
+    <string name="guides_remove_last">Remove last</string>
+    <string name="transform_scale">Scale</string>
+    <string name="transform_aspect">Aspect</string>
+    <string name="transform_offset_x">Offset X</string>
+    <string name="transform_offset_y">Offset Y</string>
     <string name="mode_effects">Effects</string>
     <string name="mode_frame">Frame</string>
     <string name="mode_text">Text</string>
@@ -524,6 +535,10 @@
     <string name="help_straighten">Rotates the photo by small amounts to level a tilted horizon.</string>
     <string name="help_perspective_vertical">Straightens lines that lean toward each other, like buildings shot from below.</string>
     <string name="help_perspective_horizontal">Corrects a photo taken at an angle from the side, so the front looks square.</string>
+    <string name="help_transform_scale">Enlarges or shrinks the photo in its frame. Below 100% it brings back what a perspective correction pushed out of the edges.</string>
+    <string name="help_transform_aspect">Stretches the photo wider (right) or taller (left), for buildings that look squashed after a correction.</string>
+    <string name="help_transform_offset_x">Moves the photo left or right in its frame, to recover a side cut off by the correction.</string>
+    <string name="help_transform_offset_y">Moves the photo up or down in its frame, to recover the top or bottom cut off by the correction.</string>
     <string name="photo_full">Show the photo full screen</string>
     <string name="histogram_show">Histogram</string>
     <string name="photo_exit_full">Show the controls</string>

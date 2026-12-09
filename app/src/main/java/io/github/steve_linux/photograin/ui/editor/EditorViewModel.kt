@@ -99,6 +99,8 @@ import io.github.steve_linux.photograin.model.lensCorrection
 import io.github.steve_linux.photograin.model.flippedVertically
 import io.github.steve_linux.photograin.model.rotatedClockwise
 import io.github.steve_linux.photograin.model.Quad
+import io.github.steve_linux.photograin.model.Guide
+import io.github.steve_linux.photograin.model.GuidedUpright
 import io.github.steve_linux.photograin.math.Horizon
 import io.github.steve_linux.photograin.render.Exporter
 import kotlinx.coroutines.Dispatchers
@@ -118,7 +120,7 @@ import kotlin.math.roundToInt
 
 enum class Message {
     EXPORTED, EXPORTED_TO_PICTURES, EXPORTED_TO_DOWNLOADS, EXPORT_FAILED, LOAD_FAILED, ADJUSTMENTS_COPIED, ADJUSTMENTS_PASTED, OUT_OF_MEMORY,
-    LUT_IMPORTED, LUT_INVALID, LUT_MISSING, PRESET_SAVED, PRESET_FAILED, HORIZON_NOT_FOUND, SUBJECT_FAILED, SKY_NOT_FOUND, SKY_FAILED,
+    LUT_IMPORTED, LUT_INVALID, LUT_MISSING, PRESET_SAVED, PRESET_FAILED, HORIZON_NOT_FOUND, GUIDES_UNUSABLE, SUBJECT_FAILED, SKY_NOT_FOUND, SKY_FAILED,
     REGION_NOT_FOUND, REGION_FAILED, MASKS_PACK_MISSING, MASKS_FULL, PRESET_MASK_ADDED, DEPTH_PACK_MISSING, DEPTH_FAILED,
     REMOVE_FAILED, PEOPLE_NOT_FOUND, DUST_NOT_FOUND, DISTRACTIONS_FAILED, DENOISE_FAILED, DENOISE_MEMORY, AUTO_LIGHT_UNAVAILABLE, HSL_COLOR_NOT_FOUND, AUTO_WB_UNAVAILABLE, BACKDROP_FAILED,
 }
@@ -237,6 +239,8 @@ data class EditorUiState(
     val showPointRange: Boolean = false,
     /** The four perspective points being placed, shown on the uncorrected photo; null when not placing them. */
     val quadDraft: Quad? = null,
+    /** The Guided Upright lines being drawn, on the uncorrected photo; null when not drawing them. */
+    val guidesDraft: List<Guide>? = null,
     /** The version of the photo being edited, by id; see [RecipeStore.versions]. */
     val version: Int = 1,
     val versions: List<RecipeVersion> = listOf(RecipeVersion(1)),
@@ -468,7 +472,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             }
             QuickAction.REMOVE_OBJECT -> {
                 _state.update {
-                    it.copy(tool = ToolGroup.LOCAL, retouchMode = true, picker = Picker.NONE, quadDraft = null)
+                    it.copy(tool = ToolGroup.LOCAL, retouchMode = true, picker = Picker.NONE, quadDraft = null, guidesDraft = null)
                 }
                 setSpotType(RetouchType.REMOVE)
             }
@@ -476,7 +480,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun selectTool(tool: ToolGroup) = _state.update { it.copy(tool = tool, picker = Picker.NONE, quadDraft = null, showPointRange = false) }
+    fun selectTool(tool: ToolGroup) = _state.update { it.copy(tool = tool, picker = Picker.NONE, quadDraft = null, guidesDraft = null, showPointRange = false) }
 
     // --- Eyedropper ----------------------------------------------------------------------------
 
@@ -696,7 +700,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         if (index !in _state.value.historyStates.indices) return
         applyHistory(history.goTo(index))
         _state.update { it.copy(selectedMask = null, selectedSpot = null, selectedText = null,
-            selectedShape = null, selectedMaskPart = 0, picker = Picker.NONE, lassoDraft = null, quadDraft = null) }
+            selectedShape = null, selectedMaskPart = 0, picker = Picker.NONE, lassoDraft = null, quadDraft = null, guidesDraft = null) }
     }
 
     fun resetAll() {
@@ -2088,26 +2092,82 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun resetGeometry() {
-        _state.update { it.copy(quadDraft = null) }
+        _state.update { it.copy(quadDraft = null, guidesDraft = null) }
         commitGeometry { Geometry() }
     }
 
     /** Starts placing the four perspective points, from the current ones if any. */
-    fun startQuad() = _state.update { it.copy(quadDraft = it.edit.geometry.quad ?: Quad()) }
+    fun startQuad() = _state.update { it.copy(quadDraft = it.edit.geometry.quad ?: Quad(), guidesDraft = null) }
 
     fun setQuadDraft(quad: Quad) = _state.update { it.copy(quadDraft = quad) }
 
-    fun cancelQuad() = _state.update { it.copy(quadDraft = null) }
+    fun cancelQuad() = _state.update { it.copy(quadDraft = null, guidesDraft = null) }
 
     /** Straightens what the four points mark; the crop then shrinks to keep out empty corners. */
     fun applyQuad() {
         val quad = _state.value.quadDraft ?: return
-        _state.update { it.copy(quadDraft = null) }
-        commitGeometry { g -> refit(g.copy(quad = quad, vertical = 0f, horizontal = 0f)) }
+        _state.update { it.copy(quadDraft = null, guidesDraft = null) }
+        commitGeometry { g -> refit(g.copy(quad = quad, guides = emptyList(), vertical = 0f, horizontal = 0f)) }
+    }
+
+    /** Starts drawing the Guided Upright lines, from the current ones if any. */
+    fun startGuides() = _state.update { it.copy(guidesDraft = it.edit.geometry.guides, quadDraft = null) }
+
+    fun setGuidesDraft(guides: List<Guide>) =
+        _state.update { it.copy(guidesDraft = guides.take(GuidedUpright.MAX_GUIDES)) }
+
+    /** Takes away the line drawn last. */
+    fun removeLastGuide() = _state.update { s -> s.copy(guidesDraft = s.guidesDraft?.dropLast(1)) }
+
+    fun cancelGuides() = _state.update { it.copy(guidesDraft = null) }
+
+    /**
+     * Makes the drawn lines upright or level, in place of the four points, the keystone sliders
+     * and the straightening, which they would otherwise fight; the crop then shrinks to keep out
+     * empty corners. Lines that converge too much are refused with a message and kept for editing.
+     */
+    fun applyGuides() {
+        val guides = _state.value.guidesDraft ?: return
+        if (guides.isEmpty()) {
+            removeGuides()
+            return
+        }
+        val candidate = _state.value.edit.geometry.copy(
+            guides = guides, quad = null, vertical = 0f, horizontal = 0f, straighten = 0f,
+        )
+        if (mapper(candidate)?.hasGuidedCorrection != true) {
+            _state.update { it.copy(message = Message.GUIDES_UNUSABLE) }
+            return
+        }
+        _state.update { it.copy(guidesDraft = null) }
+        commitGeometry { refit(candidate) }
+    }
+
+    fun removeGuides() {
+        _state.update { it.copy(guidesDraft = null) }
+        commitGeometry { g -> refit(g.copy(guides = emptyList())) }
+    }
+
+    /**
+     * Live scale, proportions and offset. The crop follows as the largest of its shape on the
+     * photo, so making the photo smaller brings back what perspective pushed out of the frame.
+     */
+    fun setTransform(scale: Float, stretch: Float, offsetX: Float, offsetY: Float) = updateLive { e ->
+        val g = e.geometry.copy(
+            scale = scale.coerceIn(GeometryMapper.MIN_SCALE, GeometryMapper.MAX_SCALE),
+            stretch = stretch.coerceIn(-1f, 1f),
+            offsetX = offsetX.coerceIn(-1f, 1f),
+            offsetY = offsetY.coerceIn(-1f, 1f),
+        )
+        val m = mapper(g) ?: return@updateLive e
+        val c = e.geometry.crop
+        val ratio = aspectRatioValue(g.aspect, g)
+            ?: ((c.width * m.frameWidth) / (c.height * m.frameHeight)).toFloat()
+        e.copy(geometry = g.copy(crop = m.largestCrop(ratio)))
     }
 
     fun removeQuad() {
-        _state.update { it.copy(quadDraft = null) }
+        _state.update { it.copy(quadDraft = null, guidesDraft = null) }
         commitGeometry { g -> refit(g.copy(quad = null)) }
     }
 
