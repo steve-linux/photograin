@@ -115,7 +115,7 @@ data class MapViewport(
 
         /**
          * The view of [width] x [height] pixels that shows every point of [xs], [ys] (Mercator),
-         * with [padding] pixels around them and no closer than [maxZoom].
+         * with [padding] pixels around them and no closer than [maxZoom], away from the insets.
          */
         fun fit(
             xs: DoubleArray,
@@ -125,6 +125,9 @@ data class MapViewport(
             tile: Double,
             padding: Double,
             maxZoom: Double = 15.0,
+            insetTop: Double = 0.0,
+            insetRight: Double = 0.0,
+            insetBottom: Double = 0.0,
         ): MapViewport {
             if (xs.isEmpty() || width <= 0 || height <= 0) return MapViewport(0.5, 0.5, MIN_ZOOM, width, height, tile)
             // The narrowest span in x: photos on both sides of the 180th meridian stay together.
@@ -143,12 +146,17 @@ data class MapViewport(
             val minY = ys.min()
             val maxY = ys.max()
             val spanY = maxY - minY
-            val availW = max(1.0, width - 2 * padding)
-            val availH = max(1.0, height - 2 * padding)
+            // Buttons and panels over the map cover [insetTop], [insetRight] and [insetBottom] pixels.
+            val availW = max(1.0, width - insetRight - 2 * padding)
+            val availH = max(1.0, height - insetTop - insetBottom - 2 * padding)
             val zx = if (spanX <= 0) maxZoom else log2(availW / (spanX * tile))
             val zy = if (spanY <= 0) maxZoom else log2(availH / (spanY * tile))
             val zoom = min(min(zx, zy), maxZoom).coerceIn(MIN_ZOOM, MAX_ZOOM)
-            return MapViewport(wrap(minX + spanX / 2), (minY + maxY) / 2, zoom, width, height, tile)
+            val size = Mercator.worldSize(tile, zoom)
+            // The photos sit in the middle of the free part of the view, not of the whole view.
+            val shiftX = (-insetRight / 2) / size
+            val shiftY = ((insetTop - insetBottom) / 2) / size
+            return MapViewport(wrap(minX + spanX / 2 - shiftX), (minY + maxY) / 2 - shiftY, zoom, width, height, tile)
         }
     }
 }

@@ -53,6 +53,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -135,8 +136,12 @@ internal fun MapTab(modifier: Modifier, recents: List<Uri>, onOpen: (Uri) -> Uni
         }
     }
     var askOnline by remember { mutableStateOf(false) }
+    val density = LocalDensity.current
+    val markerPx = with(density) { 60.dp.toPx() }.toDouble()
+    val buttonsPx = with(density) { 72.dp.toPx() }.toDouble()
+    val panelPx = with(density) { 170.dp.toPx() }.toDouble()
 
-    fun fit(photos: List<PlacedPhoto>) {
+    fun fit(photos: List<PlacedPhoto>, withPanel: Boolean = false) {
         val vp = state.viewport ?: return
         if (photos.isEmpty() || vp.width == 0) return
         state.animateTo(
@@ -144,7 +149,12 @@ internal fun MapTab(modifier: Modifier, recents: List<Uri>, onOpen: (Uri) -> Uni
             MapViewport.fit(
                 photos.map { it.x }.toDoubleArray(),
                 photos.map { it.y }.toDoubleArray(),
-                vp.width, vp.height, vp.tile, padding = vp.tile * 0.25, maxZoom = 14.0,
+                vp.width, vp.height, vp.tile, padding = markerPx, maxZoom = 14.0,
+                // Clear of the buttons on the right, of the marker's photo above its point,
+                // and of the photo strip when it is open.
+                insetTop = markerPx * 1.2,
+                insetRight = buttonsPx,
+                insetBottom = if (withPanel) panelPx else 0.0,
             ),
         )
     }
@@ -221,7 +231,7 @@ internal fun MapTab(modifier: Modifier, recents: List<Uri>, onOpen: (Uri) -> Uni
                 SelectionPanel(
                     cluster = cluster,
                     onOpen = { onOpen(Uri.parse(it)) },
-                    onZoom = { fit(cluster.photos) },
+                    onZoom = { fit(cluster.photos, withPanel = true) },
                     onClose = { selectedUris = emptyList() },
                 )
             }
@@ -328,6 +338,11 @@ private fun SelectionPanel(cluster: PhotoCluster, onOpen: (String) -> Unit, onZo
     val context = LocalContext.current
     val place = remember(cluster.x, cluster.y) {
         val lat = Mercator.lat(cluster.y)
+        // A town names the group only when the photos are all around it: the middle of Rome,
+        // Milan and Palermo is somewhere none of them was taken.
+        val b = cluster.bounds()
+        val spreadKm = maxOf(b[2] - b[0], b[3] - b[1]) * kmPerMercatorUnit(lat)
+        if (spreadKm > NEAR_KM) return@remember null
         runCatching {
             BasemapTiles.basemap(context).nearestPlace(cluster.x, cluster.y, NEAR_KM / kmPerMercatorUnit(lat))?.name
         }.getOrNull()

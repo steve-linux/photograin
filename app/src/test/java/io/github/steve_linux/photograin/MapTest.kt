@@ -55,6 +55,17 @@ class MapTest {
     }
 
     @Test
+    fun fitKeepsPhotosClearOfButtonsAndPanel() {
+        val xs = doubleArrayOf(Mercator.x(9.19), Mercator.x(12.49), Mercator.x(13.36))
+        val ys = doubleArrayOf(Mercator.y(45.46), Mercator.y(41.89), Mercator.y(38.12))
+        val vp = MapViewport.fit(xs, ys, 1080, 2000, 700.0, 160.0, insetTop = 180.0, insetRight = 200.0, insetBottom = 470.0)
+        for (i in xs.indices) {
+            assertTrue(vp.screenX(xs[i]) in 160.0..(1080.0 - 200 - 159))
+            assertTrue(vp.screenY(ys[i]) in (180.0 + 159)..(2000.0 - 470 - 159))
+        }
+    }
+
+    @Test
     fun visibleTilesCoverTheView() {
         val vp = MapViewport(0.5, 0.5, 2.0, 1024, 1024, 256.0)
         val tiles = vp.visibleTiles(2)
