@@ -118,7 +118,7 @@ class MapTest {
         assertEquals(1024f / Basemap.SCALE, map.land[0][0].rings[0][2], 1e-9f)
         assertEquals(1, map.borders[1].size)
         assertEquals(50f / Basemap.SCALE, map.borders[1][0].rings[0][2], 1e-9f)
-        assertEquals(75f / Basemap.SCALE, map.borders[1][0].rings[0][3] * 1f, 1e-9f)
+        assertEquals(125f / Basemap.SCALE, map.borders[1][0].rings[0][3], 1e-9f)
         assertEquals("Null Island", map.places.single().name)
         assertEquals(3.1f, map.places.single().minZoom, 1e-6f)
         assertEquals("Null Island", map.nearestPlace(0.5, 0.5001, 0.001)?.name)

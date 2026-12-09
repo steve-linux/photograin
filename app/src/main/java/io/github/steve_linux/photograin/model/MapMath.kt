@@ -87,9 +87,9 @@ data class MapViewport(
     fun visibleTiles(z: Int): List<VisibleTile> {
         val n = 1 shl z
         val x0 = floor(worldX(0.0) * n).toInt()
-        val x1 = floor(worldX(width.toDouble()) * n).toInt()
+        val x1 = floor(worldX(width.toDouble()) * n - EDGE).toInt()
         val y0 = max(0, floor(worldY(0.0) * n).toInt())
-        val y1 = min(n - 1, floor(worldY(height.toDouble()) * n).toInt())
+        val y1 = min(n - 1, floor(worldY(height.toDouble()) * n - EDGE).toInt())
         val out = ArrayList<VisibleTile>()
         // Outward from the middle, so the tiles in view load first.
         val cx = (x0 + x1) / 2.0
@@ -104,6 +104,9 @@ data class MapViewport(
     companion object {
         const val MIN_ZOOM = 1.0
         const val MAX_ZOOM = 19.0
+
+        /** A view ending exactly on a tile edge does not need the next tile. */
+        private const val EDGE = 1e-9
 
         fun wrap(x: Double): Double = x - floor(x)
 

@@ -29,4 +29,6 @@ Le esportazioni sono elaborate a tasselli alla massima risoluzione, in JPEG, PNG
 Tieni premuto sulla foto per vedere l'originale, oppure usa la vista divisa.
 
 <b>Privacy prima di tutto</b>
-Nessun permesso, nessun accesso alla rete, nessuna pubblicità, nessun tracciamento. Le foto si aprono e si salvano tramite le finestre di sistema, e il modello di IA è incluso nell'app.
+Nessuna pubblicità, nessun tracciamento, e tutto funziona offline. Le foto si aprono e si salvano tramite le finestre di sistema, e il modello di IA è incluso nell'app.
+
+Mappa: le foto compaiono su una mappa in base ai dati GPS, letti sul telefono. La mappa del mondo inclusa funziona offline. La mappa dettagliata di OpenStreetMap è facoltativa e spenta finché non la attivi: allora scarica i tasselli da tile.openstreetmap.org, che riceve il tuo indirizzo IP e le zone che guardi. Le foto e le loro posizioni non vengono mai inviate. Il permesso Internet serve solo a questo.

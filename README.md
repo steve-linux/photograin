@@ -109,6 +109,12 @@ Editor fotografico non distruttivo per Android, libero (GPL-3.0-or-later) e pens
   nome, cartella, parole chiave, album e ciò che la foto mostra (persone, cielo, tramonto, mare,
   spiaggia, montagne, edifici, veicoli, animali, cibo, interni, notte…), riconosciuto offline dal
   modello di scena del pacchetto «Maschere IA».
+- **Mappa**: nella scheda Mappa le foto del telefono e quelle modificate compaiono dove sono state scattate
+  (dati GPS EXIF, letti sul telefono), raggruppate in marcatori con la foto più recente e il numero; un tocco
+  mostra le foto del gruppo e il luogo più vicino, un altro le apre. La mappa del mondo inclusa
+  ([Natural Earth](https://www.naturalearthdata.com), pubblico dominio) funziona offline; la mappa dettagliata
+  di OpenStreetMap è facoltativa e si attiva solo dopo un avviso su cosa riceve il server. Dettagli in
+  [docs/MAP.md](docs/MAP.md).
 - **Sincronizzazione senza Internet**: in Impostazioni → Sincronizzazione scegli una cartella
   (di Syncthing, o di un'app cloud come Nextcloud che la offre ad Android): modifiche, versioni,
   valutazioni, etichette, parole chiave e album ci vengono salvati e uniti con quelli di altri telefoni
