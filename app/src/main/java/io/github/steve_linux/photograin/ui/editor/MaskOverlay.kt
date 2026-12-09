@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -72,7 +73,7 @@ class MaskSpace(
     }
 
     fun handles(m: Mask): Map<MaskHandle, Offset> = when (m.type) {
-        MaskType.BRUSH, MaskType.FULL, MaskType.SUBJECT, MaskType.SKY, MaskType.PEOPLE, MaskType.LANDSCAPE -> emptyMap()
+        MaskType.BRUSH, MaskType.FULL, MaskType.SUBJECT, MaskType.SKY, MaskType.PEOPLE, MaskType.LANDSCAPE, MaskType.DEPTH -> emptyMap()
         MaskType.LINEAR -> mapOf(
             MaskHandle.START to toScreen(m.x0.toDouble(), m.y0.toDouble()),
             MaskHandle.END to toScreen(m.x1.toDouble(), m.y1.toDouble()),
@@ -97,7 +98,7 @@ class MaskSpace(
             val mid = it.pointCount / 2
             toScreen(it.points[2 * mid].toDouble(), it.points[2 * mid + 1].toDouble())
         }
-        MaskType.FULL, MaskType.SUBJECT, MaskType.SKY, MaskType.PEOPLE, MaskType.LANDSCAPE -> null
+        MaskType.FULL, MaskType.SUBJECT, MaskType.SKY, MaskType.PEOPLE, MaskType.LANDSCAPE, MaskType.DEPTH -> null
         else -> handles(m).getValue(MaskHandle.MOVE)
     }
 
@@ -245,6 +246,17 @@ private fun DrawScope.drawSelected(m: Mask, space: MaskSpace, dragging: Boolean)
                 drawLine(line, mid - perp, mid + perp, strokeWidth = width, pathEffect = dashed)
             }
             MaskType.BRUSH, MaskType.FULL, MaskType.SKY, MaskType.PEOPLE, MaskType.LANDSCAPE -> Unit
+            MaskType.DEPTH -> if (m.points.size >= 2) {
+                // Where the focus was set: a focus square with a dot, like a camera's.
+                val p = space.toScreen(m.points[0].toDouble(), m.points[1].toDouble())
+                val half = 14.dp.toPx()
+                val shadow = Color.Black.copy(alpha = 0.45f)
+                val box = Size(half * 2, half * 2)
+                drawRect(shadow, topLeft = p - Offset(half, half), size = box, style = Stroke(3.5.dp.toPx()))
+                drawRect(Color.White, topLeft = p - Offset(half, half), size = box, style = Stroke(2.dp.toPx()))
+                drawCircle(shadow, radius = 3.dp.toPx(), center = p)
+                drawCircle(Color.White, radius = 2.dp.toPx(), center = p)
+            }
             MaskType.SUBJECT -> for (k in 0 until m.points.size / 3) {
                 // The taps that select the object: a plus where it is, a minus where it is not.
                 val p = space.toScreen(m.points[3 * k].toDouble(), m.points[3 * k + 1].toDouble())

@@ -323,6 +323,7 @@ private fun ModelsSection() {
         val (title, description) = when (pack) {
             ModelPack.DENOISE -> R.string.settings_model_denoise to R.string.settings_model_denoise_desc
             ModelPack.MASKS -> R.string.settings_model_masks to R.string.settings_model_masks_desc
+            ModelPack.DEPTH -> R.string.settings_model_depth to R.string.settings_model_depth_desc
             ModelPack.FACES -> R.string.settings_model_faces to R.string.settings_model_faces_desc
             else -> R.string.settings_model_isnet to R.string.settings_model_isnet_desc
         }
