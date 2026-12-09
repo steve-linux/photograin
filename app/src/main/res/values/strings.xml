@@ -837,4 +837,32 @@
     <string name="msg_preset_mask_added">Mask added: fine-tune it in Retouch</string>
     <string name="mask_save_preset">Save as adaptive preset</string>
     <string name="mask_save_preset_hint">Only AI masks (subject, sky, people, landscape) and tone or color ranges adapt to other photos; brush strokes are not kept.</string>
+    <!-- Map tab -->
+    <string name="home_tab_map">Map</string>
+    <string name="map_access_photos">Allow access to your photos to see where they were taken.</string>
+    <string name="map_access_location">Allow Photograin to read where your photos were taken (their GPS data).</string>
+    <string name="map_allow">Allow</string>
+    <string name="map_reading">Reading photo locations… %1$d of %2$d</string>
+    <string name="map_none_located">None of these photos has a location: the camera must save it when shooting.</string>
+    <string name="map_zoom_in">Zoom in</string>
+    <string name="map_zoom_out">Zoom out</string>
+    <string name="map_show_all">Show all photos</string>
+    <string name="map_zoom_here">Zoom to these photos</string>
+    <string name="map_layers">Map type</string>
+    <string name="map_layer_offline">Offline map</string>
+    <string name="map_layer_osm">OpenStreetMap (online)</string>
+    <string name="map_online_title">Use the online map?</string>
+    <string name="map_online_body">The detailed map is downloaded from tile.openstreetmap.org, run by the OpenStreetMap Foundation. That server receives your IP address and the map areas you look at, so it can tell which places you are viewing, and indirectly where your photos were taken. Your photos and their locations are never sent. Downloaded areas stay on the phone for at least a week so they are not downloaded again. You can go back to the offline map at any time.</string>
+    <string name="map_online_confirm">Use the online map</string>
+    <string name="map_online_unreachable">The online map cannot be reached: showing the offline map.</string>
+    <string name="map_online_refused">The OpenStreetMap server refused the request: showing the offline map until Photograin is reopened.</string>
+    <string name="map_retry">Retry</string>
+    <string name="map_credit_osm">© OpenStreetMap contributors</string>
+    <string name="map_credit_offline">Natural Earth</string>
+    <string name="map_near">Near %1$s</string>
+    <string name="map_open_photo">Open photo</string>
+    <plurals name="map_photos">
+        <item quantity="one">%d photo</item>
+        <item quantity="other">%d photos</item>
+    </plurals>
 </resources>

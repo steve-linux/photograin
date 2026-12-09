@@ -823,4 +823,32 @@
     <string name="msg_preset_mask_added">Maschera aggiunta: rifiniscila in Ritocco</string>
     <string name="mask_save_preset">Salva come preset adattivo</string>
     <string name="mask_save_preset_hint">Si adattano ad altre foto solo le maschere IA (soggetto, cielo, persone, paesaggio) e gli intervalli di toni o colori; le pennellate non vengono salvate.</string>
+    <!-- Scheda Mappa -->
+    <string name="home_tab_map">Mappa</string>
+    <string name="map_access_photos">Consenti l\'accesso alle foto per vedere dove sono state scattate.</string>
+    <string name="map_access_location">Consenti a Photograin di leggere dove sono state scattate le foto (i dati GPS).</string>
+    <string name="map_allow">Consenti</string>
+    <string name="map_reading">Lettura delle posizioni… %1$d di %2$d</string>
+    <string name="map_none_located">Nessuna di queste foto ha una posizione: deve salvarla la fotocamera al momento dello scatto.</string>
+    <string name="map_zoom_in">Ingrandisci</string>
+    <string name="map_zoom_out">Riduci</string>
+    <string name="map_show_all">Mostra tutte le foto</string>
+    <string name="map_zoom_here">Avvicina a queste foto</string>
+    <string name="map_layers">Tipo di mappa</string>
+    <string name="map_layer_offline">Mappa offline</string>
+    <string name="map_layer_osm">OpenStreetMap (online)</string>
+    <string name="map_online_title">Usare la mappa online?</string>
+    <string name="map_online_body">La mappa dettagliata viene scaricata da tile.openstreetmap.org, gestito dalla OpenStreetMap Foundation. Quel server riceve il tuo indirizzo IP e le zone della mappa che guardi, quindi può sapere quali luoghi stai guardando e, indirettamente, dove sono state scattate le tue foto. Le foto e le loro posizioni non vengono mai inviate. Le zone scaricate restano sul telefono almeno una settimana, per non scaricarle di nuovo. Puoi tornare alla mappa offline quando vuoi.</string>
+    <string name="map_online_confirm">Usa la mappa online</string>
+    <string name="map_online_unreachable">La mappa online non è raggiungibile: mostro la mappa offline.</string>
+    <string name="map_online_refused">Il server di OpenStreetMap ha rifiutato la richiesta: mostro la mappa offline fino alla prossima apertura di Photograin.</string>
+    <string name="map_retry">Riprova</string>
+    <string name="map_credit_osm">© Contributori di OpenStreetMap</string>
+    <string name="map_credit_offline">Natural Earth</string>
+    <string name="map_near">Vicino a %1$s</string>
+    <string name="map_open_photo">Apri la foto</string>
+    <plurals name="map_photos">
+        <item quantity="one">%d foto</item>
+        <item quantity="other">%d foto</item>
+    </plurals>
 </resources>
