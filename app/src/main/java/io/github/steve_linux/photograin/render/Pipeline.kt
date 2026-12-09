@@ -323,7 +323,11 @@ internal class Pipeline {
             p.mat3("uOutM", Mat3.toGl(working.conversionTo(output)))
             p.float("uOutGamma", output.gamma.toFloat())
         }
-        val mu = ShaderParams.maskUniforms(masks)
+        // Until the depth is known (or when it cannot be estimated) a depth mask selects
+        // nothing: an inverted one would otherwise blur or change the whole photo.
+        val mu = ShaderParams.maskUniforms(masks.map {
+            if (it.enabled && it.mask.selections().any { m -> m.type == MaskType.DEPTH } && subjects?.depth == null) it.copy(enabled = false) else it
+        })
         p.int("uMaskCount", mu.count)
         setLens(p, lens)
         val shown = if (showMask in 0 until mu.count) showMask else -1

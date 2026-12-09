@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Recipes and preferences are small and worth keeping; caches are not. -->
+<!-- Recipes and preferences are small and worth keeping; caches are not. Nothing of the People
+     view is backed up: its faces are in no_backup/ and its switch in faces.xml, left out here. -->
 <full-backup-content>
     <include domain="file" path="recipes/" />
     <include domain="sharedpref" path="." />
+    <exclude domain="sharedpref" path="faces.xml" />
 </full-backup-content>

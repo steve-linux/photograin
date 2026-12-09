@@ -17,6 +17,7 @@ import io.github.steve_linux.photograin.data.ImageLoader
 import io.github.steve_linux.photograin.data.LoadedImage
 import io.github.steve_linux.photograin.data.LookLibrary
 import io.github.steve_linux.photograin.data.LutEntry
+import io.github.steve_linux.photograin.data.DepthEstimator
 import io.github.steve_linux.photograin.data.ModelPacks
 import io.github.steve_linux.photograin.data.PhotoAnalyzer
 import io.github.steve_linux.photograin.data.ObjectRemover
@@ -31,6 +32,8 @@ import io.github.steve_linux.photograin.data.ObjectSelector
 import io.github.steve_linux.photograin.data.SceneSegmenter
 import io.github.steve_linux.photograin.data.SkySelector
 import io.github.steve_linux.photograin.data.SubjectSegmenter
+import io.github.steve_linux.photograin.model.BaseOrientation
+import io.github.steve_linux.photograin.model.DepthMap
 import io.github.steve_linux.photograin.model.AdjustmentGroup
 import io.github.steve_linux.photograin.model.Adjustments
 import io.github.steve_linux.photograin.model.CopiedAdjustments
@@ -39,6 +42,7 @@ import io.github.steve_linux.photograin.model.AutoLight
 import io.github.steve_linux.photograin.model.AutoWhiteBalance
 import io.github.steve_linux.photograin.model.CropRect
 import io.github.steve_linux.photograin.model.CropSamples
+import io.github.steve_linux.photograin.model.Distractions
 import io.github.steve_linux.photograin.model.CubeLut
 import io.github.steve_linux.photograin.model.Curves
 import io.github.steve_linux.photograin.model.EditState
@@ -58,6 +62,7 @@ import io.github.steve_linux.photograin.model.Mask
 import io.github.steve_linux.photograin.model.MaskPart
 import io.github.steve_linux.photograin.model.MaskOperation
 import io.github.steve_linux.photograin.model.Background
+import io.github.steve_linux.photograin.model.SubjectMask
 import io.github.steve_linux.photograin.model.Subjects
 import io.github.steve_linux.photograin.model.WhiteBalance
 import io.github.steve_linux.photograin.model.ColorProfile
@@ -114,9 +119,12 @@ import kotlin.math.roundToInt
 enum class Message {
     EXPORTED, EXPORTED_TO_PICTURES, EXPORTED_TO_DOWNLOADS, EXPORT_FAILED, LOAD_FAILED, ADJUSTMENTS_COPIED, ADJUSTMENTS_PASTED, OUT_OF_MEMORY,
     LUT_IMPORTED, LUT_INVALID, LUT_MISSING, PRESET_SAVED, PRESET_FAILED, HORIZON_NOT_FOUND, SUBJECT_FAILED, SKY_NOT_FOUND, SKY_FAILED,
-    REGION_NOT_FOUND, REGION_FAILED, MASKS_PACK_MISSING, MASKS_FULL, PRESET_MASK_ADDED,
-    REMOVE_FAILED, DENOISE_FAILED, DENOISE_MEMORY, AUTO_LIGHT_UNAVAILABLE, HSL_COLOR_NOT_FOUND, AUTO_WB_UNAVAILABLE, BACKDROP_FAILED,
+    REGION_NOT_FOUND, REGION_FAILED, MASKS_PACK_MISSING, MASKS_FULL, PRESET_MASK_ADDED, DEPTH_PACK_MISSING, DEPTH_FAILED,
+    REMOVE_FAILED, PEOPLE_NOT_FOUND, DUST_NOT_FOUND, DISTRACTIONS_FAILED, DENOISE_FAILED, DENOISE_MEMORY, AUTO_LIGHT_UNAVAILABLE, HSL_COLOR_NOT_FOUND, AUTO_WB_UNAVAILABLE, BACKDROP_FAILED,
 }
+
+/** The kinds of distraction found by themselves for removal. */
+enum class Distraction { PEOPLE, DUST }
 
 /** What gestures on the photo move after a cut-out. */
 enum class PlaceTarget { SUBJECT, BACKGROUND }
@@ -162,6 +170,8 @@ data class EditorUiState(
     val analyzing: Boolean = false,
     /** The AI masks pack is installed: people and landscape masks work. */
     val masksPack: Boolean = false,
+    /** The depth pack is installed: depth masks and the lens blur by depth work. */
+    val depthPack: Boolean = false,
     /** The local adjustment being edited, by index in [EditState.masks]. */
     val selectedMask: Int? = null,
     val selectedMaskPart: Int = 0,
@@ -189,6 +199,8 @@ data class EditorUiState(
     val findingSky: Boolean = false,
     /** The models of the masks pack are looking for the parts of people or landscape. */
     val findingRegions: Boolean = false,
+    /** The depth model is estimating how far each part of the photo is. */
+    val findingDepth: Boolean = false,
     /** The selection model is looking for an object tapped. */
     val selectingObject: Boolean = false,
     /** In the Retouch tab: false for masks, true for healing and clone. */
@@ -202,6 +214,14 @@ data class EditorUiState(
     val removeDraft: BrushStroke? = null,
     /** The inpainting model is filling a removal spot. */
     val removing: Boolean = false,
+    /** People or dust are being looked for, to remove them; null when not. */
+    val findingDistractions: Distraction? = null,
+    /** Shows the photo's fine detail in black and white so that dust stands out ("Visualize spots"). */
+    val showSpots: Boolean = false,
+    /** How faint the dust that the spot view shows and the dust finder finds may be, 0..1. */
+    val spotSensitivity: Float = 0.5f,
+    /** The spot view of the retouched preview, once computed. */
+    val spotView: Bitmap? = null,
     /** In the Effects tab: 0 effects, 1 frame, 2 text, 3 shapes, 4 vignette, 5 grain. */
     val effectsMode: Int = 0,
     /** The text being edited, by index in [EditState.texts]. */
@@ -280,6 +300,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     private var subjectFor: Bitmap? = null
     private var skyFor: Bitmap? = null
     private var regionsFor: Bitmap? = null
+    private var depthFor: Bitmap? = null
     private var objectsFor: Bitmap? = null
     private var suggestionsFor: Bitmap? = null
 
@@ -297,9 +318,11 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         }
         watchDenoise()
         watchRetouch()
+        watchSpotView()
         watchSubject()
         watchSky()
         watchRegions()
+        watchDepth()
         watchObjects()
         watchSuggestions()
         // Load the LUT whenever the edit points at a different one (open, undo, paste, preset).
@@ -436,6 +459,11 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             QuickAction.BLUR_BACKGROUND -> {
                 val existing = _state.value.edit.masks.indexOfFirst { it.isBackgroundBlur }
                 if (existing < 0) blurBackground()
+                else _state.update { it.copy(selectedMask = existing, tool = ToolGroup.LOCAL, retouchMode = false, picker = Picker.NONE) }
+            }
+            QuickAction.LENS_BLUR -> {
+                val existing = _state.value.edit.masks.indexOfFirst { it.isDepthBlur }
+                if (existing < 0) blurByDepth()
                 else _state.update { it.copy(selectedMask = existing, tool = ToolGroup.LOCAL, retouchMode = false, picker = Picker.NONE) }
             }
             QuickAction.REMOVE_OBJECT -> {
@@ -1074,6 +1102,50 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         commit()
     }
 
+    /**
+     * Adds a lens blur by depth and selects it: sharp at one distance and more defocused the
+     * farther in front or behind, like a wide-open lens. It focuses on the subject when the
+     * depth and the subject are known, else on the nearest part of the scene; a tap on the
+     * photo moves the focus.
+     */
+    fun blurByDepth() {
+        val s = _state.value
+        if (s.image == null || s.edit.masks.size >= LocalAdjustment.MAX) return
+        val focus = s.subjects.depth?.let { depth -> s.subjects.main?.let { subjectFocus(depth, it) } }
+        val blur = LocalAdjustment.depthBlur(focus?.depth ?: 0.9f)
+        updateLive { e -> e.copy(masks = e.masks + if (focus == null) blur else blur.copy(mask = blur.mask.copy(points = listOf(focus.x, focus.y)))) }
+        _state.update { it.copy(selectedMaskPart = 0, selectedMask = it.edit.masks.lastIndex, tool = ToolGroup.LOCAL, retouchMode = false) }
+        commit()
+    }
+
+    /** Where to focus on [subject]: its middle, source-normalized, and its typical depth. */
+    private class Focus(val x: Float, val y: Float, val depth: Float)
+
+    /** The focus on what [subject] covers, or null when it covers nothing. */
+    private fun subjectFocus(depth: DepthMap, subject: SubjectMask): Focus? {
+        val w = depth.width
+        val sized = subject.resizedTo(w, depth.height)
+        val cells = depth.map.data.indices.filter { (sized.data[it].toInt() and 0xFF) >= 128 }
+        if (cells.isEmpty()) return null
+        val values = cells.map { depth.map.data[it].toInt() and 0xFF }.sorted()
+        return Focus(
+            (cells.sumOf { (it % w).toLong() } / cells.size + 0.5f) / w,
+            (cells.sumOf { (it / w).toLong() } / cells.size + 0.5f) / depth.height,
+            values[values.size / 2] / 255f,
+        )
+    }
+
+    /**
+     * A tap on the selected depth mask at source-normalized ([x], [y]): its range moves to
+     * the depth there, keeping its width, so a lens blur by depth focuses on what was tapped.
+     */
+    fun focusAt(x: Float, y: Float) {
+        val depth = _state.value.subjects.depth ?: return
+        val d = depth.depthAt(x, y)
+        updateSelection { it.copy(mask = it.mask.copy(depth = it.mask.depth.focusedOn(d), points = listOf(x, y))) }
+        commit()
+    }
+
     fun setBrush(brush: BrushSettings) = _state.update { it.copy(brush = brush) }
 
     /** Starts a stroke on the selected brush mask at source-normalized ([x], [y]). */
@@ -1243,6 +1315,11 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         val h = bitmap.height
         val pixels = IntArray(w * h)
         bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
+        return spotSource(pixels, w, h, x, y, radius, type)
+    }
+
+    /** [findSpotSource] on the [w] x [h] ARGB [pixels] of the picture. */
+    private fun spotSource(pixels: IntArray, w: Int, h: Int, x: Float, y: Float, radius: Float, type: RetouchType): Pair<Float, Float> {
         val rPx = radius * maxOf(w, h).toDouble()
         return Retouch.findSource(w, h, x * w.toDouble(), y * h.toDouble(), rPx, type == RetouchType.HEAL) { px, py ->
             rgbAt(pixels[py * w + px])
@@ -1326,6 +1403,135 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setSpotSize(size: Float) = _state.update { it.copy(spotSize = size) }
 
+    // --- Removing distractions -----------------------------------------------------------------
+
+    fun setShowSpots(on: Boolean) = _state.update { it.copy(showSpots = on) }
+
+    fun setSpotSensitivity(value: Float) = _state.update { it.copy(spotSensitivity = value.coerceIn(0f, 1f)) }
+
+    /**
+     * Finds the people of the photo with the masks pack and adds a removal for each, except
+     * the subject and those too small or too large ([Distractions.removable]) and those already
+     * covered by a removal. Each is its own spot, so one to keep can be deleted.
+     */
+    fun removePeople() {
+        val s = _state.value
+        val image = s.image ?: return
+        val preview = image.preview
+        if (s.findingDistractions != null || !ObjectRemover.available) return
+        _state.update { it.copy(findingDistractions = Distraction.PEOPLE, selectedSpot = null) }
+        viewModelScope.launch {
+            val found = withContext(Dispatchers.Default) {
+                runCatching {
+                    val mask = SceneSegmenter.people(getApplication(), preview, image.base)
+                    val people = Distractions.removable(Distractions.people(mask.data, mask.width, mask.height), mask.width * mask.height)
+                    people.map { Distractions.strokes(it, mask.width, mask.height) }
+                }.onFailure { if (it !is SceneSegmenter.MissingPack) Log.e(TAG, "Cannot find people", it) }
+            }
+            _state.update { it.copy(findingDistractions = null) }
+            val current = _state.value
+            if (current.image?.preview !== preview) return@launch
+            val all = found.getOrNull()
+            if (all == null) {
+                val missing = found.exceptionOrNull() is SceneSegmenter.MissingPack
+                _state.update { it.copy(message = if (missing) Message.MASKS_PACK_MISSING else Message.DISTRACTIONS_FAILED) }
+                return@launch
+            }
+            val w = preview.width
+            val h = preview.height
+            val existing = current.edit.retouch
+            val spots = all.mapNotNull { strokes ->
+                val (cx, cy, r) = Removal.circle(strokes, w, h) ?: return@mapNotNull null
+                RetouchSpot(RetouchType.REMOVE, cx, cy, cx, cy, r, strokes = strokes)
+            }.filter { spot -> existing.none { it.type == RetouchType.REMOVE && covers(it, spot.x, spot.y, w, h) } }
+                .take(Retouch.MAX_SPOTS - existing.size)
+            if (spots.isEmpty()) {
+                _state.update { it.copy(message = Message.PEOPLE_NOT_FOUND) }
+                return@launch
+            }
+            updateLive { it.copy(retouch = it.retouch + spots) }
+            commit()
+        }
+    }
+
+    /**
+     * Finds specks of sensor dust on the retouched preview ([Distractions.dust], as faint as
+     * [EditorUiState.spotSensitivity] allows) and heals each with a matching nearby patch.
+     */
+    fun removeDust() {
+        val s = _state.value
+        val image = s.image ?: return
+        if (s.findingDistractions != null) return
+        val room = Retouch.MAX_SPOTS - s.edit.retouch.size
+        if (room <= 0) return
+        val bitmap = s.retouchedPreview ?: s.basePreview ?: image.preview
+        val sensitivity = s.spotSensitivity
+        _state.update { it.copy(findingDistractions = Distraction.DUST, selectedSpot = null) }
+        viewModelScope.launch {
+            val spots = withContext(Dispatchers.Default) {
+                val w = bitmap.width
+                val h = bitmap.height
+                val pixels = IntArray(w * h)
+                bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
+                val existing = s.edit.retouch
+                Distractions.dust(Distractions.luminance(pixels), w, h, sensitivity, room, pixels)
+                    .filter { speck -> existing.none { covers(it, speck.x, speck.y, w, h) } }
+                    .map { speck ->
+                        val (sx, sy) = spotSource(pixels, w, h, speck.x, speck.y, speck.radius, RetouchType.HEAL)
+                        RetouchSpot(RetouchType.HEAL, speck.x, speck.y, sx, sy, speck.radius)
+                    }
+            }
+            _state.update { it.copy(findingDistractions = null) }
+            if (_state.value.image !== image) return@launch
+            if (spots.isEmpty()) {
+                _state.update { it.copy(message = Message.DUST_NOT_FOUND) }
+                return@launch
+            }
+            updateLive { it.copy(retouch = (it.retouch + spots).take(Retouch.MAX_SPOTS)) }
+            commit()
+        }
+    }
+
+    /** Whether [spot]'s circle covers source-normalized ([x], [y]) of a [w] x [h] picture. */
+    private fun covers(spot: RetouchSpot, x: Float, y: Float, w: Int, h: Int): Boolean {
+        val long = maxOf(w, h).toFloat()
+        val dx = (spot.x - x) * w / long
+        val dy = (spot.y - y) * h / long
+        return dx * dx + dy * dy <= spot.radius * spot.radius
+    }
+
+    /**
+     * Keeps [EditorUiState.spotView] in step with the retouched preview while the spot view
+     * is on, so a speck disappears from it once healed.
+     */
+    private fun watchSpotView() {
+        viewModelScope.launch {
+            _state.map { s ->
+                val on = s.showSpots && s.retouchMode && s.tool == ToolGroup.LOCAL
+                if (on) Pair(s.retouchedPreview ?: s.basePreview, s.spotSensitivity) else null
+            }.distinctUntilChanged().collectLatest { wanted ->
+                val bitmap = wanted?.first
+                val level = wanted?.second ?: 0f
+                if (bitmap == null) {
+                    _state.update { it.copy(spotView = null) }
+                    return@collectLatest
+                }
+                // While the slider moves, draw only once it rests for a moment.
+                delay(SPOT_VIEW_DELAY_MS)
+                val view = withContext(Dispatchers.Default) {
+                    val w = bitmap.width
+                    val h = bitmap.height
+                    val pixels = IntArray(w * h)
+                    bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
+                    val on = Distractions.spotView(Distractions.luminance(pixels), w, h, level)
+                    for (i in pixels.indices) pixels[i] = if (on[i].toInt() != 0) -1 else 0xFF000000.toInt()
+                    Bitmap.createBitmap(pixels, w, h, Bitmap.Config.ARGB_8888)
+                }
+                _state.update { it.copy(spotView = view) }
+            }
+        }
+    }
+
     /**
      * Keeps [EditorUiState.denoisedPreview] in step with the AI noise reduction. The model runs
      * once per preview, the first time the strength is above 0, and is not stopped by the slider
@@ -1337,7 +1543,8 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             ModelPacks.state.collect { installed ->
                 val available = installed?.contains(ModelPack.DENOISE.id) == true && AiDenoiser.available
                 val masks = installed?.contains(ModelPack.MASKS.id) == true
-                _state.update { it.copy(denoiseAvailable = available, masksPack = masks) }
+                val depth = installed?.contains(ModelPack.DEPTH.id) == true
+                _state.update { it.copy(denoiseAvailable = available, masksPack = masks, depthPack = depth) }
             }
         }
         viewModelScope.launch(Dispatchers.IO) { ModelPacks.installed(app) }
@@ -1568,6 +1775,70 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
+     * Estimates the depth of the preview, with the depth pack, whenever some mask needs it and
+     * it is not known for this preview yet. It is estimated once per photo and kept.
+     */
+    private fun watchDepth() {
+        viewModelScope.launch {
+            _state.map { s -> s.image?.preview?.takeIf { s.edit.masks.any { it.mask.selections().any { m -> m.type == MaskType.DEPTH } } } }
+                .distinctUntilChanged()
+                .collectLatest { preview ->
+                    val image = _state.value.image ?: return@collectLatest
+                    if (preview == null || (depthFor === preview && _state.value.subjects.depth != null)) {
+                        _state.update { it.copy(findingDepth = false) }
+                        return@collectLatest
+                    }
+                    _state.update { it.copy(findingDepth = true) }
+                    val found = withContext(Dispatchers.Default) {
+                        runCatching { DepthEstimator.estimate(getApplication(), preview, image.base) }
+                            .onFailure { if (it !is DepthEstimator.MissingPack) Log.e(TAG, "Cannot estimate the depth", it) }
+                    }
+                    if (_state.value.image?.preview !== preview) return@collectLatest
+                    depthFor = preview
+                    val depth = found.getOrNull()
+                    _state.update {
+                        it.copy(
+                            subjects = it.subjects.copy(depth = depth),
+                            findingDepth = false,
+                            message = when {
+                                found.exceptionOrNull() is DepthEstimator.MissingPack -> Message.DEPTH_PACK_MISSING
+                                depth == null -> Message.DEPTH_FAILED
+                                else -> it.message
+                            },
+                        )
+                    }
+                    if (depth != null) focusNewDepthBlur(preview, image.base, depth)
+                }
+        }
+    }
+
+    /**
+     * Once the depth is known, a lens blur by depth that was never focused focuses on the main
+     * subject, found for it if needed: what a portrait wants sharp. Where it focused is kept
+     * in the mask's points, so the focus chosen is never moved again by itself.
+     */
+    private suspend fun focusNewDepthBlur(preview: Bitmap, base: BaseOrientation, depth: DepthMap) {
+        fun unfocused() = _state.value.edit.masks.indexOfFirst { it.isDepthBlur && it.mask.points.isEmpty() }
+        if (unfocused() < 0) return
+        val subject = _state.value.subjects.main?.takeIf { subjectFor === preview } ?: withContext(Dispatchers.Default) {
+            runCatching { SubjectSegmenter.segment(getApplication(), preview, base) }.getOrNull()
+        }?.also { found ->
+            if (_state.value.image?.preview !== preview) return
+            subjectFor = preview
+            _state.update { it.copy(subjects = it.subjects.copy(main = found)) }
+        } ?: return
+        val focus = subjectFocus(depth, subject) ?: return
+        val index = unfocused()
+        if (index < 0) return
+        updateLive { e ->
+            e.copy(masks = e.masks.mapIndexed { i, l ->
+                if (i != index) l else l.copy(mask = l.mask.copy(depth = l.mask.depth.focusedOn(focus.depth), points = listOf(focus.x, focus.y)))
+            })
+        }
+        commit()
+    }
+
+    /**
      * Finds the subject in the preview whenever the edit has a subject mask and the subject
      * of this photo is not known yet. It is found once per photo and kept while it is open.
      */
@@ -1613,7 +1884,8 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         val sky = edit.masks.filter { it.enabled }.none { it.mask.selections().any { m -> m.type == MaskType.SKY } } || (subjects.sky != null && skyFor === preview)
         val wantedRegions = SceneSegmenter.regionsOf(edit)
         val regions = wantedRegions.isEmpty() || (regionsFor === preview && wantedRegions.all { it in subjects.regions })
-        return subjects.takeIf { main && objects && sky && regions }
+        val depth = !DepthEstimator.needed(edit) || (subjects.depth != null && depthFor === preview)
+        return subjects.takeIf { main && objects && sky && regions && depth }
     }
 
     /**
@@ -2013,6 +2285,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     private companion object {
         const val TAG = "EditorViewModel"
         const val DENOISE_BLEND_DELAY_MS = 80L
+        const val SPOT_VIEW_DELAY_MS = 120L
 
         /** Least distance between lasso points, source-normalized. */
         const val LASSO_STEP = 0.002f

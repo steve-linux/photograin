@@ -13,7 +13,7 @@ import kotlin.math.min
 import kotlin.math.sin
 
 @Serializable
-enum class MaskType { LINEAR, RADIAL, BRUSH, FULL, SUBJECT, SKY, PEOPLE, LANDSCAPE }
+enum class MaskType { LINEAR, RADIAL, BRUSH, FULL, SUBJECT, SKY, PEOPLE, LANDSCAPE, DEPTH }
 
 @Serializable
 enum class MaskOperation { ADD, SUBTRACT, INTERSECT }
@@ -138,6 +138,8 @@ data class BrushStroke(
  * People and landscape: a part of the people ([region], such as the hair or the eyes) or of the
  * scene (water, vegetation...), found by the models of the masks pack (see [SceneRegion]),
  * also refinable with strokes.
+ * Depth: the part of the scene within [depth], by distance from the camera, from the depth
+ * map the depth pack estimates (see [DepthMap]), also refinable with strokes.
  */
 @Serializable
 data class Mask(
@@ -159,6 +161,8 @@ data class Mask(
     val parts: List<MaskPart> = emptyList(),
     /** People and landscape only: what they select; see [sceneRegion]. */
     val region: SceneRegion = SceneRegion.FACE_SKIN,
+    /** Depth only: the distances it selects. */
+    val depth: DepthRange = DepthRange(),
 ) {
     /** What a people or landscape mask selects: [region] if it fits the type, else the type's first region. */
     val sceneRegion: SceneRegion? get() = SceneRegion.of(type).let { if (region in it) region else it.firstOrNull() }
@@ -215,7 +219,7 @@ data class Mask(
                 val v = (-sn * dx + cs * dy) / max(radiusY, 1e-5f)
                 1f - smoothstep(1f - max(feather, 0.001f), 1f, hypot(u, v))
             }
-            MaskType.BRUSH, MaskType.SUBJECT, MaskType.SKY, MaskType.PEOPLE, MaskType.LANDSCAPE -> 0f
+            MaskType.BRUSH, MaskType.SUBJECT, MaskType.SKY, MaskType.PEOPLE, MaskType.LANDSCAPE, MaskType.DEPTH -> 0f
             MaskType.FULL -> 1f
         }
         return if (invert) 1f - w else w
@@ -278,6 +282,10 @@ data class LocalAdjustment(
     /** A tone curve applied only inside the mask, after the global curves. */
     val curves: Curves = Curves(),
 ) {
+    /** A mask that defocuses what lies nearer or farther than the focus, as [depthBlur] makes it. */
+    val isDepthBlur: Boolean
+        get() = blur > 0f && mask.type == MaskType.DEPTH && mask.invert
+
     /** A mask that only defocuses what lies outside the subject, as [backgroundBlur] makes it. */
     val isBackgroundBlur: Boolean
         get() = blur > 0f && mask.type == MaskType.SUBJECT && mask.invert
@@ -295,6 +303,20 @@ data class LocalAdjustment(
         /** Everything but the main subject, defocused: a portrait look in one step. */
         fun backgroundBlur() = LocalAdjustment(mask = Mask(MaskType.SUBJECT, invert = true), blur = BACKGROUND_BLUR)
 
+        /**
+         * Lens blur by depth, like a wide-open lens: sharp within a narrow band of distances,
+         * focused at [focus] (0 farthest, 1 nearest), and more and more defocused away from it,
+         * in front and behind. The blur grows with the difference of inverse depth from the
+         * focus, as a real lens's does, until it reaches the full [BACKGROUND_BLUR].
+         */
+        fun depthBlur(focus: Float = 0.9f) = LocalAdjustment(
+            mask = Mask(
+                MaskType.DEPTH, invert = true,
+                depth = DepthRange(0f, DepthRange.FOCUS_WIDTH, DepthRange.BLUR_FEATHER).focusedOn(focus),
+            ),
+            blur = BACKGROUND_BLUR,
+        )
+
         const val WHITE = 0xFFFFFFFF.toInt()
 
         /** Index of the mask that cuts the photo out (see [background]), or -1. */
@@ -307,7 +329,7 @@ data class LocalAdjustment(
 
         /** Whether the mask of [type] is drawn into a raster rather than computed from its shape. */
         fun usesRaster(type: MaskType) = type == MaskType.BRUSH || type == MaskType.SUBJECT || type == MaskType.SKY ||
-            type == MaskType.PEOPLE || type == MaskType.LANDSCAPE
+            type == MaskType.PEOPLE || type == MaskType.LANDSCAPE || type == MaskType.DEPTH
 
         /** Most masks per photo; the shader has room for this many. */
         const val MAX = 8
@@ -336,6 +358,8 @@ data class LocalAdjustment(
             if (type == MaskType.SUBJECT) return LocalAdjustment(mask = Mask(MaskType.SUBJECT), exposure = 0.3f)
             if (type == MaskType.PEOPLE) return LocalAdjustment(mask = Mask(MaskType.PEOPLE, region = SceneRegion.FACE_SKIN), exposure = 0.3f)
             if (type == MaskType.LANDSCAPE) return LocalAdjustment(mask = Mask(MaskType.LANDSCAPE, region = SceneRegion.WATER), exposure = -0.3f)
+            // The near half of the scene, slightly brighter: the depth map shows at once.
+            if (type == MaskType.DEPTH) return LocalAdjustment(mask = Mask(MaskType.DEPTH), exposure = 0.3f)
             // The whole photo only makes sense narrowed to a range: start with the highlights.
             if (type == MaskType.FULL) {
                 return LocalAdjustment(mask = Mask(MaskType.FULL, range = MaskRange(RangeType.LUMINANCE)), exposure = -0.5f)
