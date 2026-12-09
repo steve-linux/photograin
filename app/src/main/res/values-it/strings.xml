@@ -264,7 +264,7 @@
     <string name="guide_open_title">Apri una foto</string>
     <string name="guide_open_body">Tocca «Apri foto» oppure condividi una foto con Photograin da un\'altra app. Funziona con JPEG, PNG, WebP, HEIC, AVIF, JPEG XL e con i file RAW delle fotocamere. L\'originale non viene mai modificato: le modifiche si salvano da sole e le ritrovi riaprendo la foto dalle recenti.</string>
     <string name="guide_compare_title">Confronta con l\'originale</string>
-    <string name="guide_compare_body">Tieni premuto sulla foto per vedere l\'originale, oppure tocca {icon} per dividere la foto in due e trascinare la linea tra prima e dopo. Usa la freccia in alto per annullare e il menu per ripetere.</string>
+    <string name="guide_compare_body">Tieni premuto sulla foto per vedere l\'originale, oppure tocca {icon} per dividere la foto in due e trascinare la linea tra prima e dopo. Un tocco breve sulla foto nasconde i controlli, un altro li riporta. Usa la freccia in alto per annullare e il menu per ripetere.</string>
     <string name="guide_look_title">Stili e preset</string>
     <string name="guide_look_body">Nella scheda Stili scegli un aspetto pronto con un tocco e regolane l\'intensità. Puoi importare stili .cube da altri programmi. Quando la foto ti piace, tocca «Salva preset» per riusare le stesse modifiche su altre foto.</string>
     <string name="guide_light_title">Luce</string>
@@ -316,9 +316,15 @@
     <string name="retouch_hint_remove">Dipingi sopra ciò che vuoi togliere: persone, cavi, scritte. L\'IA lo riempie con quello che c\'è intorno, sul telefono.</string>
     <string name="retouch_hint_remove_more">Dipingi altre pennellate su questa rimozione per allargarla: si riempiono insieme. Dipingi lontano per una nuova.</string>
     <string name="retouch_removing">Rimozione in corso…</string>
+    <string name="distractions_people">Rimuovi persone</string>
+    <string name="distractions_dust">Rimuovi polvere</string>
+    <string name="distractions_show_spots">Visualizza macchie</string>
+    <string name="distractions_sensitivity">Sensibilità</string>
+    <string name="distractions_finding_people">Ricerca delle persone…</string>
+    <string name="distractions_finding_dust">Ricerca della polvere…</string>
     <string name="retouch_hint_red_eye">Tocca ogni pupilla rossa: il cerchio si adatta al rosso e lo scurisce. Se resta del rosso sul bordo, allarga il cerchio con Dimensione pennello.</string>
     <string name="guide_heal_title">Togliere i difetti</string>
-    <string name="guide_heal_body">In Ritocco scegli Correggi e tocca quello che vuoi togliere: una macchia, un granello di polvere, un filo. Photograin lo copre con una zona vicina simile. Trascina il cerchio tratteggiato per scegliere un\'altra zona, e usa Clona per una copia esatta. Occhi rossi scurisce le pupille rosse del flash con un tocco ciascuna. Per cose più grandi, come una persona o un cartello, scegli Rimuovi e dipingici sopra: l\'IA riempie la zona.</string>
+    <string name="guide_heal_body">In Ritocco scegli Correggi e tocca quello che vuoi togliere: una macchia, un granello di polvere, un filo. Photograin lo copre con una zona vicina simile. Trascina il cerchio tratteggiato per scegliere un\'altra zona, e usa Clona per una copia esatta. Occhi rossi scurisce le pupille rosse del flash con un tocco ciascuna. Per cose più grandi, come una persona o un cartello, scegli Rimuovi e dipingici sopra: l\'IA riempie la zona. Rimuovi persone lo fa da sola per le persone sullo sfondo, lasciando il soggetto; elimina una rimozione per tenere qualcuno. Rimuovi polvere corregge i granelli di polvere del sensore sulle zone uniformi come il cielo, e Visualizza macchie mostra la foto in bianco e nero, così la polvere rimasta salta all\'occhio.</string>
     <string name="perspective_vertical">Prospettiva verticale</string>
     <string name="perspective_horizontal">Prospettiva orizzontale</string>
     <string name="straighten_auto">Raddrizza automaticamente</string>
@@ -383,6 +389,9 @@
     <string name="background_transparent_hint">PNG e WebP mantengono la trasparenza; gli altri formati ricevono uno sfondo bianco.</string>
     <string name="msg_subject_failed">Impossibile trovare il soggetto</string>
     <string name="msg_remove_failed">Impossibile rimuovere l\'oggetto</string>
+    <string name="msg_people_not_found">Nessuna persona da rimuovere: il soggetto resta, e chi è già stato rimosso viene saltato</string>
+    <string name="msg_dust_not_found">Nessuna polvere trovata. Prova una sensibilità più alta con Visualizza macchie</string>
+    <string name="msg_distractions_failed">Impossibile cercare le distrazioni</string>
     <string name="msg_denoise_failed">Impossibile ridurre il rumore con l\'IA</string>
     <string name="msg_denoise_memory">Memoria libera insufficiente per la riduzione rumore con l\'IA: chiudi altre app e riprova</string>
     <string name="range_title">Intervallo</string>
@@ -491,6 +500,7 @@
     <string name="help_range_tolerance">Quanto un colore deve somigliare a quello scelto per essere incluso.</string>
     <string name="help_look_amount">Quanto forte viene applicato lo stile o la LUT scelta, da niente a pieno.</string>
     <string name="help_retouch_opacity">Quanto la correzione copre ciò che c\'è sotto.</string>
+    <string name="help_distractions_sensitivity">Quanto può essere tenue una macchia perché Visualizza macchie la mostri e Rimuovi polvere la trovi. Più alta ne trova di più, ma può scambiare una trama per polvere.</string>
     <string name="help_straighten">Ruota la foto di poco per mettere dritto un orizzonte storto.</string>
     <string name="help_perspective_vertical">Raddrizza le linee che convergono, come i palazzi fotografati dal basso.</string>
     <string name="help_perspective_horizontal">Corregge una foto scattata di sbieco, così la facciata torna dritta.</string>
@@ -848,4 +858,7 @@
     <string name="msg_depth_failed">Impossibile stimare la profondità di questa foto</string>
     <string name="settings_model_depth">Profondità (Depth Anything V2)</string>
     <string name="settings_model_depth_desc">Stima quanto è lontana ogni parte della foto, per la sfocatura obiettivo con profondità e le maschere Intervallo di profondità. Qualche secondo per foto. %1$s</string>
+    <string name="auto_short">Auto</string>
+    <string name="panel_hide">Nascondi il pannello</string>
+    <string name="panel_show">Mostra il pannello</string>
 </resources>
