@@ -17,14 +17,14 @@ object EditedTools {
         return buildSet {
             if (sliders(ToolGroup.LIGHT) || !a.curves.isIdentity) add(ToolGroup.LIGHT)
             if (sliders(ToolGroup.COLOR) || !a.hsl.isIdentity || !a.colorGrade.isNeutral ||
-                a.monochrome != MonochromeMix() || a.pointColors.isNotEmpty()
+                a.monochrome != MonochromeMix() || a.pointColors.isNotEmpty() || !a.rawWhiteBalance.isAsShot
             ) add(ToolGroup.COLOR)
             if (sliders(ToolGroup.EFFECTS) || effectsSliders.any(::changed)) add(ToolGroup.EFFECTS)
             if (edit.frame != Frame() || edit.texts.isNotEmpty() || edit.shapes.isNotEmpty()) add(ToolGroup.DECOR)
             if (sliders(ToolGroup.DETAIL)) add(ToolGroup.DETAIL)
             if (edit.hasOptics) add(ToolGroup.OPTICS)
             if (edit.geometry != Geometry()) add(ToolGroup.CROP)
-            if (a.look.lutId != null) add(ToolGroup.LOOK)
+            if (a.look.lutId != null || !a.profile.isDefault) add(ToolGroup.LOOK)
             // Masks only: healing and clone spots have their own tab, see EditState.retouch.
             if (edit.masks.isNotEmpty()) add(ToolGroup.LOCAL)
         }

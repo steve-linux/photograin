@@ -12,6 +12,7 @@ import io.github.steve_linux.photograin.math.Affine
 import io.github.steve_linux.photograin.model.Adjustments
 import io.github.steve_linux.photograin.model.BaseOrientation
 import io.github.steve_linux.photograin.model.ColorProfile
+import io.github.steve_linux.photograin.model.RawColor
 import io.github.steve_linux.photograin.model.CubeLut
 import io.github.steve_linux.photograin.model.Geometry
 import io.github.steve_linux.photograin.model.LocalAdjustment
@@ -54,6 +55,10 @@ data class PreviewFrame(
     val backdrop: Bitmap? = null,
     /** Where the cut-out subject was moved in the frame. */
     val placement: Placement = Placement(),
+    /** White balance data of a RAW photo; see [Pipeline.renderColor]. */
+    val rawColor: RawColor? = null,
+    /** The table of an imported profile, once loaded. */
+    val profileLut: CubeLut? = null,
 )
 
 /** Renders [PreviewFrame]s into a [GLSurfaceView] on demand. */
@@ -158,6 +163,8 @@ class PreviewRenderer : GLSurfaceView.Renderer {
             showPointColor = frame.showPointColor,
             removeFringes = frame.removeFringes,
             backdrop = frame.backdrop,
+            rawColor = frame.rawColor,
+            profileLut = frame.profileLut,
         )
         try {
             sampleHistogram(p, frame, bitmap, mapper, out.width, out.height)
@@ -169,7 +176,7 @@ class PreviewRenderer : GLSurfaceView.Renderer {
     private fun sampleHistogram(p: Pipeline, frame: PreviewFrame, bitmap: Bitmap, mapper: GeometryMapper, width: Int, height: Int) {
         val publish = frame.onHistogram ?: return
         // Ignore display-only changes such as zoom, pan, split position and clipping colors.
-        val key = listOf(bitmap, frame.base, frame.geometry, frame.adjustments, frame.lut, frame.profile, frame.masks, frame.subjects, frame.lens, frame.removeFringes, frame.backdrop, frame.placement, publish)
+        val key = listOf(bitmap, frame.base, frame.geometry, frame.adjustments, frame.lut, frame.profile, frame.masks, frame.subjects, frame.lens, frame.removeFringes, frame.backdrop, frame.placement, frame.rawColor, frame.profileLut, publish)
         if (key == histogramKey) return
         val target = histogramTarget ?: RenderTarget(SAMPLE_SIZE, SAMPLE_SIZE, mipmap = false, halfFloat = false)
             .also { histogramTarget = it }
@@ -193,6 +200,8 @@ class PreviewRenderer : GLSurfaceView.Renderer {
             lens = frame.lens,
             removeFringes = frame.removeFringes,
             backdrop = frame.backdrop,
+            rawColor = frame.rawColor,
+            profileLut = frame.profileLut,
             histogramSample = true,
         )
         val pixels = histogramPixels ?: ByteBuffer.allocateDirect(SAMPLE_SIZE * SAMPLE_SIZE * 4).also { histogramPixels = it }

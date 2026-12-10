@@ -5,21 +5,26 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -41,6 +46,44 @@ internal fun PanelHeader(@StringRes title: Int, edited: Boolean, onReset: () -> 
         Text(name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
         IconButton(onClick = onReset, enabled = edited) {
             Icon(Icons.Outlined.RestartAlt, stringResource(R.string.reset_panel, name), Modifier.size(20.dp))
+        }
+    }
+}
+
+/**
+ * One slim row over the open panel, in place of PanelHeader and the chips under it: the name,
+ * the panel's own [actions], its reset button and, when [open] is given, an arrow that folds the
+ * panel away so the photo takes the room, as Lightroom does.
+ */
+@Composable
+internal fun PanelBar(
+    @StringRes title: Int,
+    edited: Boolean,
+    onReset: () -> Unit,
+    open: Boolean? = null,
+    onOpenChange: (Boolean) -> Unit = {},
+    actions: @Composable RowScope.() -> Unit = {},
+) {
+    val name = stringResource(title)
+    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 36.dp) {
+        Row(
+            Modifier.fillMaxWidth().height(36.dp).padding(start = 16.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 1, modifier = Modifier.weight(1f))
+            actions()
+            IconButton(onClick = onReset, enabled = edited, modifier = Modifier.size(36.dp)) {
+                Icon(Icons.Outlined.RestartAlt, stringResource(R.string.reset_panel, name), Modifier.size(20.dp))
+            }
+            if (open != null) {
+                IconButton(onClick = { onOpenChange(!open) }, modifier = Modifier.size(36.dp)) {
+                    Icon(
+                        if (open) Icons.Outlined.ExpandMore else Icons.Outlined.ExpandLess,
+                        stringResource(if (open) R.string.panel_hide else R.string.panel_show),
+                        Modifier.size(22.dp),
+                    )
+                }
+            }
         }
     }
 }

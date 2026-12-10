@@ -6,6 +6,8 @@ import io.github.steve_linux.photograin.model.BaseOrientation
 import io.github.steve_linux.photograin.model.BrushRaster
 import io.github.steve_linux.photograin.model.BrushStroke
 import io.github.steve_linux.photograin.model.CropRect
+import io.github.steve_linux.photograin.model.CurvePoint
+import io.github.steve_linux.photograin.model.Curves
 import io.github.steve_linux.photograin.model.EditState
 import io.github.steve_linux.photograin.model.Geometry
 import io.github.steve_linux.photograin.model.GeometryMapper
@@ -13,6 +15,7 @@ import io.github.steve_linux.photograin.model.LocalAdjustment
 import io.github.steve_linux.photograin.model.LocalParams
 import io.github.steve_linux.photograin.model.Mask
 import io.github.steve_linux.photograin.model.MaskType
+import io.github.steve_linux.photograin.model.ToneCurve
 import io.github.steve_linux.photograin.render.ShaderParams
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -135,9 +138,41 @@ class LocalAdjustmentTest {
         val packed = ShaderParams.maskUniforms(edit.masks)
         assertEquals(0.65f, packed.effects[0], 0f)
         assertEquals(-0.30f, packed.effects[1], 0f)
-        assertEquals(-0.55f, packed.effects[2], 0f)
-        assertEquals(0.85f, packed.effects[3], 0f)
+        assertEquals(-0.55f, packed.effects[4], 0f)
+        assertEquals(0.85f, packed.effects[5], 0f)
         assertEquals(0.25f, packed.locB[3], 0f)
+    }
+
+    @Test
+    fun fullMaskControlsRoundTripAndArePacked() {
+        val curve = Curves(master = ToneCurve().withPoint(CurvePoint(0.5f, 0.7f)))
+        val local = LocalAdjustment(
+            whites = 0.4f, blacks = -0.3f, vibrance = 0.6f, sharpness = -0.5f, noise = 0.8f, curves = curve,
+        )
+        val edit = EditState().copy(masks = listOf(LocalAdjustment(), local))
+        assertEquals(edit, EditState.fromJson(edit.toJson()))
+
+        val packed = ShaderParams.maskUniforms(edit.masks)
+        assertEquals(0f, packed.effects[3], 0f)
+        assertEquals(0.4f, packed.locC[4], 0f)
+        assertEquals(-0.3f, packed.locC[5], 0f)
+        assertEquals(0.6f, packed.locC[6], 0f)
+        assertEquals(-0.5f, packed.locC[7], 0f)
+        assertEquals(0.8f, packed.effects[6], 0f)
+        assertEquals(1f, packed.effects[7], 0f)
+
+        // One 256-texel row per mask: identity for the first, the mask's own curve for the second.
+        val lut = ShaderParams.maskCurvesLut(edit.masks)
+        assertEquals(256 * 4 * LocalAdjustment.MAX, lut.size)
+        assertEquals(128, lut[128 * 4].toInt() and 0xFF)
+        assertTrue((lut[(256 + 128) * 4].toInt() and 0xFF) > 160)
+
+        // Every new slider resets to zero, so an untouched mask changes nothing.
+        for (id in listOf("whites", "blacks", "vibrance", "sharpness", "noise")) {
+            val spec = LocalParams.all.single { it.id == id }
+            assertEquals(0f, spec.get(LocalAdjustment()), 0f)
+            assertEquals(-1f, spec.min, 0f)
+        }
     }
 
     @Test

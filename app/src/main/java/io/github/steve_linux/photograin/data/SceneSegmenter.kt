@@ -5,6 +5,8 @@ import android.content.Context
 import android.graphics.Bitmap
 import io.github.steve_linux.photograin.model.BaseOrientation
 import io.github.steve_linux.photograin.model.BrushRaster
+import io.github.steve_linux.photograin.model.ContentAnalysis
+import io.github.steve_linux.photograin.model.ContentTag
 import io.github.steve_linux.photograin.model.EditState
 import io.github.steve_linux.photograin.model.ModelPack
 import io.github.steve_linux.photograin.model.SceneParsing
@@ -130,6 +132,65 @@ object SceneSegmenter {
         }
         return out
     }
+
+    /**
+     * Where the people are in [image], the whole source as stored, shown with orientation
+     * [base]: a mask over its [BrushRaster] grid, empty when nobody is there. For removing
+     * people with [io.github.steve_linux.photograin.model.Distractions]. Blocking: call from
+     * a background thread. Throws [MissingPack] without the masks pack.
+     */
+    fun people(context: Context, image: Bitmap, base: BaseOrientation): SubjectMask {
+        val grid = BrushRaster.size(image.width, image.height)
+        val scaled = Bitmap.createScaledBitmap(image, grid.width, grid.height, true)
+        val pixels = IntArray(grid.width * grid.height)
+        try {
+            scaled.getPixels(pixels, 0, grid.width, 0, 0, grid.width, grid.height)
+        } finally {
+            if (scaled !== image) scaled.recycle()
+        }
+        val n = SceneParsing.PEOPLE_SIZE
+        val logits = run(context, PEOPLE, SubjectMask.modelInput(pixels, grid.width, grid.height, base, n))[0]
+        return SceneParsing.toMask(SceneParsing.personChance(logits, n), base, grid.width, grid.height, n, minFound = 1)
+    }
+
+    /**
+     * What the upright photo [upright] shows (see [ContentTag]), for searching photos by their
+     * content. Blocking: call from a background thread. Throws [MissingPack] without the masks pack.
+     */
+    fun classify(context: Context, upright: Bitmap): List<ContentTag> {
+        val n = SceneParsing.LANDSCAPE_SIZE
+        val out = SceneParsing.LANDSCAPE_OUT
+        val logits = run(context, LANDSCAPE, pixelsOf(upright, n))[0]
+        return ContentAnalysis.tags(logits, out, pixelsOf(upright, out))
+    }
+
+    /** [image] squeezed to an [n] square, as ARGB pixels. */
+    private fun pixelsOf(image: Bitmap, n: Int): IntArray {
+        val scaled = Bitmap.createScaledBitmap(image, n, n, true)
+        val pixels = IntArray(n * n)
+        try {
+            scaled.getPixels(pixels, 0, n, 0, 0, n, n)
+        } finally {
+            if (scaled !== image) scaled.recycle()
+        }
+        return pixels
+    }
+
+    /**
+     * Loads another model of the same kind (one RGBA square in, float tensors out; see
+     * scene.h), for [FaceRecognizer]. [mean] and [deviation] apply to every channel of v / 255.
+     * Returns a handle for [runModel] and [freeModel].
+     */
+    internal fun loadModel(param: String, bin: String, size: Int, mean: Float, deviation: Float, outputs: Int): Long {
+        if (!loaded) throw IOException("AI models are not available on this device")
+        return nativeLoad(param, bin, size, FloatArray(3) { mean }, FloatArray(3) { deviation }, outputs)
+    }
+
+    /** The outputs of the model [handle] for the ARGB_8888 square [input]. */
+    internal fun runModel(handle: Long, input: Bitmap): Array<FloatArray> =
+        nativeRun(handle, input) ?: throw IOException("The model failed")
+
+    internal fun freeModel(handle: Long) = nativeFree(handle)
 
     @JvmStatic private external fun nativeLoad(
         param: String, model: String, size: Int, mean: FloatArray, deviation: FloatArray, outputs: Int,

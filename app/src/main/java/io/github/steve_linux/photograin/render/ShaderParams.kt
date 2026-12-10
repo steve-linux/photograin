@@ -5,6 +5,7 @@ import io.github.steve_linux.photograin.math.Affine
 import io.github.steve_linux.photograin.model.Adjustments
 import io.github.steve_linux.photograin.model.Background
 import io.github.steve_linux.photograin.model.ColorProfile
+import io.github.steve_linux.photograin.model.Curves
 import io.github.steve_linux.photograin.model.HslBand
 import io.github.steve_linux.photograin.model.LocalAdjustment
 import io.github.steve_linux.photograin.model.MaskRange
@@ -85,6 +86,30 @@ object ShaderParams {
      */
     fun grainCellFraction(a: Adjustments): Float = (0.0004 + 0.0018 * a.grainSize).toFloat()
 
+    /**
+     * Shape of the grain for its roughness, as the shader's uGrainShape: weight of the second
+     * and third noise octaves, the exponent that softens (above 1) or hardens (below 1) each
+     * speck, and how much a coarse noise clumps the grain into denser and emptier patches.
+     * Roughness 0.5 gives the grain of the versions before the slider: (0.5, 0, 1, 0).
+     */
+    fun grainShape(a: Adjustments): FloatArray {
+        val r = a.grainRoughness.coerceIn(0f, 1f)
+        return if (r <= 0.5f) {
+            val t = r / 0.5f
+            floatArrayOf(0.15f + 0.35f * t, 0f, 1.5f - 0.5f * t, 0f)
+        } else {
+            val t = (r - 0.5f) / 0.5f
+            floatArrayOf(0.5f, 0.6f * t, 1f - 0.4f * t, 0.8f * t)
+        }
+    }
+
+    /**
+     * Reach of the color moiré removal, as a fraction of the output long edge, for a strength
+     * [amount] (0..1): from 3 px to 16 px on a 2000 px wide photo, enough to cover the
+     * stripes of a fabric without bleeding color across real edges, which the filter skips.
+     */
+    fun moireRadiusFraction(amount: Float): Float = 0.0015f + 0.0065f * amount.coerceIn(0f, 1f)
+
     /** HSL as 8 vec3 (hue shift, saturation, luminance) packed for glUniform3fv. */
     fun hslUniform(a: Adjustments): FloatArray {
         val out = FloatArray(HslBand.entries.size * 3)
@@ -132,12 +157,20 @@ object ShaderParams {
         val range: FloatArray,
         val locA: FloatArray,
         val locB: FloatArray,
+        /** Per mask: texture, dehaze, noise, and 1 when its curve applies. */
         val effects: FloatArray,
         /** Lens blur of each mask, 0..1. */
         val blur: FloatArray,
+        /** Per mask: whites, blacks, vibrance, sharpness. */
+        val locC: FloatArray = FloatArray(LocalAdjustment.MAX * 4),
+        /** Color moiré removal of each mask, -1..1, added to the global one. */
+        val moire: FloatArray = FloatArray(LocalAdjustment.MAX),
     ) {
         /** Whether any mask defocuses the photo, so the shader runs the lens blur. */
         val lensBlur: Boolean get() = blur.any { it > 0f }
+
+        /** Whether any mask adds color moiré removal, so the shader runs it even with none globally. */
+        val removesMoire: Boolean get() = moire.any { it > 0f }
     }
 
     fun maskUniforms(masks: List<LocalAdjustment>): MaskUniforms {
@@ -147,8 +180,10 @@ object ShaderParams {
         val range = FloatArray(LocalAdjustment.MAX * 4)
         val locA = FloatArray(LocalAdjustment.MAX * 4)
         val locB = FloatArray(LocalAdjustment.MAX * 4)
-        val effects = FloatArray(LocalAdjustment.MAX * 2)
+        val effects = FloatArray(LocalAdjustment.MAX * 4)
         val blur = FloatArray(LocalAdjustment.MAX)
+        val locC = FloatArray(LocalAdjustment.MAX * 4)
+        val moire = FloatArray(LocalAdjustment.MAX)
         for (i in 0 until n) {
             val l = masks[i]
             val m = l.mask
@@ -162,7 +197,7 @@ object ShaderParams {
                 MaskType.LINEAR -> 0f
                 MaskType.RADIAL -> 1f
                 // A subject mask is a brush mask seeded with the model's result.
-                MaskType.BRUSH, MaskType.SUBJECT, MaskType.SKY, MaskType.PEOPLE, MaskType.LANDSCAPE -> 2f
+                MaskType.BRUSH, MaskType.SUBJECT, MaskType.SKY, MaskType.PEOPLE, MaskType.LANDSCAPE, MaskType.DEPTH -> 2f
                 MaskType.FULL -> 3f
             }
             // A brush mask is drawn into the layer of the brush texture matching its index.
@@ -184,11 +219,30 @@ object ShaderParams {
             if (!l.enabled) continue
             locA[k] = l.exposure; locA[k + 1] = l.contrast; locA[k + 2] = l.highlights; locA[k + 3] = l.shadows
             locB[k] = l.temperature; locB[k + 1] = l.tint; locB[k + 2] = l.saturation; locB[k + 3] = l.clarity
-            effects[i * 2] = l.texture
-            effects[i * 2 + 1] = l.dehaze
+            locC[k] = l.whites; locC[k + 1] = l.blacks; locC[k + 2] = l.vibrance; locC[k + 3] = l.sharpness
+            effects[k] = l.texture
+            effects[k + 1] = l.dehaze
+            effects[k + 2] = l.noise
+            effects[k + 3] = if (l.curves.isIdentity) 0f else 1f
             blur[i] = l.blur.coerceIn(0f, 1f)
+            moire[i] = l.moire.coerceIn(-1f, 1f)
         }
-        return MaskUniforms(n, geo, opt, range, locA, locB, effects, blur)
+        return MaskUniforms(n, geo, opt, range, locA, locB, effects, blur, locC = locC, moire = moire)
+    }
+
+    /**
+     * The curves of the first [LocalAdjustment.MAX] masks as a 256x8 RGBA8 lookup, one row per
+     * mask index (see Curves.toLut); rows of masks without a curve stay identity.
+     */
+    fun maskCurvesLut(masks: List<LocalAdjustment>): ByteArray {
+        val out = ByteArray(256 * 4 * LocalAdjustment.MAX)
+        val identity = Curves().toLut()
+        for (i in 0 until LocalAdjustment.MAX) {
+            val curves = masks.getOrNull(i)?.curves
+            val row = if (curves == null || curves.isIdentity) identity else curves.toLut()
+            row.copyInto(out, i * 256 * 4)
+        }
+        return out
     }
 
     /**

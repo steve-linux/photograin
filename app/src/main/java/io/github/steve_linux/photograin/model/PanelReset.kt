@@ -27,6 +27,7 @@ object PanelReset {
                     colorGrade = defaults.colorGrade,
                     monochrome = defaults.monochrome,
                     pointColors = defaults.pointColors,
+                    rawWhiteBalance = defaults.rawWhiteBalance,
                 ),
             )
             ToolGroup.EFFECTS -> edit.copy(adjustments = sliders(ids(ToolGroup.EFFECTS) + effectsSliders))

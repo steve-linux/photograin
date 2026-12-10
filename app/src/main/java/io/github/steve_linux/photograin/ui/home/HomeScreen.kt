@@ -21,6 +21,10 @@ import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Smartphone
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Face
+import io.github.steve_linux.photograin.ui.people.PeopleTab
+import androidx.compose.material.icons.outlined.Map as MapIcon
+import io.github.steve_linux.photograin.ui.map.MapTab
 import androidx.compose.material3.Button
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
@@ -68,6 +72,8 @@ import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Movie
+import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Card
 import androidx.compose.material3.OutlinedTextField
@@ -110,6 +116,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import io.github.steve_linux.photograin.R
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.material.icons.outlined.PhotoAlbum
+import androidx.compose.material.icons.outlined.RemoveCircleOutline
+import io.github.steve_linux.photograin.data.CatalogStore
+import io.github.steve_linux.photograin.data.ContentIndexer
+import io.github.steve_linux.photograin.model.Album
+import io.github.steve_linux.photograin.ui.catalog.rememberContentTerms
 import io.github.steve_linux.photograin.model.PhotoLibraryQuery
 import io.github.steve_linux.photograin.model.EditState
 import io.github.steve_linux.photograin.data.HdrMerger
@@ -123,8 +139,8 @@ import io.github.steve_linux.photograin.ui.guide.guideHighlights
 import io.github.steve_linux.photograin.ui.theme.PhotoWorkspaceTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-/** The three places of the start screen, as tabs along the bottom like Lightroom's. */
-enum class HomeTab { HOME, LIBRARY, GALLERY }
+/** The places of the start screen, as tabs along the bottom like Lightroom's. */
+enum class HomeTab { HOME, LIBRARY, GALLERY, PEOPLE, MAP }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -137,6 +153,8 @@ fun HomeScreen(
     onQuickAction: (QuickAction) -> Unit,
     onBatch: () -> Unit,
     onHdr: () -> Unit,
+    onCamera: () -> Unit,
+    onVideo: () -> Unit,
     onBatchPhotos: (List<Uri>) -> Unit,
     showTip: Boolean,
     onDismissTip: () -> Unit,
@@ -160,6 +178,8 @@ fun HomeScreen(
                                     HomeTab.HOME -> R.string.app_name
                                     HomeTab.LIBRARY -> R.string.home_tab_library
                                     HomeTab.GALLERY -> R.string.home_tab_gallery
+                                    HomeTab.PEOPLE -> R.string.home_tab_people
+                                    HomeTab.MAP -> R.string.home_tab_map
                                 },
                             ),
                             style = MaterialTheme.typography.titleLarge,
@@ -176,6 +196,9 @@ fun HomeScreen(
                                 )
                             }
                         }
+                        IconButton(onClick = onCamera) {
+                            Icon(Icons.Outlined.PhotoCamera, contentDescription = stringResource(R.string.camera_title))
+                        }
                         IconButton(onClick = onSettings) {
                             Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.settings_title))
                         }
@@ -186,6 +209,11 @@ fun HomeScreen(
                                 Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.more))
                             }
                             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.video_edit)) },
+                                    leadingIcon = { Icon(Icons.Outlined.Movie, contentDescription = null) },
+                                    onClick = { menu = false; onVideo() },
+                                )
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.home_batch)) },
                                     leadingIcon = { Icon(Icons.Outlined.Collections, contentDescription = null) },
@@ -210,8 +238,9 @@ fun HomeScreen(
             },
             bottomBar = { HomeTabBar(tab) { tab = it } },
             floatingActionButton = {
-                // One round "+" that adds a photo from anywhere, as in Lightroom.
-                FloatingActionButton(
+                // One round "+" that adds a photo from anywhere, as in Lightroom; not over the map,
+                // where it would hide the markers and the photo strip.
+                if (tab != HomeTab.MAP) FloatingActionButton(
                     onClick = onOpenPicker,
                     shape = CircleShape,
                     containerColor = MaterialTheme.colorScheme.primary,
@@ -222,6 +251,8 @@ fun HomeScreen(
             },
         ) { padding ->
             val content = Modifier.fillMaxSize().padding(padding)
+            val context = LocalContext.current
+            val hasAlbums = CatalogStore.get(context).state.collectAsStateWithLifecycle().value.albums.isNotEmpty()
             when (tab) {
                 HomeTab.HOME -> HomeOverview(
                     modifier = content,
@@ -229,12 +260,14 @@ fun HomeScreen(
                     onOpen = onOpen,
                     onOpenPicker = onOpenPicker,
                     onQuickAction = onQuickAction,
+                    onCamera = onCamera,
+                    onVideo = onVideo,
                     onShowTab = { tab = it },
                     showTip = showTip,
                     onDismissTip = onDismissTip,
                     onGuide = onGuide,
                 )
-                HomeTab.LIBRARY -> if (recents.isEmpty()) {
+                HomeTab.LIBRARY -> if (recents.isEmpty() && !hasAlbums) {
                     EmptyLibrary(content, onOpenPicker)
                 } else {
                     LibraryTab(content, recents, minimumRating, onMinimumRating, onOpen, comparing)
@@ -244,6 +277,17 @@ fun HomeScreen(
                     onOpen = { onOpen(it, 1) },
                     onOpenPicker = onOpenPicker,
                     onBatch = onBatchPhotos,
+                )
+                HomeTab.PEOPLE -> PeopleTab(
+                    modifier = content,
+                    recents = recents,
+                    onOpen = { onOpen(it, 1) },
+                    onSettings = onSettings,
+                )
+                HomeTab.MAP -> MapTab(
+                    modifier = content,
+                    recents = recents,
+                    onOpen = { onOpen(it, 1) },
                 )
             }
         }
@@ -262,6 +306,8 @@ private fun HomeTabBar(selected: HomeTab, onSelect: (HomeTab) -> Unit) {
                     HomeTab.HOME -> Icons.Outlined.Home to R.string.home_tab_home
                     HomeTab.LIBRARY -> Icons.Outlined.PhotoLibrary to R.string.home_tab_library
                     HomeTab.GALLERY -> Icons.Outlined.Smartphone to R.string.home_tab_gallery
+                    HomeTab.PEOPLE -> Icons.Outlined.Face to R.string.home_tab_people
+                    HomeTab.MAP -> Icons.Outlined.MapIcon to R.string.home_tab_map
                 }
                 Column(
                     Modifier.weight(1f).heightIn(min = 56.dp)
@@ -293,6 +339,8 @@ private fun HomeOverview(
     onOpen: (uri: Uri, version: Int) -> Unit,
     onOpenPicker: () -> Unit,
     onQuickAction: (QuickAction) -> Unit,
+    onCamera: () -> Unit,
+    onVideo: () -> Unit,
     onShowTab: (HomeTab) -> Unit,
     showTip: Boolean,
     onDismissTip: () -> Unit,
@@ -378,6 +426,12 @@ private fun HomeOverview(
             ) {
                 item(key = "open") {
                     StartCard(Icons.Outlined.AddPhotoAlternate, R.string.open_photo, onOpenPicker)
+                }
+                item(key = "camera") {
+                    StartCard(Icons.Outlined.PhotoCamera, R.string.camera_title, onCamera)
+                }
+                item(key = "video") {
+                    StartCard(Icons.Outlined.Movie, R.string.video_edit, onVideo)
                 }
                 items(QuickAction.availableEntries(), key = { it.name }) { action ->
                     StartCard(action.icon, action.label) { onQuickAction(action) }
@@ -536,12 +590,20 @@ private fun LibraryTab(
     var status by rememberSaveable { mutableStateOf(PhotoLibraryQuery.Status.ALL) }
     var flagFilter by rememberSaveable { mutableStateOf(PhotoLibraryQuery.FlagFilter.ALL) }
     val context = LocalContext.current
+    val catalogStore = remember { CatalogStore.get(context) }
+    val catalog by catalogStore.state.collectAsStateWithLifecycle()
+    var albumId by rememberSaveable { mutableStateOf<String?>(null) }
+    val album = albumId?.let(catalog::album)
+    // The recent edits, or the photos of the album chosen.
+    val sources = remember(recents, album?.photos) { album?.photos?.map(Uri::parse) ?: recents }
+    // What the recent edits show is found in the background, if the masks pack is there.
+    LaunchedEffect(sources) { ContentIndexer.analyze(context, sources) }
     // Each version of a photo gets its own tile, as Darktable shows duplicates.
-    val loadedEntries by produceState<List<HomeEntry>?>(null, recents) {
+    val loadedEntries by produceState<List<HomeEntry>?>(null, sources) {
         value = null
         value = withContext(Dispatchers.IO) {
             val store = RecipeStore(context)
-            recents.flatMap { uri ->
+            sources.flatMap { uri ->
                 val versions = store.versions(uri)
                 val name = ImageLoader.queryName(context, uri) ?: uri.lastPathSegment.orEmpty()
                 versions.map { version ->
@@ -551,21 +613,23 @@ private fun LibraryTab(
         }
     }
     // The home screen is entered again after the editor closes, so ratings are read afresh.
-    val ratings = remember(context, recents) {
+    val ratings = remember(context, sources) {
         val preferences = Preferences(context)
-        recents.associateWith(preferences::rating)
+        sources.associateWith(preferences::rating)
     }
-    val flags = remember(context, recents) {
+    val flags = remember(context, sources) {
         val preferences = Preferences(context)
-        recents.associateWith(preferences::flag)
+        sources.associateWith(preferences::flag)
     }
+    val contentTerms = rememberContentTerms()
     val entries = loadedEntries.orEmpty()
     val versionNames = entries.map { it.version.name ?: stringResource(R.string.version_number, it.version.id) }
-    val metadata = remember(entries, ratings, flags, versionNames) {
+    val metadata = remember(entries, ratings, flags, versionNames, catalog) {
         entries.mapIndexed { i, entry ->
             PhotoLibraryQuery.Entry(
                 entry.key, entry.name, versionNames[i], ratings[entry.uri] ?: 0, entry.edited,
                 flags[entry.uri] ?: PhotoLibraryQuery.Flag.NONE,
+                catalog.searchText(CatalogStore.keyOf(entry.uri), entry.uri.toString(), contentTerms),
             )
         }
     }
@@ -583,15 +647,19 @@ private fun LibraryTab(
         modifier = modifier.pinchColumns(columns),
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
+            AlbumRow(catalog.albums, albumId, onSelect = { albumId = it }, onCreate = { name -> albumId = catalogStore.createAlbum(name) })
+        }
+        item(span = { GridItemSpan(maxLineSpan) }) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    stringResource(R.string.recent_edits),
+                    album?.name ?: stringResource(R.string.recent_edits),
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f),
                 )
+                if (album != null) AlbumMenu(album, onDeleted = { albumId = null })
                 RatingFilter(minimumRating, onMinimumRating)
             }
         }
@@ -633,7 +701,7 @@ private fun LibraryTab(
         } else if (visible.isEmpty()) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Text(
-                    stringResource(R.string.library_empty),
+                    stringResource(if (album != null && album.photos.isEmpty()) R.string.album_empty else R.string.library_empty),
                     Modifier.padding(12.dp),
                     style = MaterialTheme.typography.bodyMedium,
                 )
@@ -653,8 +721,16 @@ private fun LibraryTab(
                     } else {
                         RecentThumbnail(entry.uri, onClick = { onOpen(entry.uri, 1) }, modifier = Modifier, rating = stars, flag = flag)
                     }
-                    Text(entry.name, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(4.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(entry.name, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f).padding(4.dp))
+                        if (album != null) {
+                            // Taking a photo out of the album leaves the photo and its edits alone.
+                            IconButton(onClick = { catalogStore.removeFromAlbum(album.id, listOf(entry.uri)) }, modifier = Modifier.size(28.dp)) {
+                                Icon(Icons.Outlined.RemoveCircleOutline, stringResource(R.string.album_remove_photo), Modifier.size(18.dp))
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -967,4 +1043,87 @@ private fun LibraryStatusFilter(value: PhotoLibraryQuery.Status, onSelect: (Phot
             }
         }
     }
+}
+
+/** The recent edits, then each album, then a chip that makes a new album. */
+@Composable
+private fun AlbumRow(albums: List<Album>, selected: String?, onSelect: (String?) -> Unit, onCreate: (String) -> Unit) {
+    var naming by remember { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        FilterChip(selected = selected == null, onClick = { onSelect(null) }, label = { Text(stringResource(R.string.recent_edits)) })
+        for (album in albums) {
+            FilterChip(
+                selected = selected == album.id,
+                onClick = { onSelect(album.id) },
+                label = { Text(album.name) },
+                leadingIcon = { Icon(Icons.Outlined.PhotoAlbum, contentDescription = null, Modifier.size(18.dp)) },
+            )
+        }
+        AssistChip(
+            onClick = { naming = true },
+            label = { Text(stringResource(R.string.album_new)) },
+            leadingIcon = { Icon(Icons.Outlined.Add, contentDescription = null, Modifier.size(18.dp)) },
+        )
+    }
+    if (naming) {
+        AlbumNameDialog(initial = "", onDismiss = { naming = false }) { name ->
+            naming = false
+            onCreate(name)
+        }
+    }
+}
+
+/** Renaming or deleting the album shown. */
+@Composable
+private fun AlbumMenu(album: Album, onDeleted: () -> Unit) {
+    val context = LocalContext.current
+    val store = remember { CatalogStore.get(context) }
+    var menu by remember { mutableStateOf(false) }
+    var renaming by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, stringResource(R.string.album_options)) }
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            DropdownMenuItem(text = { Text(stringResource(R.string.album_rename)) }, onClick = { menu = false; renaming = true })
+            DropdownMenuItem(text = { Text(stringResource(R.string.album_delete)) }, onClick = { menu = false; deleting = true })
+        }
+    }
+    if (renaming) {
+        AlbumNameDialog(initial = album.name, onDismiss = { renaming = false }) { name ->
+            renaming = false
+            store.renameAlbum(album.id, name)
+        }
+    }
+    if (deleting) {
+        AlertDialog(
+            onDismissRequest = { deleting = false },
+            title = { Text(stringResource(R.string.album_delete_title, album.name)) },
+            text = { Text(stringResource(R.string.album_delete_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    deleting = false
+                    onDeleted()
+                    store.deleteAlbum(album.id)
+                }) { Text(stringResource(R.string.album_delete)) }
+            },
+            dismissButton = { TextButton(onClick = { deleting = false }) { Text(stringResource(R.string.look_cancel)) } },
+        )
+    }
+}
+
+@Composable
+private fun AlbumNameDialog(initial: String, onDismiss: () -> Unit, onDone: (String) -> Unit) {
+    var name by rememberSaveable { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(if (initial.isEmpty()) R.string.album_new else R.string.album_rename)) },
+        text = {
+            OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true, label = { Text(stringResource(R.string.album_name)) })
+        },
+        confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { onDone(name) }) { Text(stringResource(android.R.string.ok)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.look_cancel)) } },
+    )
 }

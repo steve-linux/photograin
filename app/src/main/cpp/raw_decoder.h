@@ -24,6 +24,23 @@ struct RawInfo {
 };
 
 /**
+ * What white balance needs to know about the camera, read with the metadata. Multipliers are
+ * R, G, B with green at 1; a preset row of zeros means the file does not record that preset.
+ */
+struct RawColorInfo {
+    /** 3 for RGB sensors; white balance presets are offered only then. */
+    int colors = 0;
+    /** The multipliers develop() uses: the camera's as-shot ones, or daylight when it has none. */
+    float asShot[3] = {0, 0, 0};
+    /** Multipliers that make D65 daylight neutral, from the camera's color matrix. */
+    float daylight[3] = {0, 0, 0};
+    /** Linear sRGB from white-balanced camera RGB, row-major. */
+    float rgbCam[9] = {0, 0, 0, 0, 0, 0, 0, 0, 0};
+    /** Camera presets: daylight, cloudy, shade, tungsten, fluorescent, flash. */
+    float presets[6][3] = {};
+};
+
+/**
  * One camera RAW file. Pixels are developed to 16-bit Display P3 with the camera white balance and are
  * left unrotated: callers apply [RawInfo::flip] themselves, like an EXIF orientation.
  * Each call opens the file afresh, so probe(), develop() and thumbnail() are independent.
@@ -41,6 +58,9 @@ public:
 
     /** Reads the output size without decoding pixels. Call right after open. */
     int probe(RawInfo* info);
+
+    /** Reads the white balance data; call after probe(). */
+    void colorInfo(RawColorInfo* info) const;
 
     /**
      * Decodes and demosaics. halfSize skips demosaicing and halves each side, for previews.

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.steve_linux.photograin.ui.editor
 
+import android.content.res.Configuration
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -21,6 +22,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemGestures
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -31,6 +34,7 @@ import androidx.compose.material.icons.outlined.CropFree
 import androidx.compose.material.icons.outlined.Flip
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Rotate90DegreesCw
+import androidx.compose.material.icons.outlined.Timeline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -38,11 +42,13 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -61,6 +67,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -68,8 +75,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.steve_linux.photograin.R
 import io.github.steve_linux.photograin.model.Adjustments
 import io.github.steve_linux.photograin.model.AspectRatio
@@ -77,6 +86,9 @@ import io.github.steve_linux.photograin.model.Geometry
 import io.github.steve_linux.photograin.model.ParamSpec
 import io.github.steve_linux.photograin.model.Params
 import io.github.steve_linux.photograin.model.Quad
+import io.github.steve_linux.photograin.model.Guide
+import io.github.steve_linux.photograin.model.GuidedUpright
+import io.github.steve_linux.photograin.model.GeometryMapper
 import io.github.steve_linux.photograin.model.ToolGroup
 import io.github.steve_linux.photograin.model.UprightMode
 import java.util.Locale
@@ -90,19 +102,23 @@ fun AdjustmentPanel(
     onChangeFinished: () -> Unit,
     onReset: (ParamSpec) -> Unit,
     parameterIds: Set<String>? = null,
+    /** Shows each slider's explanation under its name instead of only on a long press. */
+    describe: Boolean = false,
 ) {
+    // Upright, about four rows show and the rest scroll, so the photo keeps most of the screen.
+    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     key(group, parameterIds) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .heightIn(max = 280.dp)
+                .heightIn(max = if (landscape) 320.dp else ADJUSTMENT_PANEL_HEIGHT)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 4.dp),
         ) {
             val specs = if (parameterIds == null) Params.forGroup(group) else Params.all.filter { it.id in parameterIds }
             for (spec in specs) {
                 if (spec.id in setOf("sharpnessRadius", "sharpnessMasking") && adjustments.sharpness == 0f) continue
-                if (spec.id == "grainSize" && adjustments.grain == 0f) continue
+                if (spec.id in setOf("grainSize", "grainRoughness") && adjustments.grain == 0f) continue
                 if (spec.id.startsWith("vignette") && spec.id != "vignette" && adjustments.vignette == 0f) continue
                 if (spec.id == "vignetteHighlights" && adjustments.vignette > 0f) continue
                 key(spec.id) {
@@ -116,6 +132,7 @@ fun AdjustmentPanel(
                         onChangeFinished = onChangeFinished,
                         onReset = { onReset(spec) },
                         gradient = SliderGradients.forParam(spec.id),
+                        describe = describe,
                     )
                 }
             }
@@ -170,6 +187,8 @@ internal fun ParamSlider(
     @StringRes help: Int? = null,
     /** Colors painted along the track, left to right, as Lightroom does for color sliders. */
     gradient: List<Color>? = null,
+    /** Shows [help] under the name, always visible. */
+    describe: Boolean = false,
 ) {
     var showHelp by remember { mutableStateOf(false) }
     val resetValue by rememberUpdatedState(onReset)
@@ -181,78 +200,113 @@ internal fun ParamSlider(
     val position = ((value - range.start) / (range.endInclusive - range.start)).coerceIn(0f, 1f)
     val zero = if (bipolar) -range.start / (range.endInclusive - range.start) else 0f
 
-    Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-        // Double tap the label or value to reset. Hold either for the control's help.
-        val reset = Modifier.pointerInput(help) {
-            detectTapGestures(
-                onDoubleTap = { resetValue() },
-                onLongPress = { if (help != null) showHelp = true },
-            )
-        }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                label,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = reset.weight(1f),
-            )
-            Text(
-                display,
-                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                color = if (dragging) colors.primary else colors.onSurfaceVariant,
-                textAlign = TextAlign.End,
-                maxLines = 1,
-                modifier = reset.padding(start = 12.dp),
-            )
-        }
-        Slider(
-            value = value,
-            onValueChange = onChange,
-            onValueChangeFinished = onChangeFinished,
-            valueRange = range,
-            interactionSource = interaction,
-            modifier = Modifier.fillMaxWidth().clearOfEdgeGestures()
-                .semantics { contentDescription = label },
-            thumb = {
-                // A solid white disc with a soft shadow, larger while it is held.
-                Canvas(Modifier.size(22.dp)) {
-                    val radius = (if (dragging) 9.dp else 7.5.dp).toPx()
-                    drawCircle(Color.Black.copy(alpha = 0.35f), radius = radius + 1.dp.toPx(), center = center + Offset(0f, 1.dp.toPx()))
-                    drawCircle(Color.White, radius = radius)
-                    drawCircle(colors.outline.copy(alpha = 0.35f), radius = radius, style = Stroke(0.75.dp.toPx()))
-                }
-            },
-            track = {
-                Canvas(Modifier.fillMaxWidth().height(14.dp)) {
-                    fun x(fraction: Float): Float = size.width *
-                        if (direction == LayoutDirection.Rtl) 1f - fraction else fraction
-                    val mid = size.height / 2
-                    if (gradient != null && gradient.size >= 2) {
-                        val stops = if (direction == LayoutDirection.Rtl) gradient.asReversed() else gradient
-                        drawLine(
-                            Brush.horizontalGradient(stops), Offset(0f, mid), Offset(size.width, mid),
-                            strokeWidth = 4.dp.toPx(), cap = StrokeCap.Round,
-                        )
-                    } else {
-                        drawLine(
-                            colors.onSurface.copy(alpha = 0.28f), Offset(0f, mid), Offset(size.width, mid),
-                            strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round,
-                        )
-                        if (position != zero) {
+    // Double tap the label or value to reset. Hold either for the control's help.
+    val reset = Modifier.pointerInput(help) {
+        detectTapGestures(
+            onDoubleTap = { resetValue() },
+            onLongPress = { if (help != null) showHelp = true },
+        )
+    }
+    val valueStyle = MaterialTheme.typography.labelLarge.copy(
+        fontFeatureSettings = "tnum",
+        color = if (dragging) colors.primary else colors.onSurfaceVariant,
+        textAlign = TextAlign.End,
+    )
+    // As in Lightroom, a slider is one compact row: name, track, value. The described form keeps
+    // the name and its explanation above the track, where there is room for the text.
+    val compact = !(describe && help != null)
+    val slider: @Composable (Modifier) -> Unit = { sliderModifier ->
+        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides SLIDER_ROW_HEIGHT) {
+            Slider(
+                value = value,
+                onValueChange = onChange,
+                onValueChangeFinished = onChangeFinished,
+                valueRange = range,
+                interactionSource = interaction,
+                modifier = sliderModifier.clearOfEdgeGestures()
+                    .semantics { contentDescription = label },
+                thumb = {
+                    // A solid white disc with a soft shadow, larger while it is held.
+                    Canvas(Modifier.size(22.dp)) {
+                        val radius = (if (dragging) 9.dp else 7.5.dp).toPx()
+                        drawCircle(Color.Black.copy(alpha = 0.35f), radius = radius + 1.dp.toPx(), center = center + Offset(0f, 1.dp.toPx()))
+                        drawCircle(Color.White, radius = radius)
+                        drawCircle(colors.outline.copy(alpha = 0.35f), radius = radius, style = Stroke(0.75.dp.toPx()))
+                    }
+                },
+                track = {
+                    Canvas(Modifier.fillMaxWidth().height(14.dp)) {
+                        fun x(fraction: Float): Float = size.width *
+                            if (direction == LayoutDirection.Rtl) 1f - fraction else fraction
+                        val mid = size.height / 2
+                        if (gradient != null && gradient.size >= 2) {
+                            val stops = if (direction == LayoutDirection.Rtl) gradient.asReversed() else gradient
                             drawLine(
-                                colors.primary, Offset(x(zero), mid), Offset(x(position), mid),
+                                Brush.horizontalGradient(stops), Offset(0f, mid), Offset(size.width, mid),
+                                strokeWidth = 4.dp.toPx(), cap = StrokeCap.Round,
+                            )
+                        } else {
+                            drawLine(
+                                colors.onSurface.copy(alpha = 0.28f), Offset(0f, mid), Offset(size.width, mid),
                                 strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round,
+                            )
+                            if (position != zero) {
+                                drawLine(
+                                    colors.primary, Offset(x(zero), mid), Offset(x(position), mid),
+                                    strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round,
+                                )
+                            }
+                        }
+                        if (bipolar) {
+                            drawLine(
+                                colors.onSurfaceVariant, Offset(x(zero), mid - 4.dp.toPx()),
+                                Offset(x(zero), mid + 4.dp.toPx()), strokeWidth = 1.dp.toPx(),
                             )
                         }
                     }
-                    if (bipolar) {
-                        drawLine(
-                            colors.onSurfaceVariant, Offset(x(zero), mid - 4.dp.toPx()),
-                            Offset(x(zero), mid + 4.dp.toPx()), strokeWidth = 1.dp.toPx(),
-                        )
-                    }
-                }
-            },
-        )
+                },
+            )
+        }
+    }
+    if (compact) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = SLIDER_ROW_HEIGHT),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // A long name ("Dimensione pennello") goes on two lines rather than shrinking out of
+            // reach or being cut; the row's 40 dp holds two lines at this size.
+            BasicText(
+                label,
+                style = MaterialTheme.typography.bodyMedium.copy(color = colors.onSurface, lineHeight = 15.sp),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = 14.sp),
+                modifier = reset.width(SLIDER_LABEL_WIDTH),
+            )
+            slider(Modifier.weight(1f).padding(horizontal = 8.dp))
+            BasicText(
+                display,
+                style = valueStyle,
+                maxLines = 1,
+                softWrap = false,
+                autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 14.sp),
+                modifier = reset.width(SLIDER_VALUE_WIDTH),
+            )
+        }
+    } else {
+        Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(label, style = MaterialTheme.typography.bodyMedium, modifier = reset.weight(1f))
+                Text(display, style = valueStyle, maxLines = 1, modifier = reset.padding(start = 12.dp))
+            }
+            Text(
+                stringResource(help!!),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+            slider(Modifier.fillMaxWidth())
+        }
     }
     if (showHelp && help != null) {
         AlertDialog(
@@ -265,6 +319,13 @@ internal fun ParamSlider(
         )
     }
 }
+
+/** Height of one slider row: name, track and value share it, as in Lightroom. */
+internal val SLIDER_ROW_HEIGHT = 40.dp
+/** About four and a half slider rows: the half row says there is more below. */
+internal val ADJUSTMENT_PANEL_HEIGHT = 184.dp
+private val SLIDER_LABEL_WIDTH = 104.dp
+private val SLIDER_VALUE_WIDTH = 52.dp
 
 /**
  * Insets a full-width control from the screen edges where gesture navigation reads a swipe as
@@ -306,7 +367,18 @@ fun CropPanel(
     onApplyQuad: () -> Unit,
     onCancelQuad: () -> Unit,
     onRemoveQuad: () -> Unit,
+    guidesDraft: List<Guide>?,
+    onStartGuides: () -> Unit,
+    onApplyGuides: () -> Unit,
+    onCancelGuides: () -> Unit,
+    onRemoveLastGuide: () -> Unit,
+    onRemoveGuides: () -> Unit,
+    onTransform: (scale: Float, stretch: Float, offsetX: Float, offsetY: Float) -> Unit,
 ) {
+    if (guidesDraft != null) {
+        GuidesDraftPanel(guidesDraft.size, onApplyGuides, onCancelGuides, onRemoveLastGuide)
+        return
+    }
     if (quadDraft != null) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
             Text(
@@ -378,9 +450,18 @@ fun CropPanel(
             if (geometry.quad != null) {
                 AssistChip(onClick = onRemoveQuad, label = { Text(stringResource(R.string.quad_remove)) })
             }
+            AssistChip(
+                onClick = onStartGuides,
+                label = { Text(stringResource(if (geometry.guides.isNotEmpty()) R.string.guides_edit else R.string.guides_start)) },
+                leadingIcon = { Icon(Icons.Outlined.Timeline, null, Modifier.size(18.dp)) },
+            )
+            if (geometry.guides.isNotEmpty()) {
+                AssistChip(onClick = onRemoveGuides, label = { Text(stringResource(R.string.guides_remove)) })
+            }
         }
-        // The four points replace the two keystone sliders.
-        if (geometry.quad == null) PerspectiveSliders(geometry, onPerspective, onStraightenFinished)
+        // The four points and the guided lines replace the two keystone sliders.
+        if (geometry.quad == null && geometry.guides.isEmpty()) PerspectiveSliders(geometry, onPerspective, onStraightenFinished)
+        TransformSliders(geometry, onTransform, onStraightenFinished)
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceEvenly,
@@ -403,6 +484,98 @@ fun CropPanel(
                 Icon(Icons.Outlined.RestartAlt, contentDescription = stringResource(R.string.reset_crop))
             }
         }
+    }
+}
+
+/** While drawing the Guided Upright lines: what to do, how many are drawn, and the way out. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun GuidesDraftPanel(count: Int, onApply: () -> Unit, onCancel: () -> Unit, onRemoveLast: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Text(
+            stringResource(R.string.guides_hint),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        FlowRow(
+            Modifier.fillMaxWidth().padding(top = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                stringResource(R.string.guides_count, count, GuidedUpright.MAX_GUIDES),
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.align(Alignment.CenterVertically),
+            )
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = onRemoveLast, enabled = count > 0) { Text(stringResource(R.string.guides_remove_last)) }
+            TextButton(onClick = onCancel) { Text(stringResource(R.string.look_cancel)) }
+            Button(onClick = onApply) { Text(stringResource(R.string.quad_apply)) }
+        }
+    }
+}
+
+/** Scale, proportions and offset, as in Lightroom's Transform panel. */
+@Composable
+private fun TransformSliders(
+    geometry: Geometry,
+    onTransform: (scale: Float, stretch: Float, offsetX: Float, offsetY: Float) -> Unit,
+    onFinished: () -> Unit,
+) {
+    val g = geometry
+    Column {
+        ParamSlider(
+            label = stringResource(R.string.transform_scale),
+            help = helpFor(R.string.transform_scale),
+            value = g.scale,
+            range = GeometryMapper.MIN_SCALE..GeometryMapper.MAX_SCALE,
+            display = "${Math.round(g.scale * 100)}%",
+            onChange = { onTransform(it, g.stretch, g.offsetX, g.offsetY) },
+            onChangeFinished = onFinished,
+            onReset = {
+                onTransform(1f, g.stretch, g.offsetX, g.offsetY)
+                onFinished()
+            },
+        )
+        ParamSlider(
+            label = stringResource(R.string.transform_aspect),
+            help = helpFor(R.string.transform_aspect),
+            value = g.stretch,
+            range = -1f..1f,
+            display = signedPercent(g.stretch),
+            onChange = { onTransform(g.scale, it, g.offsetX, g.offsetY) },
+            onChangeFinished = onFinished,
+            onReset = {
+                onTransform(g.scale, 0f, g.offsetX, g.offsetY)
+                onFinished()
+            },
+        )
+        ParamSlider(
+            label = stringResource(R.string.transform_offset_x),
+            help = helpFor(R.string.transform_offset_x),
+            value = g.offsetX,
+            range = -1f..1f,
+            display = signedPercent(g.offsetX),
+            onChange = { onTransform(g.scale, g.stretch, it, g.offsetY) },
+            onChangeFinished = onFinished,
+            onReset = {
+                onTransform(g.scale, g.stretch, 0f, g.offsetY)
+                onFinished()
+            },
+        )
+        ParamSlider(
+            label = stringResource(R.string.transform_offset_y),
+            help = helpFor(R.string.transform_offset_y),
+            value = g.offsetY,
+            range = -1f..1f,
+            display = signedPercent(g.offsetY),
+            onChange = { onTransform(g.scale, g.stretch, g.offsetX, it) },
+            onChangeFinished = onFinished,
+            onReset = {
+                onTransform(g.scale, g.stretch, g.offsetX, 0f)
+                onFinished()
+            },
+        )
     }
 }
 
@@ -477,6 +650,7 @@ internal fun paramLabel(id: String): Int = when (id) {
     "clarity" -> R.string.param_clarity
     "dehaze" -> R.string.param_dehaze
     "blur" -> R.string.param_lens_blur
+    "noise" -> R.string.param_local_noise
     "aiDenoise" -> R.string.param_ai_denoise
     "noiseReduction" -> R.string.param_noise_reduction
     "colorNoiseReduction" -> R.string.param_color_noise_reduction
@@ -487,6 +661,8 @@ internal fun paramLabel(id: String): Int = when (id) {
     "vignetteHighlights" -> R.string.param_vignette_highlights
     "grain" -> R.string.param_grain
     "grainSize" -> R.string.param_grain_size
+    "grainRoughness" -> R.string.param_grain_roughness
+    "moire" -> R.string.param_moire
     else -> error("No label for $id")
 }
 
@@ -544,6 +720,8 @@ internal fun helpFor(@StringRes label: Int): Int? = when (label) {
     R.string.param_vignette_highlights -> R.string.help_param_vignette_highlights
     R.string.param_grain -> R.string.help_param_grain
     R.string.param_grain_size -> R.string.help_param_grain_size
+    R.string.param_grain_roughness -> R.string.help_param_grain_roughness
+    R.string.param_moire -> R.string.help_param_moire
     R.string.frame_width -> R.string.help_frame_width
     R.string.text_size -> R.string.help_text_size
     R.string.text_opacity -> R.string.help_text_opacity
@@ -561,8 +739,13 @@ internal fun helpFor(@StringRes label: Int): Int? = when (label) {
     R.string.range_tolerance -> R.string.help_range_tolerance
     R.string.look_amount -> R.string.help_look_amount
     R.string.retouch_opacity -> R.string.help_retouch_opacity
+    R.string.distractions_sensitivity -> R.string.help_distractions_sensitivity
     R.string.straighten -> R.string.help_straighten
     R.string.perspective_vertical -> R.string.help_perspective_vertical
     R.string.perspective_horizontal -> R.string.help_perspective_horizontal
+    R.string.transform_scale -> R.string.help_transform_scale
+    R.string.transform_aspect -> R.string.help_transform_aspect
+    R.string.transform_offset_x -> R.string.help_transform_offset_x
+    R.string.transform_offset_y -> R.string.help_transform_offset_y
     else -> null
 }

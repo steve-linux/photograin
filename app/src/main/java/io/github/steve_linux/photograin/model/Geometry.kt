@@ -9,6 +9,7 @@ import kotlinx.serialization.Serializable
 import kotlin.math.PI
 import kotlin.math.hypot
 import kotlin.math.max
+import kotlin.math.pow
 import kotlin.math.roundToInt
 
 /** Crop rectangle, normalized (0..1) to the rotated and straightened frame. */
@@ -132,6 +133,17 @@ data class Geometry(
     val horizontal: Float = 0f,
     /** Four-point perspective: when set, it replaces [vertical] and [horizontal]. */
     val quad: Quad? = null,
+    /** Guided Upright: lines to make upright or level. When usable, they replace [quad] and the sliders. */
+    val guides: List<Guide> = emptyList(),
+    /**
+     * Manual transform, after perspective and straightening, around the middle of the frame:
+     * [scale] enlarges (1 = as is), [stretch] widens (positive) or heightens (negative) the
+     * photo, -1..1, and [offsetX] / [offsetY] move it right / down by up to half the frame, -1..1.
+     */
+    val scale: Float = 1f,
+    val stretch: Float = 0f,
+    val offsetX: Float = 0f,
+    val offsetY: Float = 0f,
     val crop: CropRect = CropRect.FULL,
     val aspect: AspectRatio = AspectRatio.FREE,
 )
@@ -183,7 +195,7 @@ class GeometryMapper(
      * Keystone correction in the oriented frame, around its center: in coordinates where the
      * frame spans -1..1, w = 1 + h*x + v*y, so the side with w < 1 grows and the other shrinks.
      */
-    private val perspective: Homography = quadCorrection() ?: run {
+    private val perspective: Homography = guidedCorrection() ?: quadCorrection() ?: run {
         val hw = frameWidth / 2
         val hh = frameHeight / 2
         val toUnit = Affine.translate(-hw, -hh).then(Affine.scale(1 / hw, 1 / hh))
@@ -200,21 +212,27 @@ class GeometryMapper(
      */
     private fun quadCorrection(): Homography? {
         val q = geometry.quad?.takeIf { it.isUsable(frameWidth, frameHeight) } ?: return null
-        val p = q.points.map { (x, y) -> Vec2(x * frameWidth, y * frameHeight) }
-        fun dist(a: Vec2, b: Vec2) = hypot(a.x - b.x, a.y - b.y)
-        val w = (dist(p[0], p[1]) + dist(p[3], p[2])) / 2
-        val h = (dist(p[0], p[3]) + dist(p[1], p[2])) / 2
-        val cx = p.sumOf { it.x } / 4
-        val cy = p.sumOf { it.y } / 4
-        val rect = listOf(
-            Vec2(cx - w / 2, cy - h / 2), Vec2(cx + w / 2, cy - h / 2),
-            Vec2(cx + w / 2, cy + h / 2), Vec2(cx - w / 2, cy + h / 2),
-        )
-        return Homography.fromPoints(p, rect)
+        return GuidedUpright.rectangleFor(q.points.map { (x, y) -> Vec2(x * frameWidth, y * frameHeight) })
+    }
+
+    private fun guidedCorrection(): Homography? = GuidedUpright.correction(geometry.guides, frameWidth, frameHeight)
+
+    /** Whether the guides give a correction: when they do not, the four points or sliders apply. */
+    val hasGuidedCorrection: Boolean get() = geometry.guides.isNotEmpty() && guidedCorrection() != null
+
+    /** Scale, proportions and offset, around the middle of the frame. */
+    private val manual: Affine = run {
+        val k = 2.0.pow(geometry.stretch.toDouble() / 2)
+        val s = geometry.scale.toDouble()
+        val cx = frameWidth / 2
+        val cy = frameHeight / 2
+        Affine.translate(-cx, -cy)
+            .then(Affine.scale(s * k, s / k))
+            .then(Affine.translate(cx * (1 + geometry.offsetX), cy * (1 + geometry.offsetY)))
     }
 
     /** Source pixel -> straightened frame pixel. */
-    val sourceToFrame: Homography = orient.then(perspective).then(straighten)
+    val sourceToFrame: Homography = orient.then(perspective).then(straighten).then(manual)
 
     /** Output size in pixels at this source resolution. */
     val outputSize: PxSize
@@ -349,6 +367,10 @@ class GeometryMapper(
         /** Keystone at a slider value of 1: the near side shrinks to 1 / 1.3 of its size. */
         const val PERSPECTIVE_STRENGTH = 0.3
 
+        /** Range of the manual scale, [Geometry.scale]. */
+        const val MIN_SCALE = 0.5f
+        const val MAX_SCALE = 1.5f
+
         /** Clamps a crop to the 0..1 frame and enforces a minimum size. */
         fun clampCrop(c: CropRect, minSize: Float = 0.02f): CropRect {
             val l = c.left.coerceIn(0f, 1f - minSize)
@@ -366,6 +388,10 @@ fun Geometry.rotatedClockwise(): Geometry = copy(
     vertical = horizontal,
     horizontal = -vertical,
     quad = quad?.rotatedClockwise(),
+    guides = guides.map { it.rotatedClockwise() },
+    stretch = -stretch,
+    offsetX = -offsetY,
+    offsetY = offsetX,
     crop = CropRect(1f - crop.bottom, crop.left, 1f - crop.top, crop.right),
 )
 
@@ -375,6 +401,8 @@ fun Geometry.flippedHorizontally(): Geometry = copy(
     straighten = -straighten,
     horizontal = -horizontal,
     quad = quad?.flippedHorizontally(),
+    guides = guides.map { it.flippedHorizontally() },
+    offsetX = -offsetX,
     crop = CropRect(1f - crop.right, crop.top, 1f - crop.left, crop.bottom),
 )
 
@@ -384,5 +412,7 @@ fun Geometry.flippedVertically(): Geometry = copy(
     straighten = -straighten,
     vertical = -vertical,
     quad = quad?.flippedVertically(),
+    guides = guides.map { it.flippedVertically() },
+    offsetY = -offsetY,
     crop = CropRect(crop.left, 1f - crop.bottom, crop.right, 1f - crop.top),
 )

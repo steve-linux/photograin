@@ -20,6 +20,8 @@ class Preferences(private val context: Context) {
         runCatching {
             context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
+        // Kept in the catalog too, so sync still knows the photo once it leaves the recents.
+        CatalogStore.get(context).remember(uri)
         val list = (listOf(uri) + recents().filter { it != uri }).take(MAX_RECENTS)
         prefs.edit().putString(KEY_RECENTS, list.joinToString("\n")).apply()
     }

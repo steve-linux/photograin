@@ -13,7 +13,7 @@ import kotlin.math.min
 import kotlin.math.sin
 
 @Serializable
-enum class MaskType { LINEAR, RADIAL, BRUSH, FULL, SUBJECT, SKY, PEOPLE, LANDSCAPE }
+enum class MaskType { LINEAR, RADIAL, BRUSH, FULL, SUBJECT, SKY, PEOPLE, LANDSCAPE, DEPTH }
 
 @Serializable
 enum class MaskOperation { ADD, SUBTRACT, INTERSECT }
@@ -138,6 +138,8 @@ data class BrushStroke(
  * People and landscape: a part of the people ([region], such as the hair or the eyes) or of the
  * scene (water, vegetation...), found by the models of the masks pack (see [SceneRegion]),
  * also refinable with strokes.
+ * Depth: the part of the scene within [depth], by distance from the camera, from the depth
+ * map the depth pack estimates (see [DepthMap]), also refinable with strokes.
  */
 @Serializable
 data class Mask(
@@ -159,6 +161,8 @@ data class Mask(
     val parts: List<MaskPart> = emptyList(),
     /** People and landscape only: what they select; see [sceneRegion]. */
     val region: SceneRegion = SceneRegion.FACE_SKIN,
+    /** Depth only: the distances it selects. */
+    val depth: DepthRange = DepthRange(),
 ) {
     /** What a people or landscape mask selects: [region] if it fits the type, else the type's first region. */
     val sceneRegion: SceneRegion? get() = SceneRegion.of(type).let { if (region in it) region else it.firstOrNull() }
@@ -215,7 +219,7 @@ data class Mask(
                 val v = (-sn * dx + cs * dy) / max(radiusY, 1e-5f)
                 1f - smoothstep(1f - max(feather, 0.001f), 1f, hypot(u, v))
             }
-            MaskType.BRUSH, MaskType.SUBJECT, MaskType.SKY, MaskType.PEOPLE, MaskType.LANDSCAPE -> 0f
+            MaskType.BRUSH, MaskType.SUBJECT, MaskType.SKY, MaskType.PEOPLE, MaskType.LANDSCAPE, MaskType.DEPTH -> 0f
             MaskType.FULL -> 1f
         }
         return if (invert) 1f - w else w
@@ -263,7 +267,30 @@ data class LocalAdjustment(
     val subjectPlacement: Placement = Placement(),
     /** Where the picture behind the subject sits, for [Background.IMAGE]. */
     val backgroundPlacement: Placement = Placement(),
+    /** White and black points, as the global sliders, -1..1. */
+    val whites: Float = 0f,
+    val blacks: Float = 0f,
+    /** Saturation that spares the colors already saturated, -1..1. */
+    val vibrance: Float = 0f,
+    /** Above 0 sharpens like the global slider (added to it); below 0 softens, -1..1. */
+    val sharpness: Float = 0f,
+    /**
+     * Above 0 smooths noise (luminance, and color at half strength), added to the global noise
+     * reduction; below 0 takes some of the global reduction back, -1..1.
+     */
+    val noise: Float = 0f,
+    /** A tone curve applied only inside the mask, after the global curves. */
+    val curves: Curves = Curves(),
+    /**
+     * Color moiré removal added to the global one in the masked area (-1..1); negative takes
+     * the global removal away there, for colored details it should not touch.
+     */
+    val moire: Float = 0f,
 ) {
+    /** A mask that defocuses what lies nearer or farther than the focus, as [depthBlur] makes it. */
+    val isDepthBlur: Boolean
+        get() = blur > 0f && mask.type == MaskType.DEPTH && mask.invert
+
     /** A mask that only defocuses what lies outside the subject, as [backgroundBlur] makes it. */
     val isBackgroundBlur: Boolean
         get() = blur > 0f && mask.type == MaskType.SUBJECT && mask.invert
@@ -281,6 +308,20 @@ data class LocalAdjustment(
         /** Everything but the main subject, defocused: a portrait look in one step. */
         fun backgroundBlur() = LocalAdjustment(mask = Mask(MaskType.SUBJECT, invert = true), blur = BACKGROUND_BLUR)
 
+        /**
+         * Lens blur by depth, like a wide-open lens: sharp within a narrow band of distances,
+         * focused at [focus] (0 farthest, 1 nearest), and more and more defocused away from it,
+         * in front and behind. The blur grows with the difference of inverse depth from the
+         * focus, as a real lens's does, until it reaches the full [BACKGROUND_BLUR].
+         */
+        fun depthBlur(focus: Float = 0.9f) = LocalAdjustment(
+            mask = Mask(
+                MaskType.DEPTH, invert = true,
+                depth = DepthRange(0f, DepthRange.FOCUS_WIDTH, DepthRange.BLUR_FEATHER).focusedOn(focus),
+            ),
+            blur = BACKGROUND_BLUR,
+        )
+
         const val WHITE = 0xFFFFFFFF.toInt()
 
         /** Index of the mask that cuts the photo out (see [background]), or -1. */
@@ -293,7 +334,7 @@ data class LocalAdjustment(
 
         /** Whether the mask of [type] is drawn into a raster rather than computed from its shape. */
         fun usesRaster(type: MaskType) = type == MaskType.BRUSH || type == MaskType.SUBJECT || type == MaskType.SKY ||
-            type == MaskType.PEOPLE || type == MaskType.LANDSCAPE
+            type == MaskType.PEOPLE || type == MaskType.LANDSCAPE || type == MaskType.DEPTH
 
         /** Most masks per photo; the shader has room for this many. */
         const val MAX = 8
@@ -322,6 +363,8 @@ data class LocalAdjustment(
             if (type == MaskType.SUBJECT) return LocalAdjustment(mask = Mask(MaskType.SUBJECT), exposure = 0.3f)
             if (type == MaskType.PEOPLE) return LocalAdjustment(mask = Mask(MaskType.PEOPLE, region = SceneRegion.FACE_SKIN), exposure = 0.3f)
             if (type == MaskType.LANDSCAPE) return LocalAdjustment(mask = Mask(MaskType.LANDSCAPE, region = SceneRegion.WATER), exposure = -0.3f)
+            // The near half of the scene, slightly brighter: the depth map shows at once.
+            if (type == MaskType.DEPTH) return LocalAdjustment(mask = Mask(MaskType.DEPTH), exposure = 0.3f)
             // The whole photo only makes sense narrowed to a range: start with the highlights.
             if (type == MaskType.FULL) {
                 return LocalAdjustment(mask = Mask(MaskType.FULL, range = MaskRange(RangeType.LUMINANCE)), exposure = -0.5f)
@@ -368,9 +411,15 @@ object LocalParams {
         LocalParamSpec("temperature", -1f, 1f, { it.temperature }, { a, v -> a.copy(temperature = v) }),
         LocalParamSpec("tint", -1f, 1f, { it.tint }, { a, v -> a.copy(tint = v) }),
         LocalParamSpec("saturation", -1f, 1f, { it.saturation }, { a, v -> a.copy(saturation = v) }),
+        LocalParamSpec("whites", -1f, 1f, { it.whites }, { a, v -> a.copy(whites = v) }),
+        LocalParamSpec("blacks", -1f, 1f, { it.blacks }, { a, v -> a.copy(blacks = v) }),
+        LocalParamSpec("vibrance", -1f, 1f, { it.vibrance }, { a, v -> a.copy(vibrance = v) }),
+        LocalParamSpec("sharpness", -1f, 1f, { it.sharpness }, { a, v -> a.copy(sharpness = v) }),
+        LocalParamSpec("noise", -1f, 1f, { it.noise }, { a, v -> a.copy(noise = v) }),
         LocalParamSpec("texture", -1f, 1f, { it.texture }, { a, v -> a.copy(texture = v) }),
         LocalParamSpec("clarity", -1f, 1f, { it.clarity }, { a, v -> a.copy(clarity = v) }),
         LocalParamSpec("dehaze", -1f, 1f, { it.dehaze }, { a, v -> a.copy(dehaze = v) }),
+        LocalParamSpec("moire", -1f, 1f, { it.moire }, { a, v -> a.copy(moire = v) }),
         LocalParamSpec("blur", 0f, 1f, { it.blur }, { a, v -> a.copy(blur = v) }),
     )
 }

@@ -123,7 +123,8 @@ class SubjectMask(val width: Int, val height: Int, val data: ByteArray) {
             }
         }
 
-        private fun bilinear(v: FloatArray, w: Int, h: Int, fx: Float, fy: Float): Float {
+        /** [v], a [w] x [h] grid, at ([fx], [fy]) in cells, interpolated and clamped to the grid. */
+        fun bilinear(v: FloatArray, w: Int, h: Int, fx: Float, fy: Float): Float {
             val x = fx.coerceIn(0f, (w - 1).toFloat())
             val y = fy.coerceIn(0f, (h - 1).toFloat())
             val x0 = floor(x).toInt()
@@ -140,20 +141,23 @@ class SubjectMask(val width: Int, val height: Int, val data: ByteArray) {
 }
 
 /**
- * Automatic selections before brush refinements: the main subject, tapped objects, sky, and
- * the parts of people and landscape (see [SceneRegion]).
+ * Automatic selections before brush refinements: the main subject, tapped objects, sky, the
+ * parts of people and landscape (see [SceneRegion]) and the depth of the scene.
  */
 data class Subjects(
     val main: SubjectMask? = null,
     val objects: Map<List<Float>, SubjectMask> = emptyMap(),
     val sky: SubjectMask? = null,
     val regions: Map<SceneRegion, SubjectMask> = emptyMap(),
+    /** How far each part of the photo is, for depth masks (see [DepthMap]). */
+    val depth: DepthMap? = null,
 ) {
     /** The base of the subject mask [mask], or null until it is known. */
     fun of(mask: Mask): SubjectMask? = when (mask.type) {
         MaskType.SKY -> sky
         MaskType.SUBJECT -> if (mask.points.isEmpty()) main else objects[mask.points]
         MaskType.PEOPLE, MaskType.LANDSCAPE -> mask.sceneRegion?.let { regions[it] }
+        MaskType.DEPTH -> depth?.band(mask.depth)
         else -> null
     }
 }

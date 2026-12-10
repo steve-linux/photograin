@@ -18,6 +18,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.steve_linux.photograin.data.Preferences
+import io.github.steve_linux.photograin.data.Sync
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import io.github.steve_linux.photograin.data.RawImage
 import io.github.steve_linux.photograin.data.SettingsStore
 import io.github.steve_linux.photograin.ui.batch.BatchScreen
@@ -31,16 +35,27 @@ import io.github.steve_linux.photograin.ui.hdr.HdrViewModel
 import io.github.steve_linux.photograin.ui.home.HomeScreen
 import io.github.steve_linux.photograin.ui.settings.SettingsScreen
 import io.github.steve_linux.photograin.ui.theme.PhotograinTheme
+import io.github.steve_linux.photograin.ui.camera.CameraScreen
+import io.github.steve_linux.photograin.ui.video.VideoMessage
+import io.github.steve_linux.photograin.ui.video.VideoScreen
+import io.github.steve_linux.photograin.ui.video.VideoViewModel
+import android.widget.Toast
+import androidx.compose.runtime.LaunchedEffect
 
 class MainActivity : ComponentActivity() {
     private val editor: EditorViewModel by viewModels()
     private val batch: BatchViewModel by viewModels()
     private val hdr: HdrViewModel by viewModels()
+    private val video: VideoViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) handleIntent(intent)
+        // With a sync folder chosen, each start brings the edits made on other phones.
+        if (savedInstanceState == null && Sync.folder(applicationContext) != null) {
+            lifecycleScope.launch(Dispatchers.IO) { Sync.run(applicationContext) }
+        }
         val prefs = Preferences(applicationContext)
 
         val settings = SettingsStore.get(applicationContext)
@@ -51,6 +66,8 @@ class MainActivity : ComponentActivity() {
                 val state by editor.state.collectAsStateWithLifecycle()
                 val batchState by batch.state.collectAsStateWithLifecycle()
                 val hdrState by hdr.state.collectAsStateWithLifecycle()
+                val videoState by video.state.collectAsStateWithLifecycle()
+                var showCamera by rememberSaveable { mutableStateOf(false) }
                 var recents by remember { mutableStateOf(prefs.recents()) }
                 var minimumRating by rememberSaveable { mutableStateOf(0) }
                 var showTip by remember { mutableStateOf(!prefs.presetTipDismissed) }
@@ -69,6 +86,16 @@ class MainActivity : ComponentActivity() {
                 val hdrPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
                     if (uris.isNotEmpty()) hdr.start(uris)
                 }
+                val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+                    uri?.let(video::open)
+                }
+                // A video that cannot be opened closes its editor at once: say so here.
+                LaunchedEffect(videoState.message, videoState.uri) {
+                    if (videoState.uri == null && videoState.message == VideoMessage.OPEN_FAILED) {
+                        video.consumeMessage()
+                        Toast.makeText(this@MainActivity, R.string.video_open_failed, Toast.LENGTH_LONG).show()
+                    }
+                }
                 if (showGuide) {
                     GuideScreen(onClose = { showGuide = false }, focus = guideFocus)
                 } else if (showSettings) {
@@ -79,6 +106,20 @@ class MainActivity : ComponentActivity() {
                             showTip = true
                         },
                     )
+                } else if (showCamera) {
+                    CameraScreen(
+                        onClose = {
+                            showCamera = false
+                            recents = prefs.recents()
+                        },
+                        onOpenPhoto = { uri ->
+                            showCamera = false
+                            recents = prefs.recents()
+                            editor.open(uri)
+                        },
+                    )
+                } else if (videoState.uri != null) {
+                    VideoScreen(video, onClose = video::close)
                 } else if (hdrState.uris.isNotEmpty()) {
                     HdrScreen(
                         hdr,
@@ -122,6 +163,8 @@ class MainActivity : ComponentActivity() {
                         },
                         onBatch = { multiPicker.launch(OPEN_TYPES) },
                         onHdr = { hdrPicker.launch(OPEN_TYPES) },
+                        onCamera = { showCamera = true },
+                        onVideo = { videoPicker.launch(arrayOf("video/*")) },
                         onBatchPhotos = { uris -> batch.start(uris) },
                         showTip = showTip,
                         onDismissTip = {
@@ -156,7 +199,9 @@ class MainActivity : ComponentActivity() {
             }
             else -> null
         }
-        uri?.let(editor::open)
+        if (uri == null) return
+        val type = intent?.type ?: runCatching { contentResolver.getType(uri) }.getOrNull()
+        if (type?.startsWith("video/") == true) video.open(uri) else editor.open(uri)
     }
 }
 
