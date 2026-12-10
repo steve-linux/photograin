@@ -267,6 +267,20 @@ data class LocalAdjustment(
     val subjectPlacement: Placement = Placement(),
     /** Where the picture behind the subject sits, for [Background.IMAGE]. */
     val backgroundPlacement: Placement = Placement(),
+    /** White and black points, as the global sliders, -1..1. */
+    val whites: Float = 0f,
+    val blacks: Float = 0f,
+    /** Saturation that spares the colors already saturated, -1..1. */
+    val vibrance: Float = 0f,
+    /** Above 0 sharpens like the global slider (added to it); below 0 softens, -1..1. */
+    val sharpness: Float = 0f,
+    /**
+     * Above 0 smooths noise (luminance, and color at half strength), added to the global noise
+     * reduction; below 0 takes some of the global reduction back, -1..1.
+     */
+    val noise: Float = 0f,
+    /** A tone curve applied only inside the mask, after the global curves. */
+    val curves: Curves = Curves(),
     /**
      * Color moiré removal added to the global one in the masked area (-1..1); negative takes
      * the global removal away there, for colored details it should not touch.
@@ -397,6 +411,11 @@ object LocalParams {
         LocalParamSpec("temperature", -1f, 1f, { it.temperature }, { a, v -> a.copy(temperature = v) }),
         LocalParamSpec("tint", -1f, 1f, { it.tint }, { a, v -> a.copy(tint = v) }),
         LocalParamSpec("saturation", -1f, 1f, { it.saturation }, { a, v -> a.copy(saturation = v) }),
+        LocalParamSpec("whites", -1f, 1f, { it.whites }, { a, v -> a.copy(whites = v) }),
+        LocalParamSpec("blacks", -1f, 1f, { it.blacks }, { a, v -> a.copy(blacks = v) }),
+        LocalParamSpec("vibrance", -1f, 1f, { it.vibrance }, { a, v -> a.copy(vibrance = v) }),
+        LocalParamSpec("sharpness", -1f, 1f, { it.sharpness }, { a, v -> a.copy(sharpness = v) }),
+        LocalParamSpec("noise", -1f, 1f, { it.noise }, { a, v -> a.copy(noise = v) }),
         LocalParamSpec("texture", -1f, 1f, { it.texture }, { a, v -> a.copy(texture = v) }),
         LocalParamSpec("clarity", -1f, 1f, { it.clarity }, { a, v -> a.copy(clarity = v) }),
         LocalParamSpec("dehaze", -1f, 1f, { it.dehaze }, { a, v -> a.copy(dehaze = v) }),

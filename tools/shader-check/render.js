@@ -26,6 +26,18 @@ const fs = require('fs');
     gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, 1, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
     const ba = gl.createTexture(); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D_ARRAY, ba);
     gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.R8, 1, 1, 1, 0, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array(1));
+    const l6 = gl.createTexture(); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_3D, l6);
+    gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, 1, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    // Mask curves, 256x8: row 0 inverts, the others are identity.
+    const curves = new Uint8Array(256 * 8 * 4);
+    for (let row = 0; row < 8; row++) for (let i = 0; i < 256; i++) { const v = row === 0 ? 255 - i : i; curves.set([v, v, v, 255], (row * 256 + i) * 4); }
+    gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 256, 8, 0, gl.RGBA, gl.UNSIGNED_BYTE, curves);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.uniform1i(L('uProfileLut'), 6); gl.uniform1i(L('uBackdrop'), 5); gl.uniform1i(L('uLocCurves'), 7);
     gl.uniform1i(L('uGeo'), 0); gl.uniform1i(L('uBlur'), 1); gl.uniform1i(L('uCurve'), 2); gl.uniform1i(L('uLut'), 3); gl.uniform1i(L('uBrush'), 4);
     gl.uniform3f(L('uWb'), 1, 1, 1); gl.uniform4f(L('uImgMap'), 0, 0, 1, 1); gl.uniform2f(L('uGeoTexel'), 1 / W, 1 / H);
     gl.uniform2f(L('uAspect'), 1, 1); gl.uniform1f(L('uLongEdgePx'), W); gl.uniform3f(L('uLuma'), 0.2126, 0.7152, 0.0722);
@@ -74,7 +86,34 @@ const fs = require('fs');
       gl.uniformMatrix3fv(L('uBackdropUv'), false, new Float32Array([1,0,0, 0,1,0, 0,-0.5,1]));
     });
     out.movedBackdrop = [px(moved, 13, 2), px(moved, 13, 13)];
-    gl.uniform1i(L('uBackdropOn'), 0); gl.uniform1i(L('uCutout'), -1); gl.uniform1i(L('uMaskCount'), 0);
+    gl.uniform1i(L('uBackdropOn'), 0); gl.uniform1i(L('uCutout'), -1);
+    // A whole-photo mask (type 3) with one local setting at a time: uLocC is whites, blacks,
+    // vibrance, sharpness; uLocEffects is texture, dehaze, noise, curve on.
+    const zero = new Float32Array(32);
+    const local = (c, e) => () => {
+      gl.uniform1i(L('uMaskCount'), 1);
+      gl.uniform4fv(L('uMaskOpt'), new Float32Array([3, 0, 0, 0, ...new Array(28).fill(0)]));
+      gl.uniform4fv(L('uMaskRange'), zero); gl.uniform4fv(L('uLocA'), zero); gl.uniform4fv(L('uLocB'), zero);
+      gl.uniform4fv(L('uLocC'), new Float32Array([...c, ...new Array(28).fill(0)]));
+      gl.uniform4fv(L('uLocEffects'), new Float32Array([...e, ...new Array(28).fill(0)]));
+    };
+    const mid = image(() => [128, 128, 128]);
+    out.localNone = px(render(mid, local([0, 0, 0, 0], [0, 0, 0, 0])), 8, 8);
+    out.localWhites = px(render(mid, local([1, 0, 0, 0], [0, 0, 0, 0])), 8, 8);
+    out.localBlacks = px(render(mid, local([0, -1, 0, 0], [0, 0, 0, 0])), 8, 8);
+    out.localCurve = px(render(mid, local([0, 0, 0, 0], [0, 0, 0, 1])), 8, 8);
+    const dull = image(() => [150, 120, 100]);
+    out.dullNone = px(render(dull, local([0, 0, 0, 0], [0, 0, 0, 0])), 8, 8);
+    out.dullVibrance = px(render(dull, local([0, 0, 1, 0], [0, 0, 0, 0])), 8, 8);
+    // Checkerboard: softening and noise reduction flatten it, sharpening strengthens it.
+    const checker = image((x, y) => (x + y) % 2 ? [160, 160, 160] : [100, 100, 100]);
+    const spread = (buf) => Math.abs(px(buf, 8, 8)[0] - px(buf, 9, 8)[0]);
+    gl.uniform1f(L('uSharpnessRadius'), 1);
+    out.checkerNone = spread(render(checker, local([0, 0, 0, 0], [0, 0, 0, 0])));
+    out.checkerSoft = spread(render(checker, local([0, 0, 0, -1], [0, 0, 0, 0])));
+    out.checkerSharp = spread(render(checker, local([0, 0, 0, 1], [0, 0, 0, 0])));
+    out.checkerNoise = spread(render(checker, local([0, 0, 0, 0], [0, 0, 1, 0])));
+    gl.uniform1i(L('uMaskCount'), 0);
     out.glError = gl.getError();
     return out;
   }, shaders);
@@ -94,6 +133,13 @@ const fs = require('fs');
     'backdrop fills outside the subject, bottom': same(res.backdrop[2], [30, 200, 60]),
     'moved backdrop leaves black where it no longer covers': same(res.movedBackdrop[0], [0, 0, 0]),
     'moved backdrop shifts down': same(res.movedBackdrop[1], [220, 30, 30]),
+    'mask whites brighten': res.localWhites[0] > res.localNone[0] + 5,
+    'mask blacks darken': res.localBlacks[0] < res.localNone[0] - 5,
+    'mask curve applies its own curve': Math.abs(res.localCurve[0] - (255 - res.localNone[0])) <= 3,
+    'mask vibrance adds color': (Math.max(...res.dullVibrance) - Math.min(...res.dullVibrance)) > (Math.max(...res.dullNone) - Math.min(...res.dullNone)) + 5,
+    'mask negative sharpness softens': res.checkerSoft < res.checkerNone - 10,
+    'mask sharpness sharpens': res.checkerSharp > res.checkerNone + 10,
+    'mask noise smooths': res.checkerNoise < res.checkerNone - 10,
     'no GL error': res.glError === 0,
   };
   let failed = 0;

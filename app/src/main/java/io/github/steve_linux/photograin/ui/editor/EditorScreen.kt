@@ -551,6 +551,7 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                         onDuplicate = viewModel::duplicateMask,
                         onParam = viewModel::setMaskParam,
                         onResetParam = viewModel::resetMaskParam,
+                        onCurves = viewModel::setMaskCurves,
                         onShape = viewModel::setMaskShape,
                         onInvert = viewModel::setMaskInvert,
                         onShowMask = viewModel::setShowMask,

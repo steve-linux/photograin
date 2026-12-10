@@ -55,6 +55,8 @@ internal class Pipeline {
     private var blurB: RenderTarget? = null
     private var curveTexture = 0
     private var uploadedCurves: Curves? = null
+    private var maskCurveTexture = 0
+    private var uploadedMaskCurves: List<Curves?>? = null
     private var lutTexture = 0
     private var uploadedLut: CubeLut? = null
     private var profileTexture = 0
@@ -344,10 +346,13 @@ internal class Pipeline {
             p.vec4Array("uMaskRange", mu.range)
             p.vec4Array("uLocA", mu.locA)
             p.vec4Array("uLocB", mu.locB)
-            p.vec2Array("uLocEffects", mu.effects)
+            p.vec4Array("uLocC", mu.locC)
+            p.vec4Array("uLocEffects", mu.effects)
             p.floatArray("uLocBlur", mu.blur)
             p.floatArray("uLocMoire", mu.moire)
         }
+        // The sampler must always point at a texture, even when no mask has a curve.
+        p.texture("uLocCurves", 7, maskCurvesLut(masks))
         p.int("uMoireOn", if (adjustments.moire > 0f || mu.removesMoire) 1 else 0)
         p.int("uLensBlurOn", if (mu.lensBlur) 1 else 0)
         val cutout = LocalAdjustment.cutoutIndex(masks).takeIf { it < mu.count } ?: -1
@@ -398,6 +403,26 @@ internal class Pipeline {
         )
         uploadedCurves = curves
         return curveTexture
+    }
+
+    /** 256x8 lookup with one row per mask's curve, re-uploaded only when those curves change. */
+    private fun maskCurvesLut(masks: List<LocalAdjustment>): Int {
+        val curves = List(LocalAdjustment.MAX) { masks.getOrNull(it)?.curves }
+        if (maskCurveTexture != 0 && curves == uploadedMaskCurves) return maskCurveTexture
+        if (maskCurveTexture == 0) maskCurveTexture = GlUtil.genTexture()
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE7)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, maskCurveTexture)
+        GlUtil.setSampling(mipmap = false)
+        val bytes = ShaderParams.maskCurvesLut(masks)
+        val data = ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder()).put(bytes)
+        data.position(0)
+        GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
+        GLES30.glTexImage2D(
+            GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA8, 256, LocalAdjustment.MAX, 0,
+            GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, data,
+        )
+        uploadedMaskCurves = curves
+        return maskCurveTexture
     }
 
     /**
@@ -524,6 +549,7 @@ internal class Pipeline {
         blurA?.release(); blurA = null
         blurB?.release(); blurB = null
         GlUtil.deleteTexture(curveTexture); curveTexture = 0
+        GlUtil.deleteTexture(maskCurveTexture); maskCurveTexture = 0; uploadedMaskCurves = null
         GlUtil.deleteTexture(lutTexture); lutTexture = 0
         GlUtil.deleteTexture(profileTexture); profileTexture = 0
         uploadedProfile = null

@@ -996,6 +996,9 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         commit()
     }
 
+    /** Live update of the selected mask's own tone curve; commit() when the drag ends. */
+    fun setMaskCurves(curves: Curves) = updateMask { it.copy(curves = curves) }
+
     /** Live update of the selected mask's shape, from its handles or the feather slider. */
     fun setMaskShape(mask: Mask) = updateSelection { it.copy(mask = mask) }
 

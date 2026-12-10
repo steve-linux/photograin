@@ -77,6 +77,7 @@ import io.github.steve_linux.photograin.model.Background
 import io.github.steve_linux.photograin.model.DepthRange
 import io.github.steve_linux.photograin.model.LocalAdjustment
 import io.github.steve_linux.photograin.model.LocalParamSpec
+import io.github.steve_linux.photograin.model.Curves
 import io.github.steve_linux.photograin.model.LocalParams
 import io.github.steve_linux.photograin.model.Mask
 import io.github.steve_linux.photograin.model.MaskOperation
@@ -113,6 +114,8 @@ fun LocalPanel(
     onDuplicate: (Int) -> Unit,
     onParam: (LocalParamSpec, Float) -> Unit,
     onResetParam: (LocalParamSpec) -> Unit,
+    /** Live change of the selected mask's own tone curve; [onChangeFinished] commits it. */
+    onCurves: (Curves) -> Unit,
     onShape: (Mask) -> Unit,
     onInvert: (Boolean) -> Unit,
     onShowMask: (Boolean) -> Unit,
@@ -153,7 +156,7 @@ fun LocalPanel(
     Column(Modifier.fillMaxWidth().heightIn(max = 300.dp)) {
         if (selected != null) {
             WorkspaceModeTabs(
-                listOf(R.string.panel_selection, R.string.tool_light, R.string.tool_color, R.string.tool_effects),
+                listOf(R.string.panel_selection, R.string.tool_light, R.string.tool_color, R.string.tool_effects, R.string.mode_curves),
                 activeSection,
             ) {
                 if (it != 0) onPicking(false)
@@ -396,17 +399,25 @@ fun LocalPanel(
                     BackgroundSection(local, onBackground, onBackgroundImage, importingBackdrop, placing, onPlacing, onResetPlacement)
                     RangeSection(local.mask, onShape, onChangeFinished, picking, onPicking)
                 }
-                val ids = when (activeSection) {
-                    1 -> setOf("exposure", "contrast", "highlights", "shadows")
-                    2 -> setOf("temperature", "tint", "saturation")
-                    3 -> setOf("texture", "clarity", "dehaze", "moire", "blur")
-                    else -> emptySet()
+                if (activeSection == 4) {
+                    Text(
+                        stringResource(R.string.local_curve_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    CurvesPanel(whole.curves, onCurves, onChangeFinished)
                 }
-                for (spec in LocalParams.all.filter { it.id in ids }) {
+                val ids = when (activeSection) {
+                    1 -> listOf("exposure", "contrast", "highlights", "shadows", "whites", "blacks")
+                    2 -> listOf("temperature", "tint", "vibrance", "saturation")
+                    3 -> listOf("texture", "clarity", "dehaze", "sharpness", "noise", "moire", "blur")
+                    else -> emptyList()
+                }
+                for (spec in ids.map { id -> LocalParams.all.single { it.id == id } }) {
                     val value = spec.get(local)
                     ParamSlider(
                         label = stringResource(paramLabel(spec.id)),
-                        help = helpFor(paramLabel(spec.id)),
+                        help = localHelp(spec.id) ?: helpFor(paramLabel(spec.id)),
                         value = value,
                         range = spec.min..spec.max,
                         display = formatLocal(spec, value),
@@ -418,6 +429,13 @@ fun LocalPanel(
             }
         }
     }
+}
+
+/** Help for the mask sliders that work differently from their global namesake. */
+private fun localHelp(id: String): Int? = when (id) {
+    "sharpness" -> R.string.help_local_sharpness
+    "noise" -> R.string.help_local_noise
+    else -> null
 }
 
 private fun formatLocal(spec: LocalParamSpec, value: Float): String {
