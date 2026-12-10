@@ -259,9 +259,11 @@ internal class Pipeline {
         }
         p.float("uGrain", adjustments.grain)
         p.float("uGrainCell", ShaderParams.grainCellFraction(adjustments))
+        p.vec4("uGrainShape", ShaderParams.grainShape(adjustments))
         p.int("uDefringe", if (removeFringes) 1 else 0)
         p.float("uLumaNr", adjustments.noiseReduction)
         p.float("uChromaNr", adjustments.colorNoiseReduction)
+        p.float("uMoire", adjustments.moire.coerceIn(0f, 1f))
         val curvesOn = !adjustments.curves.isIdentity
         p.float("uCurvesOn", if (curvesOn) 1f else 0f)
         p.texture("uCurve", 2, curveLut(adjustments.curves))
@@ -347,9 +349,11 @@ internal class Pipeline {
             p.vec4Array("uLocC", mu.locC)
             p.vec4Array("uLocEffects", mu.effects)
             p.floatArray("uLocBlur", mu.blur)
+            p.floatArray("uLocMoire", mu.moire)
         }
         // The sampler must always point at a texture, even when no mask has a curve.
         p.texture("uLocCurves", 7, maskCurvesLut(masks))
+        p.int("uMoireOn", if (adjustments.moire > 0f || mu.removesMoire) 1 else 0)
         p.int("uLensBlurOn", if (mu.lensBlur) 1 else 0)
         val cutout = LocalAdjustment.cutoutIndex(masks).takeIf { it < mu.count } ?: -1
         p.int("uCutout", cutout)

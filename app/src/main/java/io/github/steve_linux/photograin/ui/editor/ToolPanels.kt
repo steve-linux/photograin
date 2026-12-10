@@ -33,6 +33,7 @@ import androidx.compose.material.icons.outlined.CropFree
 import androidx.compose.material.icons.outlined.Flip
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Rotate90DegreesCw
+import androidx.compose.material.icons.outlined.Timeline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -84,6 +85,9 @@ import io.github.steve_linux.photograin.model.Geometry
 import io.github.steve_linux.photograin.model.ParamSpec
 import io.github.steve_linux.photograin.model.Params
 import io.github.steve_linux.photograin.model.Quad
+import io.github.steve_linux.photograin.model.Guide
+import io.github.steve_linux.photograin.model.GuidedUpright
+import io.github.steve_linux.photograin.model.GeometryMapper
 import io.github.steve_linux.photograin.model.ToolGroup
 import java.util.Locale
 import kotlin.math.abs
@@ -112,7 +116,7 @@ fun AdjustmentPanel(
             val specs = if (parameterIds == null) Params.forGroup(group) else Params.all.filter { it.id in parameterIds }
             for (spec in specs) {
                 if (spec.id in setOf("sharpnessRadius", "sharpnessMasking") && adjustments.sharpness == 0f) continue
-                if (spec.id == "grainSize" && adjustments.grain == 0f) continue
+                if (spec.id in setOf("grainSize", "grainRoughness") && adjustments.grain == 0f) continue
                 if (spec.id.startsWith("vignette") && spec.id != "vignette" && adjustments.vignette == 0f) continue
                 if (spec.id == "vignetteHighlights" && adjustments.vignette > 0f) continue
                 key(spec.id) {
@@ -360,7 +364,18 @@ fun CropPanel(
     onApplyQuad: () -> Unit,
     onCancelQuad: () -> Unit,
     onRemoveQuad: () -> Unit,
+    guidesDraft: List<Guide>?,
+    onStartGuides: () -> Unit,
+    onApplyGuides: () -> Unit,
+    onCancelGuides: () -> Unit,
+    onRemoveLastGuide: () -> Unit,
+    onRemoveGuides: () -> Unit,
+    onTransform: (scale: Float, stretch: Float, offsetX: Float, offsetY: Float) -> Unit,
 ) {
+    if (guidesDraft != null) {
+        GuidesDraftPanel(guidesDraft.size, onApplyGuides, onCancelGuides, onRemoveLastGuide)
+        return
+    }
     if (quadDraft != null) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
             Text(
@@ -421,9 +436,18 @@ fun CropPanel(
             if (geometry.quad != null) {
                 AssistChip(onClick = onRemoveQuad, label = { Text(stringResource(R.string.quad_remove)) })
             }
+            AssistChip(
+                onClick = onStartGuides,
+                label = { Text(stringResource(if (geometry.guides.isNotEmpty()) R.string.guides_edit else R.string.guides_start)) },
+                leadingIcon = { Icon(Icons.Outlined.Timeline, null, Modifier.size(18.dp)) },
+            )
+            if (geometry.guides.isNotEmpty()) {
+                AssistChip(onClick = onRemoveGuides, label = { Text(stringResource(R.string.guides_remove)) })
+            }
         }
-        // The four points replace the two keystone sliders.
-        if (geometry.quad == null) PerspectiveSliders(geometry, onPerspective, onStraightenFinished)
+        // The four points and the guided lines replace the two keystone sliders.
+        if (geometry.quad == null && geometry.guides.isEmpty()) PerspectiveSliders(geometry, onPerspective, onStraightenFinished)
+        TransformSliders(geometry, onTransform, onStraightenFinished)
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceEvenly,
@@ -446,6 +470,98 @@ fun CropPanel(
                 Icon(Icons.Outlined.RestartAlt, contentDescription = stringResource(R.string.reset_crop))
             }
         }
+    }
+}
+
+/** While drawing the Guided Upright lines: what to do, how many are drawn, and the way out. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun GuidesDraftPanel(count: Int, onApply: () -> Unit, onCancel: () -> Unit, onRemoveLast: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Text(
+            stringResource(R.string.guides_hint),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        FlowRow(
+            Modifier.fillMaxWidth().padding(top = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                stringResource(R.string.guides_count, count, GuidedUpright.MAX_GUIDES),
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.align(Alignment.CenterVertically),
+            )
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = onRemoveLast, enabled = count > 0) { Text(stringResource(R.string.guides_remove_last)) }
+            TextButton(onClick = onCancel) { Text(stringResource(R.string.look_cancel)) }
+            Button(onClick = onApply) { Text(stringResource(R.string.quad_apply)) }
+        }
+    }
+}
+
+/** Scale, proportions and offset, as in Lightroom's Transform panel. */
+@Composable
+private fun TransformSliders(
+    geometry: Geometry,
+    onTransform: (scale: Float, stretch: Float, offsetX: Float, offsetY: Float) -> Unit,
+    onFinished: () -> Unit,
+) {
+    val g = geometry
+    Column {
+        ParamSlider(
+            label = stringResource(R.string.transform_scale),
+            help = helpFor(R.string.transform_scale),
+            value = g.scale,
+            range = GeometryMapper.MIN_SCALE..GeometryMapper.MAX_SCALE,
+            display = "${Math.round(g.scale * 100)}%",
+            onChange = { onTransform(it, g.stretch, g.offsetX, g.offsetY) },
+            onChangeFinished = onFinished,
+            onReset = {
+                onTransform(1f, g.stretch, g.offsetX, g.offsetY)
+                onFinished()
+            },
+        )
+        ParamSlider(
+            label = stringResource(R.string.transform_aspect),
+            help = helpFor(R.string.transform_aspect),
+            value = g.stretch,
+            range = -1f..1f,
+            display = signedPercent(g.stretch),
+            onChange = { onTransform(g.scale, it, g.offsetX, g.offsetY) },
+            onChangeFinished = onFinished,
+            onReset = {
+                onTransform(g.scale, 0f, g.offsetX, g.offsetY)
+                onFinished()
+            },
+        )
+        ParamSlider(
+            label = stringResource(R.string.transform_offset_x),
+            help = helpFor(R.string.transform_offset_x),
+            value = g.offsetX,
+            range = -1f..1f,
+            display = signedPercent(g.offsetX),
+            onChange = { onTransform(g.scale, g.stretch, it, g.offsetY) },
+            onChangeFinished = onFinished,
+            onReset = {
+                onTransform(g.scale, g.stretch, 0f, g.offsetY)
+                onFinished()
+            },
+        )
+        ParamSlider(
+            label = stringResource(R.string.transform_offset_y),
+            help = helpFor(R.string.transform_offset_y),
+            value = g.offsetY,
+            range = -1f..1f,
+            display = signedPercent(g.offsetY),
+            onChange = { onTransform(g.scale, g.stretch, g.offsetX, it) },
+            onChangeFinished = onFinished,
+            onReset = {
+                onTransform(g.scale, g.stretch, g.offsetX, 0f)
+                onFinished()
+            },
+        )
     }
 }
 
@@ -531,6 +647,8 @@ internal fun paramLabel(id: String): Int = when (id) {
     "vignetteHighlights" -> R.string.param_vignette_highlights
     "grain" -> R.string.param_grain
     "grainSize" -> R.string.param_grain_size
+    "grainRoughness" -> R.string.param_grain_roughness
+    "moire" -> R.string.param_moire
     else -> error("No label for $id")
 }
 
@@ -588,6 +706,8 @@ internal fun helpFor(@StringRes label: Int): Int? = when (label) {
     R.string.param_vignette_highlights -> R.string.help_param_vignette_highlights
     R.string.param_grain -> R.string.help_param_grain
     R.string.param_grain_size -> R.string.help_param_grain_size
+    R.string.param_grain_roughness -> R.string.help_param_grain_roughness
+    R.string.param_moire -> R.string.help_param_moire
     R.string.frame_width -> R.string.help_frame_width
     R.string.text_size -> R.string.help_text_size
     R.string.text_opacity -> R.string.help_text_opacity
@@ -609,5 +729,9 @@ internal fun helpFor(@StringRes label: Int): Int? = when (label) {
     R.string.straighten -> R.string.help_straighten
     R.string.perspective_vertical -> R.string.help_perspective_vertical
     R.string.perspective_horizontal -> R.string.help_perspective_horizontal
+    R.string.transform_scale -> R.string.help_transform_scale
+    R.string.transform_aspect -> R.string.help_transform_aspect
+    R.string.transform_offset_x -> R.string.help_transform_offset_x
+    R.string.transform_offset_y -> R.string.help_transform_offset_y
     else -> null
 }

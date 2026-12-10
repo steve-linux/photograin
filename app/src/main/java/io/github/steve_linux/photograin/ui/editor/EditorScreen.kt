@@ -479,7 +479,7 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                     group = ToolGroup.EFFECTS,
                     parameterIds = when (state.effectsMode) {
                         4 -> Params.all.filter { it.id.startsWith("vignette") }.map { it.id }.toSet()
-                        5 -> setOf("grain", "grainSize")
+                        5 -> setOf("grain", "grainSize", "grainRoughness")
                         else -> setOf("texture", "clarity", "dehaze")
                     },
                     adjustments = state.edit.adjustments,
@@ -603,6 +603,13 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                     onApplyQuad = viewModel::applyQuad,
                     onCancelQuad = viewModel::cancelQuad,
                     onRemoveQuad = viewModel::removeQuad,
+                    guidesDraft = state.guidesDraft,
+                    onStartGuides = viewModel::startGuides,
+                    onApplyGuides = viewModel::applyGuides,
+                    onCancelGuides = viewModel::cancelGuides,
+                    onRemoveLastGuide = viewModel::removeLastGuide,
+                    onRemoveGuides = viewModel::removeGuides,
+                    onTransform = viewModel::setTransform,
                 )
             } else if (state.tool == ToolGroup.OPTICS) {
                 OpticsPanel(
@@ -728,7 +735,7 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                             } else if (state.tool == ToolGroup.DETAIL) {
                                 if (detailMode == 0) setOf("sharpness", "sharpnessRadius", "sharpnessMasking")
                                 else if (detailMode == 1) setOfNotNull("aiDenoise".takeIf { state.denoiseAvailable }, "noiseReduction")
-                                else setOf("colorNoiseReduction")
+                                else setOf("colorNoiseReduction", "moire")
                             } else null,
                             adjustments = state.edit.adjustments,
                             onChange = viewModel::setParam,
@@ -879,6 +886,7 @@ private fun messageText(m: Message): Int = when (m) {
     Message.AUTO_LIGHT_UNAVAILABLE -> R.string.msg_auto_light_unavailable
     Message.HSL_COLOR_NOT_FOUND -> R.string.msg_hsl_color_not_found
     Message.HORIZON_NOT_FOUND -> R.string.msg_horizon_not_found
+    Message.GUIDES_UNUSABLE -> R.string.msg_guides_unusable
     Message.SUBJECT_FAILED -> R.string.msg_subject_failed
     Message.SKY_NOT_FOUND -> R.string.msg_sky_not_found
     Message.SKY_FAILED -> R.string.msg_sky_failed

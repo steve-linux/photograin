@@ -178,9 +178,14 @@ uniform float uVignette;
 uniform vec4 uVignetteShape;
 uniform float uGrain;
 uniform float uGrainCell;
+// Grain roughness: weights of the 2nd and 3rd octaves, speck exponent, clumping (ShaderParams.grainShape).
+uniform vec4 uGrainShape;
 uniform bool uDefringe;
 uniform float uLumaNr;
 uniform float uChromaNr;
+// Color moiré removal, 0..1; uMoireOn when it or any mask's (uLocMoire) is above 0.
+uniform float uMoire;
+uniform bool uMoireOn;
 // 256x1 lookup: channel c at input i = curve_c(master(i)).
 uniform sampler2D uCurve;
 uniform float uCurvesOn;
@@ -244,6 +249,8 @@ uniform vec4 uLocEffects[8];
 uniform sampler2D uLocCurves;
 // Lens blur, 0..1, of each mask; uLensBlurOn when any is above 0.
 uniform float uLocBlur[8];
+// Color moiré removal of each mask, -1..1, added to uMoire.
+uniform float uLocMoire[8];
 uniform bool uLensBlurOn;
 // Index of the mask to tint red on screen, or -1.
 uniform int uShowMask;
@@ -476,6 +483,43 @@ vec3 soften(vec3 s) {
     return acc / total;
 }
 
+// Color moiré: fine patterns (fabrics, screens, roof tiles) beating against the sensor grid
+// leave false-color stripes and rings. The color of the neighborhood is averaged over three
+// rings of taps with the luminance kept, so the stripes go gray while the detail stays. Taps
+// read the mipmap level matching their spacing, so every stripe in between counts and the
+// filter does not alias on the pattern. A tap across a clear brightness step is skipped, so
+// real colored edges keep their color; the step is judged at the same mipmap level, where the
+// fine luminance pattern of the fabric itself has averaged out. The reach grows with [amount],
+// as ShaderParams.moireRadiusFraction.
+vec3 removeMoire(vec3 s, float amount) {
+    vec2 lo = -uImgMap.xy / uImgMap.zw + 0.5 * uGeoTexel;
+    vec2 hi = (vec2(1.0) - uImgMap.xy) / uImgMap.zw - 0.5 * uGeoTexel;
+    float ls = dot(s, LUMA);
+    float radius = max(1.5, (0.0015 + 0.0065 * amount) * uLongEdgePx);
+    float sigma = 0.03 + 0.05 * amount;
+    vec3 acc = s - ls;
+    float total = 1.0;
+    for (int ring = 1; ring <= 3; ring++) {
+        float d = radius * float(ring) / 3.0;
+        // Taps of a ring are 0.785 d apart.
+        float lod = max(0.0, log2(d * 0.785398));
+        float lc = dot(textureLod(uGeo, vCoord, lod).rgb, LUMA);
+        float ws = exp(-1.2 * float(ring * ring) / 9.0);
+        for (int k = 0; k < 8; k++) {
+            float a = (float(k) + 0.5 * float(ring - 1)) * 0.7853982;
+            vec2 uv = clamp(vCoord + vec2(cos(a), sin(a)) * d * uGeoTexel, lo, hi);
+            vec4 t = textureLod(uGeo, uv, lod);
+            if (t.a <= 0.001) continue;
+            float ln = dot(t.rgb, LUMA);
+            float dl = ln - lc;
+            float w = ws * t.a * exp(-dl * dl / (2.0 * sigma * sigma));
+            acc += w * (t.rgb - ln);
+            total += w;
+        }
+    }
+    return clamp(ls + mix(s - ls, acc / total, amount), 0.0, 1.0);
+}
+
 // Same as ShaderParams.whiteBalanceGains.
 vec3 wbGains(float temp, float tint) {
     vec3 g = vec3(1.0 + 0.35 * temp, 1.0 - 0.25 * tint, 1.0 - 0.35 * temp);
@@ -701,6 +745,7 @@ vec3 process(vec3 s, vec2 pos) {
     vec4 effects = vec4(0.0);
     // Strength of each mask whose curve applies, kept for the curves step.
     float curveWeight[8] = float[8](0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+    float moire = uMoire;
     for (int i = 0; i < 8; i++) {
         if (i >= uMaskCount) break;
         float w = maskWeight(i, pos, s);
@@ -709,6 +754,7 @@ vec3 process(vec3 s, vec2 pos) {
         lc += w * uLocC[i];
         effects += w * vec4(uLocEffects[i].xyz, 0.0);
         if (uLocEffects[i].w > 0.5) curveWeight[i] = w;
+        moire += w * uLocMoire[i];
     }
     float textureAmount = clamp(uTextureAmount + effects.x, -1.0, 1.0);
     float dehaze = clamp(uDehaze + effects.y, -1.0, 1.0);
@@ -718,6 +764,10 @@ vec3 process(vec3 s, vec2 pos) {
 
     // Defocused areas have no detail left to clean up or bring out.
     textureDelta *= 1.0 - gDefocus;
+    moire = clamp(moire, 0.0, 1.0);
+    if (uMoireOn && moire > 0.0 && gDefocus < 1.0) {
+        s = mix(removeMoire(s, moire), s, gDefocus);
+    }
     float lumaNr = clamp(uLumaNr + effects.z, 0.0, 1.0);
     float chromaNr = clamp(uChromaNr + 0.5 * effects.z, 0.0, 1.0);
     if ((lumaNr > 0.0 || chromaNr > 0.0) && gDefocus < 1.0) {
@@ -824,7 +874,13 @@ vec3 process(vec3 s, vec2 pos) {
 
     if (uGrain > 0.0) {
         vec2 q = pos * uAspect / uGrainCell;
-        float n = (valueNoise(q) + 0.5 * valueNoise(q * 2.07 + 17.0)) / 1.5 - 0.5;
+        float n = valueNoise(q) + uGrainShape.x * valueNoise(q * 2.07 + 17.0);
+        if (uGrainShape.y > 0.0) n += uGrainShape.y * valueNoise(q * 4.31 + 41.0);
+        n = n / (1.0 + uGrainShape.x + uGrainShape.y) - 0.5;
+        // Rough grain has harsher specks; smooth grain fades the weak ones.
+        if (uGrainShape.z != 1.0) n = sign(n) * 0.5 * pow(abs(2.0 * n), uGrainShape.z);
+        // Rough grain clumps: denser in some patches, thinner in others.
+        if (uGrainShape.w > 0.0) n *= mix(1.0, 0.3 + 1.4 * valueNoise(q * 0.29 + 53.0), uGrainShape.w);
         // When a grain cell is smaller than a screen pixel the preview averages it out.
         float cellPx = uGrainCell * uLongEdgePx;
         float visible = clamp(cellPx, 0.25, 1.0);

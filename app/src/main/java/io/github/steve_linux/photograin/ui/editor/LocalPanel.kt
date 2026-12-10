@@ -410,7 +410,7 @@ fun LocalPanel(
                 val ids = when (activeSection) {
                     1 -> listOf("exposure", "contrast", "highlights", "shadows", "whites", "blacks")
                     2 -> listOf("temperature", "tint", "vibrance", "saturation")
-                    3 -> listOf("texture", "clarity", "dehaze", "sharpness", "noise", "blur")
+                    3 -> listOf("texture", "clarity", "dehaze", "sharpness", "noise", "moire", "blur")
                     else -> emptyList()
                 }
                 for (spec in ids.map { id -> LocalParams.all.single { it.id == id } }) {
