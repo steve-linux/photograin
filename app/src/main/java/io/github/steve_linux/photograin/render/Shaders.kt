@@ -138,6 +138,9 @@ void main() {
     /** All global adjustments. vCoord is the UV in the geometry texture. */
     const val COLOR = """#version 300 es
 precision highp float;
+// Mipmapped. Read it only with textureLod: the filters that read it run in branches that differ
+// from pixel to pixel (a mask's sharpening or noise reduction), where texture() picks a level
+// from undefined derivatives and samples a smaller mip, leaving colored dots along the edges.
 uniform sampler2D uGeo;
 uniform sampler2D uBlur;
 uniform vec2 uGeoTexel;
@@ -453,7 +456,7 @@ vec3 denoise(vec3 s, float lumaNr, float chromaNr) {
     float wC = 0.0;
     for (int y = -2; y <= 2; y++) {
         for (int x = -2; x <= 2; x++) {
-            vec3 n = texture(uGeo, vCoord + vec2(float(x), float(y)) * uGeoTexel).rgb;
+            vec3 n = textureLod(uGeo, vCoord + vec2(float(x), float(y)) * uGeoTexel, 0.0).rgb;
             float ln = dot(n, LUMA);
             float ws = exp(-float(x * x + y * y) / 4.5);
             float wr = exp(-(ln - ls) * (ln - ls) / (2.0 * sigmaR * sigmaR));
@@ -476,7 +479,7 @@ vec3 soften(vec3 s) {
     for (int y = -2; y <= 2; y++) {
         for (int x = -2; x <= 2; x++) {
             float w = exp(-float(x * x + y * y) / 4.5);
-            acc += w * texture(uGeo, vCoord + vec2(float(x), float(y)) * r).rgb;
+            acc += w * textureLod(uGeo, vCoord + vec2(float(x), float(y)) * r, 0.0).rgb;
             total += w;
         }
     }
@@ -643,10 +646,10 @@ vec3 lensBlur(vec3 s, float radius) {
 // Unsharp mask on encoded RGB. The masking slider rejects weak luminance gradients.
 vec3 sharpen(vec3 source, float amount) {
     vec2 radius = uGeoTexel * uSharpnessRadius;
-    vec3 left = texture(uGeo, vCoord - vec2(radius.x, 0.0)).rgb;
-    vec3 right = texture(uGeo, vCoord + vec2(radius.x, 0.0)).rgb;
-    vec3 top = texture(uGeo, vCoord - vec2(0.0, radius.y)).rgb;
-    vec3 bottom = texture(uGeo, vCoord + vec2(0.0, radius.y)).rgb;
+    vec3 left = textureLod(uGeo, vCoord - vec2(radius.x, 0.0), 0.0).rgb;
+    vec3 right = textureLod(uGeo, vCoord + vec2(radius.x, 0.0), 0.0).rgb;
+    vec3 top = textureLod(uGeo, vCoord - vec2(0.0, radius.y), 0.0).rgb;
+    vec3 bottom = textureLod(uGeo, vCoord + vec2(0.0, radius.y), 0.0).rgb;
     vec3 detail = source - 0.25 * (right + left + bottom + top);
     float weight = 1.0;
     if (uSharpnessMasking > 0.0) {
@@ -662,7 +665,7 @@ vec3 sharpen(vec3 source, float amount) {
 // Binomial 3x3 smoothing at two scales. Subtracting the two responses isolates
 // mid-frequency detail and attenuates isolated pixel noise and gradual tone changes.
 float textureSample(vec2 offset, vec2 lo, vec2 hi) {
-    return dot(texture(uGeo, clamp(vCoord + offset, lo, hi)).rgb, LUMA);
+    return dot(textureLod(uGeo, clamp(vCoord + offset, lo, hi), 0.0).rgb, LUMA);
 }
 
 float textureBlur(float center, vec2 radius, vec2 lo, vec2 hi, out float edge) {
@@ -721,8 +724,8 @@ vec3 defringe(vec3 s) {
     for (int i = 0; i < 8; i++) {
         float a = float(i) * 0.7853982;
         vec2 o = vec2(cos(a), sin(a)) * r;
-        float n1 = dot(texture(uGeo, vCoord + o).rgb, LUMA);
-        float n2 = dot(texture(uGeo, vCoord + 2.0 * o).rgb, LUMA);
+        float n1 = dot(textureLod(uGeo, vCoord + o, 0.0).rgb, LUMA);
+        float n2 = dot(textureLod(uGeo, vCoord + 2.0 * o, 0.0).rgb, LUMA);
         lo = min(lo, min(n1, n2));
         hi = max(hi, max(n1, n2));
     }
@@ -902,7 +905,7 @@ vec3 toOutput(vec3 v) {
 }
 
 void main() {
-    vec4 src = texture(uGeo, vCoord);
+    vec4 src = textureLod(uGeo, vCoord, 0.0);
     vec2 pos = uImgMap.xy + vCoord * uImgMap.zw;
     bool original = pos.x < uCompare;
     vec3 base = src.rgb;
