@@ -140,7 +140,17 @@ class RecipeStore(private val dir: File) {
 
         fun keyOf(uri: String): String {
             val digest = MessageDigest.getInstance("SHA-256").digest(uri.toByteArray())
-            return digest.joinToString("") { "%02x".format(it) }
+            // Written out by hand: formatting each byte as text is slow, and the Gallery's search
+            // works out the key of every photo on the phone.
+            val out = CharArray(digest.size * 2)
+            for (i in digest.indices) {
+                val b = digest[i].toInt() and 0xff
+                out[2 * i] = HEX[b ushr 4]
+                out[2 * i + 1] = HEX[b and 0x0f]
+            }
+            return String(out)
         }
+
+        private val HEX = "0123456789abcdef".toCharArray()
     }
 }

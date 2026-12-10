@@ -794,6 +794,12 @@
     <string name="album_empty">This album is empty. Select photos in the Gallery and add them with the album button.</string>
     <string name="gallery_search">Search</string>
     <string name="gallery_search_hint">Name, person, keyword, album or content (sky, sea…)</string>
+    <string name="gallery_searching">Searching… %1$d of %2$d photos</string>
+    <string name="gallery_search_none">No photos found</string>
+    <plurals name="gallery_search_found">
+        <item quantity="one">%1$d photo found</item>
+        <item quantity="other">%1$d photos found</item>
+    </plurals>
     <string name="gallery_analyze">Analyze</string>
     <string name="gallery_analyze_selected">Analyze content</string>
     <string name="gallery_analyzing">Analyzing content: %1$d of %2$d</string>
