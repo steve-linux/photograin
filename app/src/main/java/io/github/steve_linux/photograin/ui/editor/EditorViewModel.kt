@@ -102,6 +102,10 @@ import io.github.steve_linux.photograin.model.Quad
 import io.github.steve_linux.photograin.model.Guide
 import io.github.steve_linux.photograin.model.GuidedUpright
 import io.github.steve_linux.photograin.math.Horizon
+import io.github.steve_linux.photograin.math.LineSegment
+import io.github.steve_linux.photograin.math.LineSegments
+import io.github.steve_linux.photograin.model.Upright
+import io.github.steve_linux.photograin.model.UprightMode
 import io.github.steve_linux.photograin.render.Exporter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -123,6 +127,7 @@ enum class Message {
     LUT_IMPORTED, LUT_INVALID, LUT_MISSING, PRESET_SAVED, PRESET_FAILED, HORIZON_NOT_FOUND, GUIDES_UNUSABLE, SUBJECT_FAILED, SKY_NOT_FOUND, SKY_FAILED,
     REGION_NOT_FOUND, REGION_FAILED, MASKS_PACK_MISSING, MASKS_FULL, PRESET_MASK_ADDED, DEPTH_PACK_MISSING, DEPTH_FAILED,
     REMOVE_FAILED, PEOPLE_NOT_FOUND, DUST_NOT_FOUND, DISTRACTIONS_FAILED, DENOISE_FAILED, DENOISE_MEMORY, AUTO_LIGHT_UNAVAILABLE, HSL_COLOR_NOT_FOUND, AUTO_WB_UNAVAILABLE, BACKDROP_FAILED,
+    UPRIGHT_NOT_FOUND, UPRIGHT_TOO_STRONG, UPRIGHT_ALREADY_STRAIGHT,
 }
 
 /** The kinds of distraction found by themselves for removal. */
@@ -2193,6 +2198,49 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             val mirrored = image.base.mirror xor g.flipH xor g.flipV
             setStraighten(if (mirrored) -angle else angle)
             commit()
+        }
+    }
+
+    private var uprightJob: Job? = null
+
+    /**
+     * Automatic perspective correction: finds the lines that should be vertical (and, for
+     * [UprightMode.FULL], horizontal) and sets the four perspective points along them, so the
+     * result can still be refined by dragging the points. Replaces straightening, the
+     * keystone sliders and the Guided Upright lines, which the points take over.
+     */
+    fun autoUpright(mode: UprightMode) {
+        val image = _state.value.image ?: return
+        if (uprightJob?.isActive == true) return
+        _state.update { it.copy(quadDraft = null, guidesDraft = null) }
+        uprightJob = viewModelScope.launch {
+            val g = _state.value.edit.geometry
+            val result = withContext(Dispatchers.Default) {
+                val (lum, w, h) = luminance(image.preview, 1024)
+                // Lines are found on the preview as stored and carried into the turned and
+                // mirrored frame that the points are given in, before any perspective, straightening
+                // or manual transform (scale, proportions and offset stay as the user set them).
+                val plain = g.copy(
+                    straighten = 0f, vertical = 0f, horizontal = 0f, quad = null, guides = emptyList(),
+                    scale = 1f, stretch = 0f, offsetX = 0f, offsetY = 0f, crop = CropRect.FULL,
+                )
+                val mapper = GeometryMapper(w, h, image.base, plain)
+                val toFrame = mapper.sourceToFrame
+                val segments = LineSegments.detect(lum, w, h).map {
+                    val a = toFrame.apply(it.x1, it.y1)
+                    val b = toFrame.apply(it.x2, it.y2)
+                    LineSegment(a.x, a.y, b.x, b.y)
+                }
+                Upright.correct(segments, mapper.frameWidth, mapper.frameHeight, mode)
+            }
+            when (result) {
+                is Upright.Result.Corrected -> commitGeometry { current ->
+                    refit(current.copy(quad = result.quad, guides = emptyList(), straighten = 0f, vertical = 0f, horizontal = 0f))
+                }
+                Upright.Result.AlreadyStraight -> _state.update { it.copy(message = Message.UPRIGHT_ALREADY_STRAIGHT) }
+                Upright.Result.NotFound -> _state.update { it.copy(message = Message.UPRIGHT_NOT_FOUND) }
+                Upright.Result.TooStrong -> _state.update { it.copy(message = Message.UPRIGHT_TOO_STRONG) }
+            }
         }
     }
 

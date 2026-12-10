@@ -599,6 +599,7 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                     onReset = viewModel::resetGeometry,
                     quadDraft = state.quadDraft,
                     onAutoStraighten = viewModel::autoStraighten,
+                    onUpright = viewModel::autoUpright,
                     onStartQuad = viewModel::startQuad,
                     onApplyQuad = viewModel::applyQuad,
                     onCancelQuad = viewModel::cancelQuad,
@@ -896,6 +897,9 @@ private fun messageText(m: Message): Int = when (m) {
     Message.DEPTH_PACK_MISSING -> R.string.msg_depth_pack_missing
     Message.DEPTH_FAILED -> R.string.msg_depth_failed
     Message.REMOVE_FAILED -> R.string.msg_remove_failed
+    Message.UPRIGHT_NOT_FOUND -> R.string.msg_upright_not_found
+    Message.UPRIGHT_TOO_STRONG -> R.string.msg_upright_too_strong
+    Message.UPRIGHT_ALREADY_STRAIGHT -> R.string.msg_upright_already_straight
     Message.PEOPLE_NOT_FOUND -> R.string.msg_people_not_found
     Message.DUST_NOT_FOUND -> R.string.msg_dust_not_found
     Message.DISTRACTIONS_FAILED -> R.string.msg_distractions_failed
