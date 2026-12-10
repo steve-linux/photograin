@@ -47,6 +47,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -62,8 +63,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -80,17 +83,18 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.steve_linux.photograin.data.CatalogStore
 import io.github.steve_linux.photograin.data.ContentIndexer
-import io.github.steve_linux.photograin.data.RecipeStore
-import io.github.steve_linux.photograin.model.Catalog
 import io.github.steve_linux.photograin.ui.catalog.AlbumPickerDialog
 import io.github.steve_linux.photograin.ui.catalog.KeywordsDialog
 import io.github.steve_linux.photograin.ui.catalog.rememberContentTerms
 import io.github.steve_linux.photograin.data.DevicePhotos
+import io.github.steve_linux.photograin.data.GallerySearch
 import io.github.steve_linux.photograin.data.FaceStore
 import io.github.steve_linux.photograin.data.ImageLoader
 import io.github.steve_linux.photograin.model.DevicePhoto
 import io.github.steve_linux.photograin.model.Gallery
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.ZoneId
@@ -147,19 +151,54 @@ internal fun GalleryTab(
         if (!facesOn) value = emptyMap() else faceStore.state.collect { value = it.namesByPhoto }
     }
     // Searching looks at the file name, the folder, the keywords, the albums, what the photo shows
-    // and the names of the people in it.
-    val found = remember(all, query, catalog, namesByPhoto) {
-        val words = Catalog.normalize(query).split(Regex("\\s+")).filter { it.isNotEmpty() }
-        if (words.isEmpty()) all else all.filter { photo ->
-            val key = RecipeStore.keyOf(photo.uri)
-            val text = Catalog.normalize(
-                photo.name + " " + photo.album + " " + catalog.searchText(key, photo.uri, contentTerms) +
-                    " " + namesByPhoto[key].orEmpty(),
-            )
-            words.all { it in text }
+    // and the names of the people in it. It runs away from the screen, a share of the photos at a
+    // time, so the box keeps up with the typing and the bar below it can show how far it is.
+    val search = GallerySearch.shared
+    val words = remember(query) { GallerySearch.words(query) }
+    val searchText = { photo: DevicePhoto ->
+        val key = search.key(photo.uri)
+        photo.name + " " + photo.album + " " + catalog.searchText(key, photo.uri, contentTerms) +
+            " " + namesByPhoto[key].orEmpty()
+    }
+    // Opening the box starts working out what each photo can be found by, from the oldest, while
+    // a search goes from the newest: by the time a name is typed most of it is done.
+    LaunchedEffect(searching, all, catalog, namesByPhoto) {
+        if (searching) withContext(Dispatchers.Default) {
+            for (photo in all.asReversed()) {
+                ensureActive()
+                search.text(photo.uri, searchText(photo))
+            }
         }
     }
-    val days = remember(found, album) { Gallery.days(found, album?.takeIf { it in albums }, ZoneId.systemDefault()) }
+    val searchProgress by produceState(GallerySearch.Progress(emptyList(), all, all.size, all.size), all, words, catalog, namesByPhoto) {
+        if (words.isEmpty()) {
+            value = GallerySearch.Progress(words, all, all.size, all.size)
+            return@produceState
+        }
+        // Waits for a pause in the typing, and shows what is found only now and then, so a quick
+        // search shows its answer at once rather than a flicker of partial ones.
+        delay(SEARCH_PAUSE_MS)
+        val found = ArrayList<DevicePhoto>()
+        var shown = System.nanoTime()
+        var done = 0
+        while (done < all.size) {
+            val end = minOf(done + SEARCH_CHUNK, all.size)
+            val chunk = all.subList(done, end)
+            found += withContext(Dispatchers.Default) {
+                chunk.filter { search.matches(words, it.uri, searchText(it)) }
+            }
+            done = end
+            val now = System.nanoTime()
+            if (done == all.size || now - shown > SEARCH_SHOW_NS) {
+                value = GallerySearch.Progress(words, found.toList(), done, all.size)
+                shown = now
+            }
+        }
+    }
+    // A search for other words than those in the box is about to be replaced: it counts as looking.
+    val current = searchProgress.words == words
+    val searchRunning = words.isNotEmpty() && (!current || searchProgress.running)
+    val days = remember(searchProgress, album) { Gallery.days(searchProgress.found, album?.takeIf { it in albums }, ZoneId.systemDefault()) }
     var dialog by remember { mutableStateOf<GalleryDialog?>(null) }
     val analyzing by ContentIndexer.progress.collectAsStateWithLifecycle()
     val canAnalyze = remember(analyzing) { ContentIndexer.isAvailable(context) }
@@ -201,6 +240,9 @@ internal fun GalleryTab(
                 },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
             )
+            if (words.isNotEmpty() && photos != null) {
+                SearchStatus(running = searchRunning, done = if (current) searchProgress.done else 0, total = searchProgress.total, found = days.sumOf { it.photos.size })
+            }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             val progress = analyzing
@@ -217,7 +259,9 @@ internal fun GalleryTab(
                 }
                 TextButton(onClick = { ContentIndexer.cancel() }) { Text(stringResource(R.string.look_cancel)) }
             } else {
-                val unanalyzed = days.sumOf { d -> d.photos.count { catalog.content(RecipeStore.keyOf(it.uri)) == null } }
+                val unanalyzed = remember(days, catalog) {
+                    days.sumOf { d -> d.photos.count { catalog.content(search.key(it.uri)) == null } }
+                }
                 Text(
                     when {
                         !canAnalyze -> stringResource(R.string.gallery_analyze_needs_pack)
@@ -259,6 +303,8 @@ internal fun GalleryTab(
         }
         when {
             photos == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
+            // While a search is still looking, the bar under the box says so: no "nothing found" yet.
+            days.isEmpty() && searchRunning -> Unit
             days.isEmpty() -> Text(
                 stringResource(if (query.isNotBlank()) R.string.library_empty else R.string.gallery_empty),
                 style = MaterialTheme.typography.bodyMedium,
@@ -311,6 +357,41 @@ internal fun GalleryTab(
 }
 
 private enum class GalleryDialog { ALBUM, KEYWORDS }
+
+/** How long the typing has to pause before a search starts. */
+private const val SEARCH_PAUSE_MS = 150L
+
+/** How many photos a search looks at between checks on whether it should stop. */
+private const val SEARCH_CHUNK = 100
+
+/** How often a search still running shows what it has found so far. */
+private const val SEARCH_SHOW_NS = 200_000_000L
+
+/**
+ * Under the search box: a thin bar with how many photos were looked at while the search runs,
+ * then how many were found, so it is clear whether it is still looking or done.
+ */
+@Composable
+private fun SearchStatus(running: Boolean, done: Int, total: Int, found: Int) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 4.dp)) {
+        if (running) {
+            LinearProgressIndicator(
+                progress = { if (total == 0) 0f else done / total.toFloat() },
+                modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+            )
+        }
+        Text(
+            when {
+                running -> stringResource(R.string.gallery_searching, done, total)
+                found == 0 -> stringResource(R.string.gallery_search_none)
+                else -> pluralStringResource(R.plurals.gallery_search_found, found, found)
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+    }
+}
 
 @Composable
 private fun SelectionBar(
