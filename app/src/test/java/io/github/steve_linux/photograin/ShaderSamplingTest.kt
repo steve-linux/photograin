@@ -11,11 +11,11 @@ class ShaderSamplingTest {
      * The geometry texture has mipmaps, and the color shader reads it inside branches that
      * depend on each pixel's mask weight. There texture() takes its level from undefined
      * derivatives: a mask's sharpening left orange dots along edges, its noise reduction blue
-     * ones. Every read must pick level 0 itself.
+     * ones. Every read must take the level that main() works out where all pixels run.
      */
     @Test
     fun colorShaderReadsTheMipmappedGeometryOnlyAtAnExplicitLevel() {
-        assertTrue(Shaders.COLOR.contains("textureLod(uGeo,"))
+        assertTrue(Shaders.COLOR.contains("gGeoLod = max(0.0, log2("))
         assertFalse(Regex("""\btexture\(\s*uGeo\b""").containsMatchIn(Shaders.COLOR))
     }
 }
