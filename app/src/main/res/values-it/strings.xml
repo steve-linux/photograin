@@ -770,7 +770,7 @@
     <string name="album_remove_photo">Togli dall\'album</string>
     <string name="album_empty">L\'album è vuoto. Seleziona delle foto nella Galleria e aggiungile con il pulsante album.</string>
     <string name="gallery_search">Cerca</string>
-    <string name="gallery_search_hint">Nome, parola chiave, album o contenuto (cielo, mare…)</string>
+    <string name="gallery_search_hint">Nome, persona, parola chiave, album o contenuto (cielo, mare…)</string>
     <string name="gallery_analyze">Analizza</string>
     <string name="gallery_analyze_selected">Analizza contenuto</string>
     <string name="gallery_analyzing">Analisi del contenuto: %1$d di %2$d</string>

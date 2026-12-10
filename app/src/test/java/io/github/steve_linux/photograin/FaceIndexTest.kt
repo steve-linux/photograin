@@ -258,4 +258,23 @@ class FaceIndexTest {
         assertEquals(0.5f * c, m[0], 1e-5f)
         assertNull(FaceAlignment.transform(FloatArray(10) { 3f }))
     }
+
+    @Test
+    fun namesByPhotoListsOnlyNamedPeople() {
+        val anna = identity()
+        val bruno = identity()
+        var index = FaceIndex()
+        index = index.withPhoto("p1", "content://p1", listOf(found(shot(anna)), found(shot(bruno))))
+        index = index.withPhoto("p2", "content://p2", listOf(found(shot(anna))))
+        index = index.withPhoto("p3", "content://p3", listOf(found(shot(bruno))))
+        assertTrue(index.namesByPhoto.isEmpty())
+        val annaId = index.faces.first { it.photo == "p2" }.person
+        index = index.rename(annaId, "Anna Rossi")
+        assertEquals(mapOf("p1" to "Anna Rossi", "p2" to "Anna Rossi"), index.namesByPhoto)
+        val brunoId = index.faces.first { it.photo == "p3" }.person
+        index = index.rename(brunoId, "Bruno")
+        val both = index.namesByPhoto.getValue("p1")
+        assertTrue("Anna Rossi" in both && "Bruno" in both)
+        assertEquals("Bruno", index.namesByPhoto["p3"])
+    }
 }

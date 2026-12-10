@@ -86,6 +86,7 @@ import io.github.steve_linux.photograin.ui.catalog.AlbumPickerDialog
 import io.github.steve_linux.photograin.ui.catalog.KeywordsDialog
 import io.github.steve_linux.photograin.ui.catalog.rememberContentTerms
 import io.github.steve_linux.photograin.data.DevicePhotos
+import io.github.steve_linux.photograin.data.FaceStore
 import io.github.steve_linux.photograin.data.ImageLoader
 import io.github.steve_linux.photograin.model.DevicePhoto
 import io.github.steve_linux.photograin.model.Gallery
@@ -139,12 +140,21 @@ internal fun GalleryTab(
     var query by rememberSaveable { mutableStateOf("") }
     var searching by rememberSaveable { mutableStateOf(false) }
     val contentTerms = rememberContentTerms()
-    // Searching looks at the file name, the folder, the keywords, the albums and what the photo shows.
-    val found = remember(all, query, catalog) {
+    // The names given in the People view, read only while that view is on.
+    val faceStore = remember { FaceStore.get(context) }
+    val facesOn by faceStore.enabled.collectAsStateWithLifecycle()
+    val namesByPhoto by produceState(emptyMap<String, String>(), facesOn) {
+        if (!facesOn) value = emptyMap() else faceStore.state.collect { value = it.namesByPhoto }
+    }
+    // Searching looks at the file name, the folder, the keywords, the albums, what the photo shows
+    // and the names of the people in it.
+    val found = remember(all, query, catalog, namesByPhoto) {
         val words = Catalog.normalize(query).split(Regex("\\s+")).filter { it.isNotEmpty() }
         if (words.isEmpty()) all else all.filter { photo ->
+            val key = RecipeStore.keyOf(photo.uri)
             val text = Catalog.normalize(
-                photo.name + " " + photo.album + " " + catalog.searchText(RecipeStore.keyOf(photo.uri), photo.uri, contentTerms),
+                photo.name + " " + photo.album + " " + catalog.searchText(key, photo.uri, contentTerms) +
+                    " " + namesByPhoto[key].orEmpty(),
             )
             words.all { it in text }
         }

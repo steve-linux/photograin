@@ -210,6 +210,19 @@ class FaceIndex(
         )
     }
 
+    /**
+     * The names of the people the user named, by the key of each photo they appear in, separated
+     * by spaces: what the Gallery's search box looks at to find a person by name.
+     */
+    val namesByPhoto: Map<String, String> by lazy {
+        val out = HashMap<String, MutableSet<String>>()
+        for (face in faces) {
+            val name = people[face.person]?.name ?: continue
+            out.getOrPut(face.photo) { LinkedHashSet() }.add(name)
+        }
+        out.mapValues { (_, names) -> names.joinToString(" ") }
+    }
+
     /** Drops the people no face belongs to any more. */
     private fun dropEmptyPeople(): FaceIndex {
         val used = faces.mapTo(HashSet()) { it.person }
