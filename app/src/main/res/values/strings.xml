@@ -804,7 +804,7 @@
     <string name="gallery_analyze_selected">Analyze content</string>
     <string name="gallery_analyzing">Analyzing content: %1$d of %2$d</string>
     <string name="gallery_analyze_needs_pack">Install the AI masks pack in Settings to search photos by content.</string>
-    <string name="gallery_analyzed_all">All photos analyzed: search by content, e.g. “sky” or “people”.</string>
+    <string name="gallery_analyzed_all">All photos are analyzed: search by content, e.g. “sky” or “people”.</string>
     <string name="settings_sync">Sync</string>
     <string name="settings_sync_hint">Keeps edits, versions, ratings, keywords and albums in a folder you choose: a Syncthing folder or one of a cloud app such as Nextcloud. Another phone with the same photos picks them up. Photos are not copied, and Photograin never goes online.</string>
     <string name="settings_sync_folder">Sync folder</string>

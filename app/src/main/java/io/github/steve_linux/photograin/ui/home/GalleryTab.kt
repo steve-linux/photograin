@@ -259,12 +259,18 @@ internal fun GalleryTab(
                 }
                 TextButton(onClick = { ContentIndexer.cancel() }) { Text(stringResource(R.string.look_cancel)) }
             } else {
-                val unanalyzed = remember(days, catalog) {
-                    days.sumOf { d -> d.photos.count { catalog.content(search.key(it.uri)) == null } }
+                // Counts the photos of the album shown, whatever the search found: a search that finds
+                // nothing must not read as if every photo had been analyzed, and the photos not yet
+                // analyzed are the very ones a search by content cannot find.
+                val shownAlbum = album?.takeIf { it in albums }
+                val inAlbum = remember(all, shownAlbum) { all.filter { shownAlbum == null || it.album == shownAlbum } }
+                val unanalyzed = remember(inAlbum, catalog) {
+                    inAlbum.count { catalog.content(search.key(it.uri)) == null }
                 }
                 Text(
                     when {
                         !canAnalyze -> stringResource(R.string.gallery_analyze_needs_pack)
+                        inAlbum.isEmpty() -> ""
                         unanalyzed == 0 -> stringResource(R.string.gallery_analyzed_all)
                         else -> pluralStringResource(R.plurals.gallery_unanalyzed, unanalyzed, unanalyzed)
                     },
@@ -274,7 +280,7 @@ internal fun GalleryTab(
                 )
                 if (canAnalyze && unanalyzed > 0) {
                     TextButton(onClick = {
-                        ContentIndexer.analyze(context, days.flatMap { d -> d.photos.map { Uri.parse(it.uri) } })
+                        ContentIndexer.analyze(context, inAlbum.map { Uri.parse(it.uri) })
                     }) { Text(stringResource(R.string.gallery_analyze)) }
                 }
             }
