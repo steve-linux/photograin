@@ -267,11 +267,16 @@ internal fun GalleryTab(
                 val unanalyzed = remember(inAlbum, catalog) {
                     inAlbum.count { catalog.content(search.key(it.uri)) == null }
                 }
+                val failed by ContentIndexer.failed.collectAsStateWithLifecycle()
+                val failedHere = remember(inAlbum, catalog, failed) {
+                    if (failed.isEmpty()) 0 else inAlbum.count { it.uri in failed && catalog.content(search.key(it.uri)) == null }
+                }
                 Text(
                     when {
                         !canAnalyze -> stringResource(R.string.gallery_analyze_needs_pack)
                         inAlbum.isEmpty() -> ""
                         unanalyzed == 0 -> stringResource(R.string.gallery_analyzed_all)
+                        failedHere > 0 -> pluralStringResource(R.plurals.gallery_analyze_failed, failedHere, failedHere)
                         else -> pluralStringResource(R.plurals.gallery_unanalyzed, unanalyzed, unanalyzed)
                     },
                     style = MaterialTheme.typography.bodySmall,

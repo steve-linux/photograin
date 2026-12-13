@@ -812,6 +812,10 @@
         <item quantity="one">Parole chiave</item>
         <item quantity="other">Parole chiave di %1$d foto</item>
     </plurals>
+    <plurals name="gallery_analyze_failed">
+        <item quantity="one">Analisi non riuscita per %1$d foto: tocca Analizza per riprovare</item>
+        <item quantity="other">Analisi non riuscita per %1$d foto: tocca Analizza per riprovare</item>
+    </plurals>
     <plurals name="gallery_unanalyzed">
         <item quantity="one">%1$d foto non analizzata per la ricerca per contenuto</item>
         <item quantity="other">%1$d foto non analizzate per la ricerca per contenuto</item>
