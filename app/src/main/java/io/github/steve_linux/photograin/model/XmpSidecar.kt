@@ -15,7 +15,7 @@ data class XmpSidecar(
     /** The sidecar as an XMP packet, ready to save as `<photo name>.xmp`. */
     fun write(): String = buildString {
         val stars = if (rejected) -1 else rating.coerceIn(0, 5)
-        append("<?xpacket begin=\"﻿\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n")
+        append("<?xpacket begin=\"\uFEFF\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n")
         append("<x:xmpmeta xmlns:x=\"adobe:ns:meta/\" x:xmptk=\"Photograin\">\n")
         append(" <rdf:RDF xmlns:rdf=\"").append(LightroomPreset.RDF).append("\">\n")
         append("  <rdf:Description rdf:about=\"\"\n")

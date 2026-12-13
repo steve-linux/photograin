@@ -47,7 +47,7 @@ object MiniXml {
     }
 
     private class Reader(private val s: String) {
-        private var i = if (s.startsWith("﻿")) 1 else 0
+        private var i = if (s.startsWith("\uFEFF")) 1 else 0
 
         fun document(): XmlElement {
             var root: XmlElement? = null

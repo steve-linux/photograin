@@ -44,7 +44,7 @@ object LightroomPreset {
 
     /** The settings of [text], an .xmp or .lrtemplate file; throws [IllegalArgumentException] when it is neither. */
     fun read(text: String): LightroomSettings {
-        val trimmed = text.trimStart('﻿', ' ', '\n', '\r', '\t')
+        val trimmed = text.trimStart('\uFEFF', ' ', '\n', '\r', '\t')
         val settings = if (trimmed.startsWith("<")) readXmp(trimmed) else readLrTemplate(trimmed)
         require(settings.values.isNotEmpty() || settings.curves.isNotEmpty() || settings.structures.isNotEmpty()) {
             "No Lightroom settings"
