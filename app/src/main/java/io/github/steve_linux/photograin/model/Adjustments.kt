@@ -66,6 +66,12 @@ data class Adjustments(
      * such as fabrics or screens, leave on the sensor lose their color, luminance kept.
      */
     val moire: Float = 0f,
+    /** Strength of the glow (0..1): a soft halo of light spreading from the bright parts. */
+    val glow: Float = 0f,
+    /** How far the glow spreads (0..1), from a tight halo to a wide, dreamy bloom. */
+    val glowSize: Float = 0.5f,
+    /** From which brightness the photo glows (0..1): 0 every tone, 1 only the near-white ones. */
+    val glowThreshold: Float = 0.6f,
 )
 
 /** An imported .cube LUT applied after the other color adjustments, blended by [amount]. */
@@ -130,6 +136,10 @@ object Params {
             { it.vignetteRoundness }, { a, v -> a.copy(vignetteRoundness = v) }),
         ParamSpec("vignetteHighlights", ToolGroup.EFFECTS, 0f, 1f,
             { it.vignetteHighlights }, { a, v -> a.copy(vignetteHighlights = v) }),
+        ParamSpec("glow", ToolGroup.EFFECTS, 0f, 1f, { it.glow }, { a, v -> a.copy(glow = v) }),
+        ParamSpec("glowSize", ToolGroup.EFFECTS, 0f, 1f, { it.glowSize }, { a, v -> a.copy(glowSize = v) }),
+        ParamSpec("glowThreshold", ToolGroup.EFFECTS, 0f, 1f,
+            { it.glowThreshold }, { a, v -> a.copy(glowThreshold = v) }),
         ParamSpec("grain", ToolGroup.EFFECTS, 0f, 1f, { it.grain }, { a, v -> a.copy(grain = v) }),
         ParamSpec("grainSize", ToolGroup.EFFECTS, 0f, 1f, { it.grainSize }, { a, v -> a.copy(grainSize = v) }),
         ParamSpec("grainRoughness", ToolGroup.EFFECTS, 0f, 1f,

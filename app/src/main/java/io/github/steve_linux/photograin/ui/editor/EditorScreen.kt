@@ -480,6 +480,7 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                     parameterIds = when (state.effectsMode) {
                         4 -> Params.all.filter { it.id.startsWith("vignette") }.map { it.id }.toSet()
                         5 -> setOf("grain", "grainSize", "grainRoughness")
+                        6 -> setOf("glow", "glowSize", "glowThreshold")
                         else -> setOf("texture", "clarity", "dehaze")
                     },
                     adjustments = state.edit.adjustments,

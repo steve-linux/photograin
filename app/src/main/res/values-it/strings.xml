@@ -59,6 +59,9 @@
     <string name="param_grain">Grana</string>
     <string name="param_grain_size">Dimensione grana</string>
     <string name="param_grain_roughness">Ruvidità</string>
+    <string name="param_glow">Bagliore</string>
+    <string name="param_glow_size">Dimensione bagliore</string>
+    <string name="param_glow_threshold">Soglia bagliore</string>
 
     <string name="straighten">Raddrizza</string>
     <string name="rotate">Ruota di 90°</string>
@@ -508,6 +511,9 @@
     <string name="help_param_grain">Aggiunge una grana da pellicola per un aspetto analogico.</string>
     <string name="help_param_grain_size">Decide quanto sono grandi i granelli: piccoli come una pellicola fine, grandi per un effetto vintage grezzo.</string>
     <string name="help_param_grain_roughness">Decide quanto è regolare la grana: bassa è uniforme e morbida, alta è irregolare e aspra come una pellicola tirata.</string>
+    <string name="help_param_glow">Aggiunge un alone morbido di luce attorno alle parti chiare della foto, come un filtro diffusore.</string>
+    <string name="help_param_glow_size">Decide quanto si allarga il bagliore: basso è un alone stretto attorno alle luci, alto un chiarore ampio e sognante.</string>
+    <string name="help_param_glow_threshold">Decide quali toni brillano: bassa fa risplendere piano tutta la foto, alta limita il bagliore alle luci più forti.</string>
     <string name="help_param_moire">Toglie le strisce e gli anelli color arcobaleno che i motivi fini, come tessuti, schermi o tegole, possono lasciare nella foto. In una maschera agisce solo lì; sotto lo 0 risparmia quella zona.</string>
     <string name="help_frame_width">Quanto è spessa la cornice attorno alla foto.</string>
     <string name="help_text_size">Quanto è grande il testo selezionato.</string>

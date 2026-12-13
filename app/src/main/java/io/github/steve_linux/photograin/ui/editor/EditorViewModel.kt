@@ -229,7 +229,7 @@ data class EditorUiState(
     val spotSensitivity: Float = 0.5f,
     /** The spot view of the retouched preview, once computed. */
     val spotView: Bitmap? = null,
-    /** In the Effects tab: 0 effects, 1 frame, 2 text, 3 shapes, 4 vignette, 5 grain. */
+    /** In the Effects tab: 0 effects, 1 frame, 2 text, 3 shapes, 4 vignette, 5 grain, 6 glow. */
     val effectsMode: Int = 0,
     /** The text being edited, by index in [EditState.texts]. */
     val selectedText: Int? = null,

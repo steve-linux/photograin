@@ -119,6 +119,7 @@ fun AdjustmentPanel(
             for (spec in specs) {
                 if (spec.id in setOf("sharpnessRadius", "sharpnessMasking") && adjustments.sharpness == 0f) continue
                 if (spec.id in setOf("grainSize", "grainRoughness") && adjustments.grain == 0f) continue
+                if (spec.id in setOf("glowSize", "glowThreshold") && adjustments.glow == 0f) continue
                 if (spec.id.startsWith("vignette") && spec.id != "vignette" && adjustments.vignette == 0f) continue
                 if (spec.id == "vignetteHighlights" && adjustments.vignette > 0f) continue
                 key(spec.id) {
@@ -659,6 +660,9 @@ internal fun paramLabel(id: String): Int = when (id) {
     "vignetteFeather" -> R.string.param_vignette_feather
     "vignetteRoundness" -> R.string.param_vignette_roundness
     "vignetteHighlights" -> R.string.param_vignette_highlights
+    "glow" -> R.string.param_glow
+    "glowSize" -> R.string.param_glow_size
+    "glowThreshold" -> R.string.param_glow_threshold
     "grain" -> R.string.param_grain
     "grainSize" -> R.string.param_grain_size
     "grainRoughness" -> R.string.param_grain_roughness
@@ -721,6 +725,9 @@ internal fun helpFor(@StringRes label: Int): Int? = when (label) {
     R.string.param_grain -> R.string.help_param_grain
     R.string.param_grain_size -> R.string.help_param_grain_size
     R.string.param_grain_roughness -> R.string.help_param_grain_roughness
+    R.string.param_glow -> R.string.help_param_glow
+    R.string.param_glow_size -> R.string.help_param_glow_size
+    R.string.param_glow_threshold -> R.string.help_param_glow_threshold
     R.string.param_moire -> R.string.help_param_moire
     R.string.frame_width -> R.string.help_frame_width
     R.string.text_size -> R.string.help_text_size
