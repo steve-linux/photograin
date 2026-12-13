@@ -826,6 +826,10 @@
         <item quantity="one">Keywords</item>
         <item quantity="other">Keywords of %1$d photos</item>
     </plurals>
+    <plurals name="gallery_analyze_failed">
+        <item quantity="one">Could not analyze %1$d photo: tap Analyze to try again</item>
+        <item quantity="other">Could not analyze %1$d photos: tap Analyze to try again</item>
+    </plurals>
     <plurals name="gallery_unanalyzed">
         <item quantity="one">%1$d photo not analyzed for search by content</item>
         <item quantity="other">%1$d photos not analyzed for search by content</item>
