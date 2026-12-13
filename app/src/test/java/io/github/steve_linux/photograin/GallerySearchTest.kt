@@ -29,6 +29,22 @@ class GallerySearchTest {
     }
 
     @Test
+    fun findsSingularAndPlural() {
+        val search = GallerySearch()
+        val text = "IMG_1.jpg Montagne mountains Alberi Laghi Barche trees beaches"
+        for (word in listOf("montagna", "montagne", "mountain", "albero", "lago", "barca", "tree", "beach", "Montagna")) {
+            assertTrue(word, search.matches(GallerySearch.words(word), "p1", text))
+        }
+        assertTrue(search.matches(GallerySearch.words("alberi"), "p2", "IMG_2.jpg Albero"))
+        assertFalse(search.matches(GallerySearch.words("cielo"), "p1", text))
+        // Words too short to have a useful stem stay whole.
+        assertEquals("re", GallerySearch.stem("re"))
+        assertEquals("sky", GallerySearch.stem("sky"))
+        assertEquals("montagn", GallerySearch.stem("montagna"))
+        assertEquals("lag", GallerySearch.stem("laghi"))
+    }
+
+    @Test
     fun aChangedTextIsWorkedOutAgain() {
         val search = GallerySearch()
         val words = GallerySearch.words("anna")

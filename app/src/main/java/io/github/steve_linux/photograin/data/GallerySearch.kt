@@ -25,10 +25,13 @@ class GallerySearch {
         return Catalog.normalize(raw).also { texts[uri] = Text(raw, it) }
     }
 
-    /** Whether every one of [words] is in [raw], what [uri] can be found by. */
+    /**
+     * Whether every one of [words] is in [raw], what [uri] can be found by, singular or plural:
+     * «montagna» finds «Montagne», «albero» finds «alberi», «tree» finds «trees».
+     */
     fun matches(words: List<String>, uri: String, raw: String): Boolean {
         val text = text(uri, raw)
-        return words.all { it in text }
+        return words.all { stem(it) in text }
     }
 
     /** How far a search for [words] is: the photos found in the first [done] of [total]. */
@@ -43,5 +46,20 @@ class GallerySearch {
         /** The words of [query] as searches compare them; none for a blank query. */
         fun words(query: String): List<String> =
             Catalog.normalize(query).split(Regex("\\s+")).filter { it.isNotEmpty() }
+
+        /**
+         * [word] without the ending that changes between singular and plural in Italian and
+         * English (a final s, then final vowels, and the h of «-chi», «-ghe» and the like), so
+         * that it is found in either form. Short words stay as they are: their stem would be
+         * found in too many others.
+         */
+        fun stem(word: String): String {
+            if (word.length < 4) return word
+            var end = word.length
+            if (word[end - 1] == 's') end--
+            while (end > 0 && word[end - 1] in "aeiouy") end--
+            if (end >= 2 && word[end - 1] == 'h' && word[end - 2] in "cg") end--
+            return if (end >= 3) word.substring(0, end) else word
+        }
     }
 }
