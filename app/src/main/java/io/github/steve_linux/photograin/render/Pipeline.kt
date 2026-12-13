@@ -35,7 +35,9 @@ import kotlin.math.max
  *     shadows/highlights, clarity and dehaze)
  *  3. color: every global adjustment, to the screen or to an export tile
  *
- * Steps 1 and 2 only depend on geometry, so moving a color slider re-runs step 3 alone.
+ * With glow on, step 2 also blurs the photo's bright parts, wider, for the halo step 3 adds.
+ * Steps 1 and 2 only depend on geometry and on the glow's size and threshold, so moving any
+ * other slider re-runs step 3 alone.
  * Must be created, used and released on the thread that owns the GL context.
  */
 internal class Pipeline {
@@ -43,6 +45,7 @@ internal class Pipeline {
     private val geometryProgram = GlProgram(Shaders.VERTEX, Shaders.GEOMETRY)
     private val blurProgram = GlProgram(Shaders.VERTEX, Shaders.BLUR)
     private val colorProgram = GlProgram(Shaders.VERTEX, Shaders.COLOR)
+    private val glowBrightProgram = GlProgram(Shaders.VERTEX, Shaders.GLOW_BRIGHT)
     /** Whether render targets can hold half floats; without them every pass rounds to 8 bits. */
     val halfFloatTargets = GlUtil.hasExtension("GL_EXT_color_buffer_half_float") ||
         GlUtil.hasExtension("GL_EXT_color_buffer_float")
@@ -53,6 +56,11 @@ internal class Pipeline {
         private set
     private var blurA: RenderTarget? = null
     private var blurB: RenderTarget? = null
+    private var glowBright: RenderTarget? = null
+    private var glowA: RenderTarget? = null
+    private var glowB: RenderTarget? = null
+    /** Whether the last [renderIntermediate] blurred the glow into [glowB]. */
+    private var glowReady = false
     private var curveTexture = 0
     private var uploadedCurves: Curves? = null
     private var maskCurveTexture = 0
@@ -98,6 +106,8 @@ internal class Pipeline {
         lens: LensMapping? = null,
         /** Texture origin and size in full-source UVs. */
         sourceRect: FloatArray = UNIT_RECT,
+        /** The glow's blur, from [ShaderParams.glow], or null when the glow is off. */
+        glow: ShaderParams.Glow? = null,
     ) {
         val geoTarget = geo?.takeIf { it.matches(width, height) } ?: run {
             geo?.release()
@@ -153,6 +163,65 @@ internal class Pipeline {
         blurProgram.float("uLod", 0f)
         blurProgram.vec2("uStep", 0f, 1f / bh)
         drawQuad(blurProgram, FULL_CLIP, UNIT_RECT)
+
+        glowReady = false
+        if (glow != null) renderGlow(geoTarget, glow, longEdgePx)
+    }
+
+    /**
+     * Blurs the bright parts of [geoTarget] into [glowB]: a half-size copy of the light above
+     * the threshold, mipmapped, then a separable Gaussian of the glow's size, as for the local blur.
+     */
+    private fun renderGlow(geoTarget: RenderTarget, glow: ShaderParams.Glow, longEdgePx: Int) {
+        val width = geoTarget.width
+        val height = geoTarget.height
+        val hw = max(1, ceil(width / 2.0).toInt())
+        val hh = max(1, ceil(height / 2.0).toInt())
+        val bright = glowBright?.takeIf { it.matches(hw, hh) } ?: run {
+            glowBright?.release()
+            RenderTarget(hw, hh, mipmap = true, halfFloat = halfFloatTargets).also { glowBright = it }
+        }
+        bright.bind()
+        glowBrightProgram.use()
+        glowBrightProgram.texture("uTex", 0, geoTarget.texture)
+        glowBrightProgram.ivec2("uSize", width, height)
+        val knee = ShaderParams.glowKnee(glow.threshold)
+        glowBrightProgram.vec2("uKnee", knee[0], knee[1])
+        glowBrightProgram.vec3("uLuma", 0.2126f, 0.7152f, 0.0722f)
+        glowBrightProgram.int("uEncode", if (halfFloatTargets) 0 else 1)
+        drawQuad(glowBrightProgram, FULL_CLIP, UNIT_RECT)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, bright.texture)
+        GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D)
+
+        val sigma = glow.sigmaPx(longEdgePx)
+        val down = ShaderParams.glowDownsample(sigma)
+        val gw = max(1, ceil(width / down.toDouble()).toInt())
+        val gh = max(1, ceil(height / down.toDouble()).toInt())
+        val a = glowA?.takeIf { it.matches(gw, gh) } ?: run {
+            glowA?.release()
+            RenderTarget(gw, gh, mipmap = false, halfFloat = halfFloatTargets).also { glowA = it }
+        }
+        val b = glowB?.takeIf { it.matches(gw, gh) } ?: run {
+            glowB?.release()
+            RenderTarget(gw, gh, mipmap = false, halfFloat = halfFloatTargets).also { glowB = it }
+        }
+
+        blurProgram.use()
+        blurProgram.float("uSigma", (sigma / down).toFloat())
+
+        a.bind()
+        blurProgram.texture("uTex", 0, bright.texture)
+        // The half-size copy is already one level down.
+        blurProgram.float("uLod", log2(down / 2f))
+        blurProgram.vec2("uStep", down.toFloat() / width, 0f)
+        drawQuad(blurProgram, FULL_CLIP, UNIT_RECT)
+
+        b.bind()
+        blurProgram.texture("uTex", 0, a.texture)
+        blurProgram.float("uLod", 0f)
+        blurProgram.vec2("uStep", 0f, 1f / gh)
+        drawQuad(blurProgram, FULL_CLIP, UNIT_RECT)
+        glowReady = true
     }
 
     /**
@@ -257,6 +326,11 @@ internal class Pipeline {
                 adjustments.vignetteHighlights.coerceIn(0f, 1f),
             ))
         }
+        val glowOn = glowReady && adjustments.glow > 0f
+        p.float("uGlow", if (glowOn) adjustments.glow.coerceIn(0f, 1f) else 0f)
+        p.int("uGlowEncoded", if (halfFloatTargets) 0 else 1)
+        // The sampler must always point at a texture, even when unused.
+        p.texture("uGlowTex", 8, if (glowOn) glowB!!.texture else blurred.texture)
         p.float("uGrain", adjustments.grain)
         p.float("uGrainCell", ShaderParams.grainCellFraction(adjustments))
         p.vec4("uGrainShape", ShaderParams.grainShape(adjustments))
@@ -548,6 +622,10 @@ internal class Pipeline {
         geo?.release(); geo = null
         blurA?.release(); blurA = null
         blurB?.release(); blurB = null
+        glowBright?.release(); glowBright = null
+        glowA?.release(); glowA = null
+        glowB?.release(); glowB = null
+        glowReady = false
         GlUtil.deleteTexture(curveTexture); curveTexture = 0
         GlUtil.deleteTexture(maskCurveTexture); maskCurveTexture = 0; uploadedMaskCurves = null
         GlUtil.deleteTexture(lutTexture); lutTexture = 0
@@ -562,6 +640,7 @@ internal class Pipeline {
         geometryProgram.release()
         blurProgram.release()
         colorProgram.release()
+        glowBrightProgram.release()
         GLES30.glDeleteBuffers(1, intArrayOf(quad), 0)
     }
 
@@ -585,6 +664,7 @@ internal class GlProgram(vertex: String, fragment: String) {
     fun float(name: String, v: Float) = GLES30.glUniform1f(loc(name), v)
     fun int(name: String, v: Int) = GLES30.glUniform1i(loc(name), v)
     fun vec2(name: String, x: Float, y: Float) = GLES30.glUniform2f(loc(name), x, y)
+    fun ivec2(name: String, x: Int, y: Int) = GLES30.glUniform2i(loc(name), x, y)
     fun vec3(name: String, x: Float, y: Float, z: Float) = GLES30.glUniform3f(loc(name), x, y, z)
     fun vec4(name: String, v: FloatArray) = GLES30.glUniform4f(loc(name), v[0], v[1], v[2], v[3])
     fun floatArray(name: String, v: FloatArray) = GLES30.glUniform1fv(loc(name), v.size, v, 0)
