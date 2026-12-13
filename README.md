@@ -21,6 +21,14 @@ Editor fotografico non distruttivo per Android, libero (GPL-3.0-or-later) e pens
   Photograin; anche un LUT `.cube` importato può fare da profilo.
 - **Stili**: preset pronti (Vivace, Caldo, Freddo, Morbido, Pellicola, B/N…) e preset personali
   salvabili; importazione di LUT `.cube` (3D e 1D) applicati sulla GPU con intensità regolabile.
+- **Preset di Lightroom**: «Importa preset Lightroom» in Stili legge i file `.xmp` (Lightroom Classic
+  7.3+, Lightroom, Camera Raw) e i vecchi `.lrtemplate`, anche più di uno alla volta, con un lettore
+  scritto da zero (nessun codice Adobe). Luce, presenza, colore, mixer HSL, B/N, color grading, curve
+  (punti e parametrica), dettaglio, vignettatura e grana sono convertiti in modo approssimato; maschere,
+  profili, bilanciamento in kelvin e correzioni dell'obiettivo sono esclusi e segnalati.
+- **File XMP accanto alle foto**: in Informazioni foto, «File XMP» legge valutazione, scarto e parole
+  chiave (anche gerarchiche di Lightroom) da un `.xmp` scelto, e li salva in un `.xmp` con il nome
+  della foto, che Lightroom, darktable e digiKam leggono.
 - **Preset adattivi**: agiscono solo su ciò che l'IA trova in ogni foto — soggetto (Soggetto in risalto,
   Illumina il soggetto…), cielo (Cielo blu intenso, Cielo drammatico, Tramonto dorato), sfondo (sfocato,
   scuro, attenuato, in B/N), persone (pelle levigata, occhi luminosi, denti più bianchi… col pacchetto

@@ -472,6 +472,7 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                     onDeleteLut = viewModel::deleteLut,
                     onAmount = viewModel::setLookAmount,
                     onAmountFinished = viewModel::commit,
+                    onImportLightroom = viewModel::importLightroomPresets,
                 )
             } else if (state.tool == ToolGroup.EFFECTS) {
                 EffectsModeSelector(state.effectsMode, viewModel::setEffectsMode)
@@ -881,6 +882,9 @@ private fun messageText(m: Message): Int = when (m) {
     Message.LUT_MISSING -> R.string.look_lut_missing
     Message.PRESET_SAVED -> R.string.msg_preset_saved
     Message.PRESET_FAILED -> R.string.msg_preset_failed
+    Message.XMP_IMPORTED -> R.string.msg_xmp_imported
+    Message.XMP_IMPORTED_PARTIAL -> R.string.msg_xmp_imported_partial
+    Message.XMP_INVALID -> R.string.msg_xmp_invalid
     Message.MASKS_FULL -> R.string.msg_masks_full
     Message.PRESET_MASK_ADDED -> R.string.msg_preset_mask_added
     Message.AUTO_WB_UNAVAILABLE -> R.string.msg_auto_wb_unavailable

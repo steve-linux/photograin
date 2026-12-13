@@ -4,6 +4,8 @@ package io.github.steve_linux.photograin.data
 import android.content.Context
 import android.net.Uri
 import io.github.steve_linux.photograin.model.CubeLut
+import io.github.steve_linux.photograin.model.LightroomImport
+import io.github.steve_linux.photograin.model.LightroomPreset
 import io.github.steve_linux.photograin.model.Preset
 import io.github.steve_linux.photograin.model.Profile
 import kotlinx.serialization.KSerializer
@@ -33,17 +35,7 @@ class LookLibrary(private val context: Context) {
 
     /** Copies and validates the .cube file at [uri]; throws [IOException] with a reason if it is not usable. */
     fun importLut(uri: Uri): LutEntry {
-        val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
-            val out = ByteArrayOutputStream()
-            val buffer = ByteArray(64 * 1024)
-            while (true) {
-                val n = input.read(buffer)
-                if (n < 0) break
-                out.write(buffer, 0, n)
-                if (out.size() > MAX_LUT_BYTES) throw IOException("File too large")
-            }
-            out.toByteArray()
-        } ?: throw IOException("Cannot open $uri")
+        val bytes = readLimited(uri, MAX_LUT_BYTES)
         val lut = try {
             CubeLut.parse(bytes.decodeToString())
         } catch (e: IllegalArgumentException) {
@@ -73,11 +65,40 @@ class LookLibrary(private val context: Context) {
         cache.remove(id)
     }
 
+    /**
+     * Converts the Lightroom preset at [uri] (.xmp or .lrtemplate) and saves it among the
+     * user's presets, named as in the file or after the file. Throws [IOException] with a
+     * reason if the file cannot be read or is not a preset.
+     */
+    fun importLightroomPreset(uri: Uri): Pair<Preset, LightroomImport> {
+        val text = readLimited(uri, MAX_PRESET_BYTES).decodeToString()
+        val result = try {
+            LightroomPreset.import(text)
+        } catch (e: IllegalArgumentException) {
+            throw IOException(e.message, e)
+        }
+        val fileName = ImageLoader.queryName(context, uri)?.substringBeforeLast('.')?.takeIf { it.isNotBlank() } ?: "Lightroom"
+        return presets.save(result.toPreset(fileName)) to result
+    }
+
     fun userPresets(): List<Preset> = presets.load()
     fun savePreset(preset: Preset): Preset = presets.save(preset)
     fun renamePreset(id: String, name: String) = presets.rename(id, name)
     fun duplicatePreset(id: String, name: String) = presets.duplicate(id, name)
     fun deletePreset(id: String) = presets.delete(id)
+
+    private fun readLimited(uri: Uri, limit: Int): ByteArray =
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            val out = ByteArrayOutputStream()
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val n = input.read(buffer)
+                if (n < 0) break
+                out.write(buffer, 0, n)
+                if (out.size() > limit) throw IOException("File too large")
+            }
+            out.toByteArray()
+        } ?: throw IOException("Cannot open $uri")
 
     private fun <T> readList(file: File, serializer: KSerializer<T>): List<T> =
         runCatching { json.decodeFromString(ListSerializer(serializer), file.readText()) }.getOrDefault(emptyList())
@@ -93,6 +114,8 @@ class LookLibrary(private val context: Context) {
 
     private companion object {
         const val MAX_LUT_BYTES = 16 * 1024 * 1024
+        /** Presets with many masks run to a few hundred KB; anything far larger is not one. */
+        const val MAX_PRESET_BYTES = 4 * 1024 * 1024
         val json = Json { ignoreUnknownKeys = true }
         /** Parsed LUTs shared by every screen; a 33³ table is about 430 KB. */
         val cache = ConcurrentHashMap<String, CubeLut>()
