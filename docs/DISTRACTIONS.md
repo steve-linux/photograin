@@ -1,6 +1,6 @@
 # Rimozione distrazioni
 
-Nel Ritocco, sopra i tipi di correzione, tre comandi trovano da soli quello che disturba la foto.
+Nel Ritocco, sopra i tipi di correzione, quattro comandi trovano da soli quello che disturba la foto.
 
 ## Rimuovi persone
 
@@ -44,6 +44,36 @@ cerca così:
 La **Sensibilità** abbassa sia la soglia sia il multiplo della trama richiesto. Ogni granello
 diventa una correzione Correggi (`RetouchType.HEAL`) con la sorgente scelta come per un tocco a
 mano; quelli già coperti da una correzione vengono saltati.
+
+## Rimuovi imperfezioni
+
+Brufoli, macchioline e piccoli segni scuri sulla pelle delle persone. Serve il pacchetto **Maschere
+IA**: lo stesso modello delle persone della maschera Pelle trova la pelle del viso e del corpo, e i
+punti del viso (face landmarks) trovano occhi, sopracciglia e labbra, che vengono tolti dalla pelle
+con un margine dell'1,2% del lato lungo (ciglia, angoli degli occhi e bordo delle labbra non sono
+imperfezioni). Poi un rilevatore classico, senza un modello in più (`Blemishes.find`), lavora
+sull'anteprima già ritoccata ridotta a 1600 pixel, solo nel riquadro attorno alla pelle:
+
+1. luminanza e rossore (rosso meno la media di verde e blu), leggermente ammorbiditi, si
+   confrontano con la media della pelle attorno (solo pixel di pelle, così capelli e occhi non
+   contano); sono candidati i pixel più scuri o più rossi di una soglia e di alcune volte la trama
+   della pelle (i pori);
+2. i candidati che si toccano formano una macchia; si scartano quelle troppo piccole, troppo grandi
+   (raggio oltre l'1% del lato lungo), allungate (rughe, capelli) o poco piene;
+3. l'anello attorno deve essere almeno per il 90% pelle (così il contorno del viso, l'attaccatura
+   dei capelli e i bordi di occhi e labbra restano come sono), e la macchia deve staccarsi dalla
+   sua dispersione;
+4. le macchie troppo scure (oltre il 50% della luminosità attorno: narici, pupille, la fessura
+   delle labbra) non sono imperfezioni.
+
+Ogni imperfezione diventa una correzione Correggi (`RetouchType.HEAL`); la sorgente si sceglie come
+per un tocco a mano ma solo tra le zone di pelle, così non si copia un capello o lo sfondo. Un neo
+da tenere si elimina come ogni correzione. La **Sensibilità** è la stessa di Rimuovi polvere; le
+imperfezioni già coperte da una correzione vengono saltate, così il comando si può ripetere.
+
+Limiti: è pensato per i ritratti, dove il viso è grande; su una persona piccola nella foto le
+imperfezioni sono di pochi pixel e non vengono cercate. Le lentiggini fitte possono essere prese
+per imperfezioni a sensibilità alta: conviene partire bassi e alzarla.
 
 ## Visualizza macchie
 

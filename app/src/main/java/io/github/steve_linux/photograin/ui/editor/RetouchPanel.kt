@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoFixHigh
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Face
 import androidx.compose.material.icons.outlined.Grain
 import androidx.compose.material.icons.outlined.PersonRemove
 import androidx.compose.material.icons.outlined.Visibility
@@ -41,7 +42,8 @@ import io.github.steve_linux.photograin.model.RetouchType
  * Healing, clone, red eye and object removal: the type and size of the next spot, and the
  * selected spot's settings. [canRemove] is false where the inpainting model cannot run;
  * [removing] while it works. Above them, removing distractions found by themselves: people
- * (with the masks pack) and sensor dust, with the spot view that makes dust stand out.
+ * and skin blemishes (with the masks pack) and sensor dust, with the spot view that makes dust
+ * stand out.
  */
 @Composable
 fun RetouchPanel(
@@ -56,6 +58,7 @@ fun RetouchPanel(
     sensitivity: Float,
     onRemovePeople: () -> Unit,
     onRemoveDust: () -> Unit,
+    onRemoveBlemishes: () -> Unit,
     onShowSpots: (Boolean) -> Unit,
     onSensitivity: (Float) -> Unit,
     onType: (RetouchType) -> Unit,
@@ -116,10 +119,16 @@ fun RetouchPanel(
                 }
             }
         }
-        DistractionRow(canRemove, finding, showSpots, onRemovePeople, onRemoveDust, onShowSpots)
+        DistractionRow(canRemove, finding, showSpots, onRemovePeople, onRemoveDust, onRemoveBlemishes, onShowSpots)
         if (finding != null) {
             Text(
-                stringResource(if (finding == Distraction.PEOPLE) R.string.distractions_finding_people else R.string.distractions_finding_dust),
+                stringResource(
+                    when (finding) {
+                        Distraction.PEOPLE -> R.string.distractions_finding_people
+                        Distraction.DUST -> R.string.distractions_finding_dust
+                        Distraction.BLEMISHES -> R.string.distractions_finding_blemishes
+                    },
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(vertical = 4.dp),
@@ -222,8 +231,9 @@ fun RetouchPanel(
 }
 
 /**
- * Buttons that find people and dust to remove, and the switch of the spot view. People need
- * the inpainting model ([canRemove]); a button is off while something is being looked for.
+ * Buttons that find people, skin blemishes and dust to remove, and the switch of the spot view.
+ * People need the inpainting model ([canRemove]); a button is off while something is being
+ * looked for.
  */
 @Composable
 private fun DistractionRow(
@@ -232,6 +242,7 @@ private fun DistractionRow(
     showSpots: Boolean,
     onRemovePeople: () -> Unit,
     onRemoveDust: () -> Unit,
+    onRemoveBlemishes: () -> Unit,
     onShowSpots: (Boolean) -> Unit,
 ) {
     Row(
@@ -252,6 +263,13 @@ private fun DistractionRow(
             enabled = finding == null,
             label = { Text(stringResource(R.string.distractions_dust)) },
             leadingIcon = { Icon(Icons.Outlined.Grain, contentDescription = null, Modifier.size(18.dp)) },
+        )
+        Spacer(Modifier.size(8.dp))
+        AssistChip(
+            onClick = onRemoveBlemishes,
+            enabled = finding == null,
+            label = { Text(stringResource(R.string.distractions_blemishes)) },
+            leadingIcon = { Icon(Icons.Outlined.Face, contentDescription = null, Modifier.size(18.dp)) },
         )
         Spacer(Modifier.size(8.dp))
         FilterChip(

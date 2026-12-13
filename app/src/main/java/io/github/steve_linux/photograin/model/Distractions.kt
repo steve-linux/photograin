@@ -364,7 +364,7 @@ object Distractions {
     }
 
     /** The sets of touching (side by side) pixels that are [on] in a [w] x [h] grid. */
-    private fun components(on: BooleanArray, w: Int, h: Int): List<IntArray> {
+    internal fun components(on: BooleanArray, w: Int, h: Int): List<IntArray> {
         val seen = BooleanArray(w * h)
         val stack = IntArray(w * h)
         val out = mutableListOf<IntArray>()
