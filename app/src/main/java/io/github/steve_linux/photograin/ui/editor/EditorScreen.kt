@@ -524,6 +524,7 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                         sensitivity = state.spotSensitivity,
                         onRemovePeople = viewModel::removePeople,
                         onRemoveDust = viewModel::removeDust,
+                        onRemoveBlemishes = viewModel::removeBlemishes,
                         onShowSpots = viewModel::setShowSpots,
                         onSensitivity = viewModel::setSpotSensitivity,
                         onType = viewModel::setSpotType,
@@ -902,6 +903,8 @@ private fun messageText(m: Message): Int = when (m) {
     Message.UPRIGHT_ALREADY_STRAIGHT -> R.string.msg_upright_already_straight
     Message.PEOPLE_NOT_FOUND -> R.string.msg_people_not_found
     Message.DUST_NOT_FOUND -> R.string.msg_dust_not_found
+    Message.SKIN_NOT_FOUND -> R.string.msg_skin_not_found
+    Message.BLEMISHES_NOT_FOUND -> R.string.msg_blemishes_not_found
     Message.DISTRACTIONS_FAILED -> R.string.msg_distractions_failed
     Message.DENOISE_FAILED -> R.string.msg_denoise_failed
     Message.DENOISE_MEMORY -> R.string.msg_denoise_memory
