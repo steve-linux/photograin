@@ -21,7 +21,7 @@ object IptcWriter {
     fun xmp(info: IptcInfo): String? {
         if (info.isEmpty) return null
         val sb = StringBuilder()
-        sb.append("<?xpacket begin=\"﻿\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n")
+        sb.append("<?xpacket begin=\"\uFEFF\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n")
         sb.append("<x:xmpmeta xmlns:x=\"adobe:ns:meta/\" x:xmptk=\"Photograin\">\n")
         sb.append(" <rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">\n")
         sb.append("  <rdf:Description rdf:about=\"\"\n")
