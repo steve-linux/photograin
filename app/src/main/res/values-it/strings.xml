@@ -790,7 +790,7 @@
     <string name="gallery_analyze_selected">Analizza contenuto</string>
     <string name="gallery_analyzing">Analisi del contenuto: %1$d di %2$d</string>
     <string name="gallery_analyze_needs_pack">Installa il pacchetto maschere IA nelle Impostazioni per cercare le foto per contenuto.</string>
-    <string name="gallery_analyzed_all">Foto tutte analizzate: cerca per contenuto, ad es. «cielo» o «persone».</string>
+    <string name="gallery_analyzed_all">Tutte le foto sono analizzate: cerca per contenuto, ad es. «cielo» o «persone».</string>
     <string name="settings_sync">Sincronizzazione</string>
     <string name="settings_sync_hint">Tiene modifiche, versioni, valutazioni, parole chiave e album in una cartella a tua scelta: una cartella di Syncthing o di un\'app cloud come Nextcloud. Un altro telefono con le stesse foto le ritrova. Le foto non vengono copiate e Photograin non va mai online.</string>
     <string name="settings_sync_folder">Cartella di sincronizzazione</string>
