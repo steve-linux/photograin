@@ -3,7 +3,7 @@
 Compiles the app's GLSL ES 3.00 shaders (`render/Shaders.kt`) in WebGL2 through headless
 Chromium, and renders a few small images through the color shader to check Point Color and
 chromatic aberration removal, a photo behind a cutout, and the per-mask whites, blacks,
-vibrance, sharpness, noise and curve. No Android device or SDK needed.
+vibrance, sharpness, noise, curve and color grading. No Android device or SDK needed.
 
 ```sh
 python3 tools/shader-check/extract.py app/src/main/java/io/github/steve_linux/photograin/render/Shaders.kt /tmp/shaders.json

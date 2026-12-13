@@ -286,6 +286,11 @@ data class LocalAdjustment(
      * the global removal away there, for colored details it should not touch.
      */
     val moire: Float = 0f,
+    /**
+     * Color grading (shadows, midtones and highlights wheels) applied only inside the mask,
+     * over the global grading and as strong as the mask.
+     */
+    val colorGrade: ColorGrade = ColorGrade(),
 ) {
     /** A mask that defocuses what lies nearer or farther than the focus, as [depthBlur] makes it. */
     val isDepthBlur: Boolean

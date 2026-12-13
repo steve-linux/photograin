@@ -4,6 +4,7 @@ package io.github.steve_linux.photograin.render
 import io.github.steve_linux.photograin.math.Affine
 import io.github.steve_linux.photograin.model.Adjustments
 import io.github.steve_linux.photograin.model.Background
+import io.github.steve_linux.photograin.model.ColorGrade
 import io.github.steve_linux.photograin.model.ColorProfile
 import io.github.steve_linux.photograin.model.Curves
 import io.github.steve_linux.photograin.model.HslBand
@@ -14,6 +15,7 @@ import io.github.steve_linux.photograin.model.Placement
 import io.github.steve_linux.photograin.model.PointColor
 import io.github.steve_linux.photograin.model.Mat3
 import io.github.steve_linux.photograin.model.RangeType
+import io.github.steve_linux.photograin.model.TonalRange
 import kotlin.math.ceil
 import kotlin.math.log2
 import kotlin.math.max
@@ -165,6 +167,12 @@ object ShaderParams {
         val locC: FloatArray = FloatArray(LocalAdjustment.MAX * 4),
         /** Color moiré removal of each mask, -1..1, added to the global one. */
         val moire: FloatArray = FloatArray(LocalAdjustment.MAX),
+        /**
+         * Color grading of each mask, all zero when neutral: 12 values per mask, its shadows,
+         * midtones and highlights as [gradeUniform] each followed by one more value, which
+         * for the shadows is the balance (-1..1); the shader reads them as three vec4.
+         */
+        val grade: FloatArray = FloatArray(LocalAdjustment.MAX * 12),
     ) {
         /** Whether any mask defocuses the photo, so the shader runs the lens blur. */
         val lensBlur: Boolean get() = blur.any { it > 0f }
@@ -184,6 +192,7 @@ object ShaderParams {
         val blur = FloatArray(LocalAdjustment.MAX)
         val locC = FloatArray(LocalAdjustment.MAX * 4)
         val moire = FloatArray(LocalAdjustment.MAX)
+        val grade = FloatArray(LocalAdjustment.MAX * 12)
         for (i in 0 until n) {
             val l = masks[i]
             val m = l.mask
@@ -226,8 +235,32 @@ object ShaderParams {
             effects[k + 3] = if (l.curves.isIdentity) 0f else 1f
             blur[i] = l.blur.coerceIn(0f, 1f)
             moire[i] = l.moire.coerceIn(-1f, 1f)
+            if (!l.colorGrade.isNeutral) {
+                val tones = gradeUniform(l.colorGrade)
+                for (t in 0 until 3) tones.copyInto(grade, i * 12 + t * 4, t * 3, t * 3 + 3)
+                grade[i * 12 + 3] = l.colorGrade.balance.coerceIn(-1f, 1f)
+            }
         }
-        return MaskUniforms(n, geo, opt, range, locA, locB, effects, blur, locC = locC, moire = moire)
+        return MaskUniforms(
+            n, geo, opt, range, locA, locB, effects, blur, locC = locC, moire = moire,
+            grade = grade,
+        )
+    }
+
+    /**
+     * [grade] for the shader's applyGrade: shadows, midtones and highlights, each as hue in
+     * turns (0..1), intensity (0..1) and luminance (-1..1).
+     */
+    fun gradeUniform(grade: ColorGrade): FloatArray {
+        val tones = FloatArray(9)
+        for (range in TonalRange.entries) {
+            val tone = grade[range]
+            val i = range.ordinal * 3
+            tones[i] = tone.hue.coerceIn(0f, 360f) / 360f
+            tones[i + 1] = tone.intensity.coerceIn(0f, 1f)
+            tones[i + 2] = tone.luminance.coerceIn(-1f, 1f)
+        }
+        return tones
     }
 
     /**
