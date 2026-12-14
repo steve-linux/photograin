@@ -164,7 +164,8 @@ object ExportTemplates {
     val NAME_TOKENS = listOf("{name}", "{date}", "{time}", "{taken}", "{seq}", "{title}", "{size}")
 
     private val FORBIDDEN = Regex("[\\\\/:*?\"<>|\\u0000-\\u001F]")
-    private val TOKEN = Regex("\\{([a-z]+)}")
+    // Android's ICU regex refuses a bare "}" (the JVM accepts it), so both braces are escaped.
+    private val TOKEN = Regex("\\{([a-z]+)\\}")
     private const val MAX_LENGTH = 120
 
     /**
