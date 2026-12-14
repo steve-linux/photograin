@@ -432,6 +432,7 @@
     <string name="msg_dust_not_found">No dust found. Try a higher sensitivity with Visualize spots</string>
     <string name="msg_skin_not_found">No skin found: Remove blemishes works on the people of the photo</string>
     <string name="msg_blemishes_not_found">No blemishes found. Try a higher sensitivity with Visualize spots</string>
+    <string name="msg_fringe_not_found">No purple or green fringe here. Zoom in and tap right on the colored edge</string>
     <string name="msg_distractions_failed">Could not look for distractions</string>
     <string name="msg_denoise_failed">Could not reduce the noise with AI</string>
     <string name="msg_denoise_memory">Not enough free memory for AI noise reduction: close other apps and try again</string>
@@ -707,6 +708,15 @@
     <string name="optics_vignetting">Vignetting</string>
     <string name="help_optics_distortion">Straightens lines bent by the lens. Move right when straight lines bulge outward (barrel, common with wide angles), left when they curve inward (pincushion).</string>
     <string name="help_optics_vignetting">Evens out light the lens loses toward the corners. Move right to brighten dark corners, left to darken them.</string>
+    <string name="defringe_title">Defringe</string>
+    <string name="defringe_pick">Fringe eyedropper</string>
+    <string name="defringe_pick_hint">Tap a purple or green fringe along an edge. Zoom in first to hit it.</string>
+    <string name="defringe_purple_amount">Purple amount</string>
+    <string name="defringe_purple_hue">Purple hue</string>
+    <string name="defringe_green_amount">Green amount</string>
+    <string name="defringe_green_hue">Green hue</string>
+    <string name="help_defringe_purple_amount">Takes the color out of purple and magenta fringes along high-contrast edges, within the purple hue range. Higher values also reach wider fringes.</string>
+    <string name="help_defringe_green_amount">Takes the color out of green fringes along high-contrast edges, within the green hue range. Higher values also reach wider fringes.</string>
     <!-- Parametric curve -->
     <string name="curve_parametric">Parametric</string>
     <string name="curve_highlights">Highlights</string>

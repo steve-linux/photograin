@@ -266,6 +266,7 @@ object Exporter {
                         subjects = subjects,
                         lens = lens,
                         removeFringes = edit.removeChromaticAberration,
+                        defringe = edit.defringe,
                     )
 
                     pixels.clear()

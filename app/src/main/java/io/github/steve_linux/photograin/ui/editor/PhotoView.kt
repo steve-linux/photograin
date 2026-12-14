@@ -172,6 +172,7 @@ internal fun PhotoView(
             lens = lens,
             showMask = if (maskMode && (state.showMask || state.maskDragging)) state.activeMask ?: -1 else -1,
             removeFringes = state.edit.removeChromaticAberration,
+            defringe = state.edit.defringe,
             backdrop = state.backdrop,
             placement = placement,
             showPointColor = if (state.tool == ToolGroup.COLOR && state.showPointRange && !state.showOriginal) {

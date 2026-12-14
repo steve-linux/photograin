@@ -78,6 +78,7 @@ import io.github.steve_linux.photograin.model.MaskRange
 import io.github.steve_linux.photograin.model.MaskType
 import io.github.steve_linux.photograin.model.MonochromeMix
 import io.github.steve_linux.photograin.model.ColorGrade
+import io.github.steve_linux.photograin.model.Defringe
 import io.github.steve_linux.photograin.model.Hsl
 import io.github.steve_linux.photograin.model.HslBand
 import io.github.steve_linux.photograin.model.Look
@@ -128,7 +129,7 @@ enum class Message {
     EXPORTED, EXPORTED_TO_PICTURES, EXPORTED_TO_DOWNLOADS, EXPORT_FAILED, LOAD_FAILED, ADJUSTMENTS_COPIED, ADJUSTMENTS_PASTED, OUT_OF_MEMORY,
     LUT_IMPORTED, LUT_INVALID, LUT_MISSING, PRESET_SAVED, PRESET_FAILED, HORIZON_NOT_FOUND, GUIDES_UNUSABLE, SUBJECT_FAILED, SKY_NOT_FOUND, SKY_FAILED,
     REGION_NOT_FOUND, REGION_FAILED, MASKS_PACK_MISSING, MASKS_FULL, PRESET_MASK_ADDED, DEPTH_PACK_MISSING, DEPTH_FAILED,
-    REMOVE_FAILED, PEOPLE_NOT_FOUND, DUST_NOT_FOUND, SKIN_NOT_FOUND, BLEMISHES_NOT_FOUND, DISTRACTIONS_FAILED, DENOISE_FAILED, DENOISE_MEMORY, AUTO_LIGHT_UNAVAILABLE, HSL_COLOR_NOT_FOUND, AUTO_WB_UNAVAILABLE, BACKDROP_FAILED,
+    REMOVE_FAILED, PEOPLE_NOT_FOUND, DUST_NOT_FOUND, SKIN_NOT_FOUND, BLEMISHES_NOT_FOUND, FRINGE_NOT_FOUND, DISTRACTIONS_FAILED, DENOISE_FAILED, DENOISE_MEMORY, AUTO_LIGHT_UNAVAILABLE, HSL_COLOR_NOT_FOUND, AUTO_WB_UNAVAILABLE, BACKDROP_FAILED,
     UPRIGHT_NOT_FOUND, UPRIGHT_TOO_STRONG, UPRIGHT_ALREADY_STRAIGHT,
     XMP_IMPORTED, XMP_IMPORTED_PARTIAL, XMP_INVALID,
 }
@@ -294,7 +295,7 @@ data class BrushSettings(
 )
 
 /** What a tap on the photo picks a color for. */
-enum class Picker { NONE, MASK_COLOR, WHITE_BALANCE, HSL, POINT_COLOR }
+enum class Picker { NONE, MASK_COLOR, WHITE_BALANCE, HSL, POINT_COLOR, DEFRINGE }
 
 /** An export waiting for the user to pick where it goes. */
 data class SaveRequest(val options: ExportOptions, val fileName: String)
@@ -522,9 +523,13 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     fun pickAt(x: Float, y: Float) {
         val s = _state.value
         val bitmap = s.image?.preview ?: return
+        if (s.picker == Picker.DEFRINGE) {
+            pickFringe(bitmap, x, y)
+            return
+        }
         val (r, g, b) = averageColor(bitmap, x, y)
         when (s.picker) {
-            Picker.NONE, Picker.HSL -> return
+            Picker.NONE, Picker.HSL, Picker.DEFRINGE -> return
             Picker.MASK_COLOR -> {
                 val range = s.activeMask?.let { s.edit.masks[it].mask.range } ?: return
                 updateMask { it.copy(mask = it.mask.copy(range = range.copy(type = RangeType.COLOR, hue = MaskRange.hueOf(r, g, b), saturation = MaskRange.saturationOf(r, g, b)))) }
@@ -557,6 +562,37 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         _state.update { it.copy(picker = Picker.NONE) }
+        commit()
+    }
+
+    /**
+     * The fringe eyedropper: the purple or green of the most colorful pixels around ([x], [y])
+     * sets that color's hue range. The eyedropper stays on, so fringes of the other color can be
+     * picked right after.
+     */
+    private fun pickFringe(bitmap: Bitmap, x: Float, y: Float) {
+        val cx = (x * bitmap.width).toInt().coerceIn(0, bitmap.width - 1)
+        val cy = (y * bitmap.height).toInt().coerceIn(0, bitmap.height - 1)
+        // A fingertip: the fringe is a thin line inside it, found by its color.
+        val half = maxOf(2, maxOf(bitmap.width, bitmap.height) / 150)
+        val x0 = (cx - half).coerceAtLeast(0)
+        val y0 = (cy - half).coerceAtLeast(0)
+        val w = (cx + half).coerceAtMost(bitmap.width - 1) - x0 + 1
+        val h = (cy + half).coerceAtMost(bitmap.height - 1) - y0 + 1
+        val argb = IntArray(w * h)
+        bitmap.getPixels(argb, 0, w, x0, y0, w, h)
+        val rgb = FloatArray(argb.size * 3)
+        for ((i, c) in argb.withIndex()) {
+            rgb[3 * i] = (c shr 16 and 0xFF) / 255f
+            rgb[3 * i + 1] = (c shr 8 and 0xFF) / 255f
+            rgb[3 * i + 2] = (c and 0xFF) / 255f
+        }
+        val picked = _state.value.edit.defringe.pick(rgb)
+        if (picked == null) {
+            _state.update { it.copy(message = Message.FRINGE_NOT_FOUND) }
+            return
+        }
+        updateLive { it.copy(defringe = picked) }
         commit()
     }
 
@@ -2151,6 +2187,9 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Live update of the manual vignetting; [commit] when the slider is released. */
     fun setLensVignetting(amount: Float) = updateLive { it.copy(lensVignetting = amount.coerceIn(-1f, 1f)) }
+
+    /** Live update of the manual fringe removal; [commit] when the slider is released. */
+    fun setDefringe(defringe: Defringe) = updateLive { it.copy(defringe = defringe.sanitized()) }
 
     fun setRemoveChromaticAberration(enabled: Boolean) {
         updateLive { it.copy(removeChromaticAberration = enabled) }

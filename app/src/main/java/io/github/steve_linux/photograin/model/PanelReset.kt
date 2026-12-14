@@ -38,6 +38,7 @@ object PanelReset {
                 lensDistortion = 0f,
                 lensVignetting = 0f,
                 removeChromaticAberration = false,
+                defringe = Defringe(),
             )
             ToolGroup.CROP -> edit.copy(geometry = Geometry())
             ToolGroup.LOOK, ToolGroup.LOCAL -> edit
