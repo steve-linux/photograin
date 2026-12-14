@@ -644,6 +644,17 @@
     <string name="preset_copy_name">Copia di %1$s</string>
     <string name="preset_delete_hint">Eliminare questo preset salvato? Le modifiche già applicate alle foto resteranno invariate.</string>
     <string name="msg_preset_failed">Impossibile salvare la raccolta dei preset. I preset esistenti sono stati conservati.</string>
+    <string name="look_import_lightroom">Importa preset Lightroom</string>
+    <string name="msg_xmp_imported">Preset di Lightroom importato. I valori sono convertiti nel modo più fedele che Photograin consente.</string>
+    <string name="msg_xmp_imported_partial">Preset di Lightroom importato in parte: maschere, profili, bilanciamento del bianco in kelvin e correzioni dell\'obiettivo non hanno un equivalente e sono stati esclusi.</string>
+    <string name="msg_xmp_invalid">Questo file non è un preset di Lightroom (.xmp o .lrtemplate).</string>
+    <string name="xmp_sidecar">File XMP</string>
+    <string name="xmp_sidecar_open">Leggi</string>
+    <string name="xmp_sidecar_save">Salva</string>
+    <string name="xmp_sidecar_read">Valutazione, scarto e parole chiave letti dal file XMP.</string>
+    <string name="xmp_sidecar_saved">File XMP salvato. Tienilo accanto alla foto, con lo stesso nome, perché Lightroom o darktable lo leggano.</string>
+    <string name="xmp_sidecar_invalid">Questo file non è un file XMP.</string>
+    <string name="xmp_sidecar_failed">Impossibile salvare il file XMP.</string>
     <!-- Unione HDR -->
     <string name="home_hdr">Unisci HDR</string>
     <string name="hdr_title">Unione HDR (%1$d)</string>

@@ -130,6 +130,7 @@ enum class Message {
     REGION_NOT_FOUND, REGION_FAILED, MASKS_PACK_MISSING, MASKS_FULL, PRESET_MASK_ADDED, DEPTH_PACK_MISSING, DEPTH_FAILED,
     REMOVE_FAILED, PEOPLE_NOT_FOUND, DUST_NOT_FOUND, SKIN_NOT_FOUND, BLEMISHES_NOT_FOUND, DISTRACTIONS_FAILED, DENOISE_FAILED, DENOISE_MEMORY, AUTO_LIGHT_UNAVAILABLE, HSL_COLOR_NOT_FOUND, AUTO_WB_UNAVAILABLE, BACKDROP_FAILED,
     UPRIGHT_NOT_FOUND, UPRIGHT_TOO_STRONG, UPRIGHT_ALREADY_STRAIGHT,
+    XMP_IMPORTED, XMP_IMPORTED_PARTIAL, XMP_INVALID,
 }
 
 /** The kinds of distraction found by themselves for removal. */
@@ -818,6 +819,45 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                 _state.update { it.copy(message = Message.PRESET_FAILED) }
             }
         }
+    }
+
+    /**
+     * Converts the Lightroom presets at [uris] (.xmp or .lrtemplate) into user presets. A
+     * single preset is also applied to the photo, as an imported LUT is.
+     */
+    fun importLightroomPresets(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        viewModelScope.launch {
+            val results = withContext(saveDispatcher) {
+                uris.mapNotNull { uri ->
+                    try {
+                        library.importLightroomPreset(uri)
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Cannot import Lightroom preset $uri", e)
+                        null
+                    }
+                }
+            }
+            val presets = withContext(saveDispatcher) { library.userPresets() }
+            val partial = results.size < uris.size || results.any { it.second.skipped.isNotEmpty() }
+            _state.update {
+                it.copy(
+                    userPresets = presets,
+                    message = when {
+                        results.isEmpty() -> Message.XMP_INVALID
+                        partial -> Message.XMP_IMPORTED_PARTIAL
+                        else -> Message.XMP_IMPORTED
+                    },
+                )
+            }
+            results.singleOrNull()?.let { (preset, _) -> if (uris.size == 1) applyImported(preset) }
+        }
+    }
+
+    private fun applyImported(preset: Preset) {
+        if (_state.value.image == null) return
+        updateLive { preset.applyTo(it, preset.name) }
+        commit()
     }
 
     /** Imports the .cube file at [uri] and applies it to the photo. */

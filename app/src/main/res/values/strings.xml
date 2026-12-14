@@ -658,6 +658,17 @@
     <string name="preset_copy_name">Copy of %1$s</string>
     <string name="preset_delete_hint">Delete this saved preset? Existing photo edits will stay unchanged.</string>
     <string name="msg_preset_failed">Could not save the preset library. Existing presets were kept.</string>
+    <string name="look_import_lightroom">Import Lightroom preset</string>
+    <string name="msg_xmp_imported">Lightroom preset imported. Its values are converted as closely as Photograin allows.</string>
+    <string name="msg_xmp_imported_partial">Lightroom preset imported in part: masks, profiles, white balance in kelvin and lens corrections have no counterpart and were left out.</string>
+    <string name="msg_xmp_invalid">This file is not a Lightroom preset (.xmp or .lrtemplate).</string>
+    <string name="xmp_sidecar">XMP sidecar</string>
+    <string name="xmp_sidecar_open">Read</string>
+    <string name="xmp_sidecar_save">Save</string>
+    <string name="xmp_sidecar_read">Rating, rejection and keywords read from the XMP file.</string>
+    <string name="xmp_sidecar_saved">XMP file saved. Keep it beside the photo, with the same name, for Lightroom or darktable to read it.</string>
+    <string name="xmp_sidecar_invalid">This file is not an XMP sidecar.</string>
+    <string name="xmp_sidecar_failed">Could not save the XMP file.</string>
     <!-- HDR merge -->
     <string name="home_hdr">Merge HDR</string>
     <string name="hdr_title">HDR merge (%1$d)</string>
