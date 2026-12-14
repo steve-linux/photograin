@@ -229,6 +229,11 @@ uniform float uGrainCell;
 // Grain roughness: weights of the 2nd and 3rd octaves, speck exponent, clumping (ShaderParams.grainShape).
 uniform vec4 uGrainShape;
 uniform bool uDefringe;
+// The automatic removal of the "Remove chromatic aberration" switch.
+uniform bool uDefringeAuto;
+// Manual removal: hue range low, high (degrees) and amount (0..1), for purple and for green.
+uniform vec4 uFringePurple;
+uniform vec4 uFringeGreen;
 uniform float uLumaNr;
 uniform float uChromaNr;
 // Color moiré removal, 0..1; uMoireOn when it or any mask's (uLocMoire) is above 0.
@@ -761,8 +766,19 @@ vec3 applyVignette(vec3 color, vec2 pos) {
 
 // Lateral chromatic aberration leaves purple and green fringes along high-contrast edges:
 // near such an edge, those hues lose their color and keep their luminance.
+// A manual amount (Lightroom's Defringe) works within its own hue range, and a higher one also
+// reaches wider fringes and softer edges.
+float manualFringe(float h, float saturation, float contrast, vec4 c) {
+    float a = c.z;
+    if (a <= 0.0) return 0.0;
+    float band = smoothstep(c.x - 10.0, c.x, h) * (1.0 - smoothstep(c.y, c.y + 10.0, h));
+    float edge = smoothstep(mix(0.10, 0.02, a), mix(0.25, 0.08, a), contrast);
+    return min(1.0, 2.0 * a) * band * edge * smoothstep(0.04, 0.15, saturation);
+}
+
 vec3 defringe(vec3 s) {
-    vec2 r = uGeoTexel * max(1.0, 0.0008 * uLongEdgePx);
+    float manual = max(uFringePurple.z, uFringeGreen.z);
+    vec2 r = uGeoTexel * max(1.0, 0.0008 * uLongEdgePx) * (1.0 + 1.5 * manual);
     float l = dot(s, LUMA);
     float lo = l;
     float hi = l;
@@ -774,13 +790,18 @@ vec3 defringe(vec3 s) {
         lo = min(lo, min(n1, n2));
         hi = max(hi, max(n1, n2));
     }
-    float edge = smoothstep(0.12, 0.30, hi - lo);
-    if (edge <= 0.0) return s;
+    float contrast = hi - lo;
+    if (contrast < 0.02) return s;
     vec3 hsv = rgbToHsv(s);
     float h = hsv.x * 360.0;
-    float purple = smoothstep(250.0, 275.0, h) * (1.0 - smoothstep(315.0, 340.0, h));
-    float green = smoothstep(85.0, 100.0, h) * (1.0 - smoothstep(150.0, 165.0, h));
-    float fringe = max(purple, green) * smoothstep(0.08, 0.25, hsv.y) * edge;
+    float fringe = 0.0;
+    if (uDefringeAuto) {
+        float purple = smoothstep(250.0, 275.0, h) * (1.0 - smoothstep(315.0, 340.0, h));
+        float green = smoothstep(85.0, 100.0, h) * (1.0 - smoothstep(150.0, 165.0, h));
+        fringe = max(purple, green) * smoothstep(0.08, 0.25, hsv.y) * smoothstep(0.12, 0.30, contrast);
+    }
+    fringe = max(fringe, manualFringe(h, hsv.y, contrast, uFringePurple));
+    fringe = max(fringe, manualFringe(h, hsv.y, contrast, uFringeGreen));
     return mix(s, vec3(l), fringe);
 }
 

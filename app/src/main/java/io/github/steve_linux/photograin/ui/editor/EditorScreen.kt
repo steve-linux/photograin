@@ -651,6 +651,9 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                     onRemoveChromaticAberration = viewModel::setRemoveChromaticAberration,
                     onDistortion = viewModel::setLensDistortion,
                     onVignetting = viewModel::setLensVignetting,
+                    onDefringe = viewModel::setDefringe,
+                    picking = state.picker == Picker.DEFRINGE,
+                    onPicking = { viewModel.setPicker(if (it) Picker.DEFRINGE else Picker.NONE) },
                     onChangeFinished = viewModel::commit,
                 )
             } else {
@@ -940,6 +943,7 @@ private fun messageText(m: Message): Int = when (m) {
     Message.DUST_NOT_FOUND -> R.string.msg_dust_not_found
     Message.SKIN_NOT_FOUND -> R.string.msg_skin_not_found
     Message.BLEMISHES_NOT_FOUND -> R.string.msg_blemishes_not_found
+    Message.FRINGE_NOT_FOUND -> R.string.msg_fringe_not_found
     Message.DISTRACTIONS_FAILED -> R.string.msg_distractions_failed
     Message.DENOISE_FAILED -> R.string.msg_denoise_failed
     Message.DENOISE_MEMORY -> R.string.msg_denoise_memory

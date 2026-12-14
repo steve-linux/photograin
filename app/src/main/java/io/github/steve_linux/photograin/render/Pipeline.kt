@@ -11,6 +11,7 @@ import io.github.steve_linux.photograin.model.BrushRaster
 import io.github.steve_linux.photograin.model.ColorProfile
 import io.github.steve_linux.photograin.model.CubeLut
 import io.github.steve_linux.photograin.model.Curves
+import io.github.steve_linux.photograin.model.Defringe
 import io.github.steve_linux.photograin.model.LensMapping
 import io.github.steve_linux.photograin.model.LocalAdjustment
 import io.github.steve_linux.photograin.model.TonalRange
@@ -238,6 +239,7 @@ internal class Pipeline {
      * @param subjects what the subject masks cover; until it is known they are empty.
      * @param showMask index of the mask to tint red, or -1.
      * @param removeFringes removes purple and green fringes along high-contrast edges.
+     * @param defringe manual fringe removal: amounts and hue ranges for purple and green.
      * @param showPointColor index in [Adjustments.pointColors] whose range is shown, or -1.
      * @param backdrop the picture behind the cutout (sRGB), for a [Background.IMAGE] cutout.
      */
@@ -265,6 +267,7 @@ internal class Pipeline {
         lens: LensMapping? = null,
         showPointColor: Int = -1,
         removeFringes: Boolean = false,
+        defringe: Defringe = Defringe(),
         backdrop: Bitmap? = null,
         rawColor: RawColor? = null,
         profileLut: CubeLut? = null,
@@ -334,7 +337,11 @@ internal class Pipeline {
         p.float("uGrain", adjustments.grain)
         p.float("uGrainCell", ShaderParams.grainCellFraction(adjustments))
         p.vec4("uGrainShape", ShaderParams.grainShape(adjustments))
-        p.int("uDefringe", if (removeFringes) 1 else 0)
+        val manualFringes = defringe.sanitized()
+        p.int("uDefringe", if (removeFringes || manualFringes.isActive) 1 else 0)
+        p.int("uDefringeAuto", if (removeFringes) 1 else 0)
+        p.vec4("uFringePurple", floatArrayOf(manualFringes.purpleHueLow, manualFringes.purpleHueHigh, manualFringes.purpleAmount, 0f))
+        p.vec4("uFringeGreen", floatArrayOf(manualFringes.greenHueLow, manualFringes.greenHueHigh, manualFringes.greenAmount, 0f))
         p.float("uLumaNr", adjustments.noiseReduction)
         p.float("uChromaNr", adjustments.colorNoiseReduction)
         p.float("uMoire", adjustments.moire.coerceIn(0f, 1f))

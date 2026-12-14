@@ -421,6 +421,7 @@
     <string name="msg_dust_not_found">Nessuna polvere trovata. Prova una sensibilità più alta con Visualizza macchie</string>
     <string name="msg_skin_not_found">Nessuna pelle trovata: Rimuovi imperfezioni lavora sulle persone della foto</string>
     <string name="msg_blemishes_not_found">Nessuna imperfezione trovata. Prova una sensibilità più alta con Visualizza macchie</string>
+    <string name="msg_fringe_not_found">Nessuna frangia viola o verde qui. Ingrandisci e tocca proprio sul bordo colorato</string>
     <string name="msg_distractions_failed">Impossibile cercare le distrazioni</string>
     <string name="msg_denoise_failed">Impossibile ridurre il rumore con l\'IA</string>
     <string name="msg_denoise_memory">Memoria libera insufficiente per la riduzione rumore con l\'IA: chiudi altre app e riprova</string>
@@ -696,6 +697,15 @@
     <string name="optics_vignetting">Vignettatura</string>
     <string name="help_optics_distortion">Raddrizza le linee piegate dall\'obiettivo. Sposta a destra quando le linee dritte si gonfiano verso l\'esterno (a botte, tipico dei grandangoli), a sinistra quando si curvano verso l\'interno (a cuscinetto).</string>
     <string name="help_optics_vignetting">Compensa la luce che l\'obiettivo perde verso gli angoli. Sposta a destra per schiarire gli angoli scuri, a sinistra per scurirli.</string>
+    <string name="defringe_title">Rimuovi frange</string>
+    <string name="defringe_pick">Contagocce delle frange</string>
+    <string name="defringe_pick_hint">Tocca una frangia viola o verde lungo un bordo. Ingrandisci prima la foto per centrarla.</string>
+    <string name="defringe_purple_amount">Quantità viola</string>
+    <string name="defringe_purple_hue">Tonalità viola</string>
+    <string name="defringe_green_amount">Quantità verde</string>
+    <string name="defringe_green_hue">Tonalità verde</string>
+    <string name="help_defringe_purple_amount">Toglie il colore alle frange viola e magenta lungo i bordi contrastati, dentro l\'intervallo di tonalità viola. Valori alti raggiungono anche frange più larghe.</string>
+    <string name="help_defringe_green_amount">Toglie il colore alle frange verdi lungo i bordi contrastati, dentro l\'intervallo di tonalità verde. Valori alti raggiungono anche frange più larghe.</string>
     <!-- Curva parametrica -->
     <string name="curve_parametric">Parametrica</string>
     <string name="curve_highlights">Luci</string>

@@ -27,10 +27,12 @@ data class EditState(
     val lensVignetting: Float = 0f,
     /** Removes purple and green fringes along high-contrast edges. */
     val removeChromaticAberration: Boolean = false,
+    /** Manual purple and green fringe removal, with their amounts and hue ranges. */
+    val defringe: Defringe = Defringe(),
 ) {
-    /** Whether any optics correction is on: profile, manual distortion or vignetting, or fringes. */
+    /** Whether any optics correction is on: profile, manual distortion or vignetting, or fringes (automatic or manual). */
     val hasOptics: Boolean
-        get() = correctLens || lensDistortion != 0f || lensVignetting != 0f || removeChromaticAberration
+        get() = correctLens || lensDistortion != 0f || lensVignetting != 0f || removeChromaticAberration || defringe.isActive
 
     /** Duplicate independently editable immutable data; keep the original as the only cutout. */
     fun duplicateMask(index: Int): EditState {
