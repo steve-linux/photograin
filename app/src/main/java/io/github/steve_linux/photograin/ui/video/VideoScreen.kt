@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.steve_linux.photograin.ui.video
 
+import io.github.steve_linux.photograin.ui.editor.CompactSlider
+import io.github.steve_linux.photograin.ui.editor.PANEL_SCREEN_SHARE
+import io.github.steve_linux.photograin.ui.editor.CompactRangeSlider
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.SurfaceTexture
@@ -13,6 +16,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,8 +50,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RangeSlider
-import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -324,7 +326,7 @@ private fun VideoWorkspace(viewModel: VideoViewModel, onClose: () -> Unit) {
                         contentDescription = stringResource(if (playing) R.string.video_pause else R.string.video_play),
                     )
                 }
-                Slider(
+                CompactSlider(
                     value = position.toFloat().coerceIn(0f, state.durationMs.toFloat().coerceAtLeast(1f)),
                     onValueChange = { player.seekTo(it.toLong()); position = it.toLong() },
                     valueRange = 0f..state.durationMs.toFloat().coerceAtLeast(1f),
@@ -339,8 +341,10 @@ private fun VideoWorkspace(viewModel: VideoViewModel, onClose: () -> Unit) {
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-            // The open tool's panel.
-            Box(Modifier.fillMaxWidth()) {
+            // The open tool's panel: at most the same share of the screen as in the photo editor,
+            // scrolling past that, so the video keeps most of the screen.
+            val maxPanel = (LocalConfiguration.current.screenHeightDp * PANEL_SCREEN_SHARE).dp
+            Box(Modifier.fillMaxWidth().heightIn(max = maxPanel)) {
                 ToolPanel(viewModel, state, player::seekTo, onPlayKept = ::playKept, onExport = ::startExport, canExport = canExport)
             }
 
@@ -446,7 +450,6 @@ private fun ToolPanel(
                 onChangeFinished = {},
                 onReset = viewModel::resetParam,
                 parameterIds = Params.forGroup(group).map { it.id }.filter { it in VideoAdjustments.parameterIds }.toSet(),
-                describe = true,
             )
         }
     }
@@ -468,11 +471,11 @@ private fun TrimPanel(
     var dragging by remember { mutableStateOf<ClosedFloatingPointRange<Float>?>(null) }
     var lastStart by remember { mutableFloatStateOf(range.first.toFloat()) }
     Column(
-        Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(rememberScrollState())
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         Text(stringResource(R.string.video_trim), style = MaterialTheme.typography.titleSmall)
-        RangeSlider(
+        CompactRangeSlider(
             value = dragging ?: (range.first.toFloat()..range.last.toFloat()),
             onValueChange = { value ->
                 dragging = value

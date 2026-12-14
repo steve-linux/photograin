@@ -17,7 +17,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -197,7 +196,7 @@ fun ExportOptionsEditor(
                 stringResource(R.string.export_quality, quality.toInt())
             }
             Text(label, style = MaterialTheme.typography.labelLarge)
-            Slider(value = quality, onValueChange = { onChange(options.copy(quality = it.toInt())) }, valueRange = 50f..100f)
+            CompactSlider(value = quality, onValueChange = { onChange(options.copy(quality = it.toInt())) }, valueRange = 50f..100f)
         }
         Spacer(Modifier.height(8.dp))
         Text(stringResource(R.string.export_size), style = MaterialTheme.typography.labelLarge)
@@ -399,12 +398,12 @@ private fun SignatureEditor(signature: Signature?, onChange: (Signature?) -> Uni
         }
     }
     Text(stringResource(R.string.signature_size), style = MaterialTheme.typography.labelMedium)
-    Slider(value = signature.size, onValueChange = { onChange(signature.copy(size = it)) }, valueRange = 0f..0.6f)
+    CompactSlider(value = signature.size, onValueChange = { onChange(signature.copy(size = it)) }, valueRange = 0f..0.6f)
     Text(
         stringResource(R.string.signature_opacity, (signature.opacity * 100).roundToInt()),
         style = MaterialTheme.typography.labelMedium,
     )
-    Slider(value = signature.opacity, onValueChange = { onChange(signature.copy(opacity = it)) }, valueRange = 0.1f..1f)
+    CompactSlider(value = signature.opacity, onValueChange = { onChange(signature.copy(opacity = it)) }, valueRange = 0.1f..1f)
 }
 
 @OptIn(ExperimentalLayoutApi::class)

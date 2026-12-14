@@ -962,8 +962,8 @@ private class CreateImageDocument : ActivityResultContract<Pair<String, String>,
     override fun parseResult(resultCode: Int, intent: Intent?): Uri? = intent?.data
 }
 
-/** The most of the screen's height the open panel takes when the phone is upright. */
-private const val PANEL_SCREEN_SHARE = 0.42f
+/** The most of the screen's height a tool panel takes, upright, in the photo and video editors. */
+internal const val PANEL_SCREEN_SHARE = 0.42f
 
 /** Width of the tool column beside the photo when the phone is held sideways. */
 private val SIDE_PANEL_WIDTH = 340.dp
