@@ -11,6 +11,8 @@ import androidx.lifecycle.viewModelScope
 import io.github.steve_linux.photograin.data.AiDenoiser
 import io.github.steve_linux.photograin.data.Backdrops
 import io.github.steve_linux.photograin.data.ExportDestination
+import io.github.steve_linux.photograin.data.Metadata
+import io.github.steve_linux.photograin.model.NameFields
 import io.github.steve_linux.photograin.data.ExportOptions
 import io.github.steve_linux.photograin.data.ExportWriter
 import io.github.steve_linux.photograin.data.ImageLoader
@@ -42,6 +44,7 @@ import io.github.steve_linux.photograin.model.AutoLight
 import io.github.steve_linux.photograin.model.AutoWhiteBalance
 import io.github.steve_linux.photograin.model.CropRect
 import io.github.steve_linux.photograin.model.CropSamples
+import io.github.steve_linux.photograin.model.Blemishes
 import io.github.steve_linux.photograin.model.Distractions
 import io.github.steve_linux.photograin.model.CubeLut
 import io.github.steve_linux.photograin.model.Curves
@@ -91,6 +94,7 @@ import io.github.steve_linux.photograin.model.Suggestion
 import io.github.steve_linux.photograin.model.PxSize
 import io.github.steve_linux.photograin.model.Removal
 import io.github.steve_linux.photograin.model.Retouch
+import io.github.steve_linux.photograin.model.SceneRegion
 import io.github.steve_linux.photograin.model.RetouchSpot
 import io.github.steve_linux.photograin.model.RetouchType
 import io.github.steve_linux.photograin.model.ToolGroup
@@ -126,12 +130,13 @@ enum class Message {
     EXPORTED, EXPORTED_TO_PICTURES, EXPORTED_TO_DOWNLOADS, EXPORT_FAILED, LOAD_FAILED, ADJUSTMENTS_COPIED, ADJUSTMENTS_PASTED, OUT_OF_MEMORY,
     LUT_IMPORTED, LUT_INVALID, LUT_MISSING, PRESET_SAVED, PRESET_FAILED, HORIZON_NOT_FOUND, GUIDES_UNUSABLE, SUBJECT_FAILED, SKY_NOT_FOUND, SKY_FAILED,
     REGION_NOT_FOUND, REGION_FAILED, MASKS_PACK_MISSING, MASKS_FULL, PRESET_MASK_ADDED, DEPTH_PACK_MISSING, DEPTH_FAILED,
-    REMOVE_FAILED, PEOPLE_NOT_FOUND, DUST_NOT_FOUND, DISTRACTIONS_FAILED, DENOISE_FAILED, DENOISE_MEMORY, AUTO_LIGHT_UNAVAILABLE, HSL_COLOR_NOT_FOUND, AUTO_WB_UNAVAILABLE, BACKDROP_FAILED,
+    REMOVE_FAILED, PEOPLE_NOT_FOUND, DUST_NOT_FOUND, SKIN_NOT_FOUND, BLEMISHES_NOT_FOUND, DISTRACTIONS_FAILED, DENOISE_FAILED, DENOISE_MEMORY, AUTO_LIGHT_UNAVAILABLE, HSL_COLOR_NOT_FOUND, AUTO_WB_UNAVAILABLE, BACKDROP_FAILED,
     UPRIGHT_NOT_FOUND, UPRIGHT_TOO_STRONG, UPRIGHT_ALREADY_STRAIGHT,
+    XMP_IMPORTED, XMP_IMPORTED_PARTIAL, XMP_INVALID,
 }
 
 /** The kinds of distraction found by themselves for removal. */
-enum class Distraction { PEOPLE, DUST }
+enum class Distraction { PEOPLE, DUST, BLEMISHES }
 
 /** What gestures on the photo move after a cut-out. */
 enum class PlaceTarget { SUBJECT, BACKGROUND }
@@ -229,7 +234,7 @@ data class EditorUiState(
     val spotSensitivity: Float = 0.5f,
     /** The spot view of the retouched preview, once computed. */
     val spotView: Bitmap? = null,
-    /** In the Effects tab: 0 effects, 1 frame, 2 text, 3 shapes, 4 vignette, 5 grain. */
+    /** In the Effects tab: 0 effects, 1 frame, 2 text, 3 shapes, 4 vignette, 5 grain, 6 glow. */
     val effectsMode: Int = 0,
     /** The text being edited, by index in [EditState.texts]. */
     val selectedText: Int? = null,
@@ -816,6 +821,45 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                 _state.update { it.copy(message = Message.PRESET_FAILED) }
             }
         }
+    }
+
+    /**
+     * Converts the Lightroom presets at [uris] (.xmp or .lrtemplate) into user presets. A
+     * single preset is also applied to the photo, as an imported LUT is.
+     */
+    fun importLightroomPresets(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        viewModelScope.launch {
+            val results = withContext(saveDispatcher) {
+                uris.mapNotNull { uri ->
+                    try {
+                        library.importLightroomPreset(uri)
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Cannot import Lightroom preset $uri", e)
+                        null
+                    }
+                }
+            }
+            val presets = withContext(saveDispatcher) { library.userPresets() }
+            val partial = results.size < uris.size || results.any { it.second.skipped.isNotEmpty() }
+            _state.update {
+                it.copy(
+                    userPresets = presets,
+                    message = when {
+                        results.isEmpty() -> Message.XMP_INVALID
+                        partial -> Message.XMP_IMPORTED_PARTIAL
+                        else -> Message.XMP_IMPORTED
+                    },
+                )
+            }
+            results.singleOrNull()?.let { (preset, _) -> if (uris.size == 1) applyImported(preset) }
+        }
+    }
+
+    private fun applyImported(preset: Preset) {
+        if (_state.value.image == null) return
+        updateLive { preset.applyTo(it, preset.name) }
+        commit()
     }
 
     /** Imports the .cube file at [uri] and applies it to the photo. */
@@ -1497,6 +1541,80 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             if (_state.value.image !== image) return@launch
             if (spots.isEmpty()) {
                 _state.update { it.copy(message = Message.DUST_NOT_FOUND) }
+                return@launch
+            }
+            updateLive { it.copy(retouch = (it.retouch + spots).take(Retouch.MAX_SPOTS)) }
+            commit()
+        }
+    }
+
+    /**
+     * Finds blemishes (spots, pimples, small dark marks) on the skin of the people in the photo
+     * and heals each with nearby skin: the people model of the masks pack finds the face and body
+     * skin, the face landmarks the eyes, brows and lips to stay away from, and [Blemishes.find]
+     * looks on the retouched preview, as faint as [EditorUiState.spotSensitivity] allows. Each
+     * blemish is its own healing spot, so one to keep (a beauty mark) can be deleted.
+     */
+    fun removeBlemishes() {
+        val s = _state.value
+        val image = s.image ?: return
+        if (s.findingDistractions != null) return
+        val room = Retouch.MAX_SPOTS - s.edit.retouch.size
+        if (room <= 0) return
+        val bitmap = s.retouchedPreview ?: s.basePreview ?: image.preview
+        val sensitivity = s.spotSensitivity
+        _state.update { it.copy(findingDistractions = Distraction.BLEMISHES, selectedSpot = null) }
+        viewModelScope.launch {
+            val found = withContext(Dispatchers.Default) {
+                runCatching {
+                    val regions = setOf(
+                        SceneRegion.FACE_SKIN, SceneRegion.BODY_SKIN, SceneRegion.EYES, SceneRegion.EYEBROWS, SceneRegion.LIPS,
+                    )
+                    val masks = SceneSegmenter.segment(getApplication(), image.preview, image.base, regions)
+                    // Blemishes are a few pixels wide even on a smaller copy, and it keeps the work light.
+                    val scale = minOf(1.0, BLEMISH_LONG_EDGE / maxOf(bitmap.width, bitmap.height).toDouble())
+                    val w = maxOf(1, (bitmap.width * scale).roundToInt())
+                    val h = maxOf(1, (bitmap.height * scale).roundToInt())
+                    val small = if (scale < 1.0) Bitmap.createScaledBitmap(bitmap, w, h, true) else bitmap
+                    val pixels = IntArray(w * h)
+                    try {
+                        small.getPixels(pixels, 0, w, 0, 0, w, h)
+                    } finally {
+                        if (small !== bitmap) small.recycle()
+                    }
+                    fun mask(region: SceneRegion) = masks[region]?.resizedTo(w, h)?.data
+                    val features = listOfNotNull(mask(SceneRegion.EYES), mask(SceneRegion.EYEBROWS), mask(SceneRegion.LIPS))
+                    val grow = (maxOf(w, h) * Blemishes.FEATURE_MARGIN).roundToInt()
+                    val skin = Blemishes.skin(mask(SceneRegion.FACE_SKIN), mask(SceneRegion.BODY_SKIN), features, w, h, grow)
+                    if (skin.none { (it.toInt() and 0xFF) >= Blemishes.SKIN }) return@runCatching null
+                    val existing = s.edit.retouch
+                    val long = maxOf(w, h).toDouble()
+                    Blemishes.find(pixels, skin, w, h, sensitivity, room)
+                        .filter { speck -> existing.none { covers(it, speck.x, speck.y, w, h) } }
+                        .map { speck ->
+                            val r = speck.radius * long
+                            val (sx, sy) = Retouch.findSource(
+                                w, h, speck.x * w.toDouble(), speck.y * h.toDouble(), r, true,
+                                accept = { x, y -> Blemishes.onSkin(skin, w, h, x, y, r) },
+                            ) { px, py -> rgbAt(pixels[py * w + px]) }
+                            RetouchSpot(RetouchType.HEAL, speck.x, speck.y, (sx / w).toFloat(), (sy / h).toFloat(), speck.radius)
+                        }
+                }.onFailure { if (it !is SceneSegmenter.MissingPack) Log.e(TAG, "Cannot find blemishes", it) }
+            }
+            _state.update { it.copy(findingDistractions = null) }
+            if (_state.value.image !== image) return@launch
+            if (found.isFailure) {
+                val missing = found.exceptionOrNull() is SceneSegmenter.MissingPack
+                _state.update { it.copy(message = if (missing) Message.MASKS_PACK_MISSING else Message.DISTRACTIONS_FAILED) }
+                return@launch
+            }
+            val spots = found.getOrNull()
+            if (spots == null) {
+                _state.update { it.copy(message = Message.SKIN_NOT_FOUND) }
+                return@launch
+            }
+            if (spots.isEmpty()) {
+                _state.update { it.copy(message = Message.BLEMISHES_NOT_FOUND) }
                 return@launch
             }
             updateLive { it.copy(retouch = (it.retouch + spots).take(Retouch.MAX_SPOTS)) }
@@ -2295,10 +2413,22 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     fun export(options: ExportOptions) {
         val image = _state.value.image ?: return
         val current = settings.value
-        val name = ExportDestination.fileName(image.displayName, current.naming, options.format)
-            .let { n -> if (_state.value.version == 1) n else n.substringBeforeLast('.') + "_v${_state.value.version}." + n.substringAfterLast('.') }
+        val version = _state.value.version
+        val size = exportSize(options)
         viewModelScope.launch {
-            val uri = withContext(Dispatchers.IO) { ExportDestination.create(getApplication(), current, name, options.format) }
+            val app = getApplication<Application>()
+            val (name, uri) = withContext(Dispatchers.IO) {
+                val fields = NameFields(
+                    image.displayName,
+                    taken = Metadata.takenDate(app, image.uri),
+                    title = options.iptc.title,
+                    width = size?.width ?: 0,
+                    height = size?.height ?: 0,
+                )
+                val fileName = ExportDestination.fileName(image.displayName, current.naming, options, fields)
+                    .let { n -> if (version == 1) n else n.substringBeforeLast('.') + "_v$version." + n.substringAfterLast('.') }
+                fileName to ExportDestination.create(app, current, fileName, options.format)
+            }
             if (uri == null) {
                 _state.update { it.copy(askDestination = SaveRequest(options, name)) }
             } else {
@@ -2397,6 +2527,9 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         const val TAG = "EditorViewModel"
         const val DENOISE_BLEND_DELAY_MS = 80L
         const val SPOT_VIEW_DELAY_MS = 120L
+
+        /** Blemishes are looked for on the retouched preview made at most this large. */
+        const val BLEMISH_LONG_EDGE = 1600.0
 
         /** Least distance between lasso points, source-normalized. */
         const val LASSO_STEP = 0.002f

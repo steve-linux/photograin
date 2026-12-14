@@ -68,6 +68,54 @@ object ShaderParams {
         return tileMarginPx(longEdgePx) + ceil(radius * 1.25).toInt() + 2
     }
 
+    /**
+     * Extra pixels around a tile for [masks] and for the glow of [adjustments]: the glow's blur
+     * reaches three and a half sigmas, plus the mipmap filter it starts from. Without glow,
+     * the margin for the masks alone.
+     */
+    fun tileMarginPx(longEdgePx: Int, masks: List<LocalAdjustment>, adjustments: Adjustments): Int {
+        val base = tileMarginPx(longEdgePx, masks)
+        val glow = glow(adjustments) ?: return base
+        val sigma = glow.sigmaPx(longEdgePx)
+        return max(base, ceil(3.5 * sigma).toInt() + 2 * glowDownsample(sigma) + 4)
+    }
+
+    /** Glow sigma, as a fraction of the output long edge, at size 0 and at size 1. */
+    const val GLOW_SIGMA_MIN = 0.004
+    const val GLOW_SIGMA_MAX = 0.04
+
+    /**
+     * What the glow's blur depends on: how far it spreads ([sigmaFraction] of the output long
+     * edge) and from which brightness the photo starts to glow ([threshold], 0..1).
+     */
+    data class Glow(val sigmaFraction: Double, val threshold: Float) {
+        fun sigmaPx(longEdgePx: Int): Double = max(1.0, sigmaFraction * longEdgePx)
+    }
+
+    /** The glow's blur for [a], or null when the glow is off. */
+    fun glow(a: Adjustments): Glow? {
+        if (a.glow <= 0f) return null
+        val size = a.glowSize.coerceIn(0f, 1f).toDouble()
+        // Even steps of the slider feel even: each one multiplies the reach.
+        val sigma = GLOW_SIGMA_MIN * (GLOW_SIGMA_MAX / GLOW_SIGMA_MIN).pow(size)
+        return Glow(sigma, a.glowThreshold.coerceIn(0f, 1f))
+    }
+
+    /**
+     * Brightness window, in display-referred luminance, over which a pixel starts to glow:
+     * (lower edge, width). Threshold 0 lets every tone glow, 1 only the near-white ones.
+     */
+    fun glowKnee(threshold: Float): FloatArray {
+        val lower = 0.85f * threshold.coerceIn(0f, 1f)
+        return floatArrayOf(lower, 0.15f)
+    }
+
+    /**
+     * Downsampling of the glow's blur: as for the local blur, but at least 2, since it starts
+     * from a half-size copy of the photo's bright parts.
+     */
+    fun glowDownsample(sigmaPx: Double): Int = max(2, blurDownsample(sigmaPx))
+
     /** Largest lens blur radius, as a fraction of the output long edge (see [LocalAdjustment.blur]). */
     const val LENS_BLUR_FRACTION = 0.035
 

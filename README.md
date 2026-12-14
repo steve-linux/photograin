@@ -21,6 +21,14 @@ Editor fotografico non distruttivo per Android, libero (GPL-3.0-or-later) e pens
   Photograin; anche un LUT `.cube` importato può fare da profilo.
 - **Stili**: preset pronti (Vivace, Caldo, Freddo, Morbido, Pellicola, B/N…) e preset personali
   salvabili; importazione di LUT `.cube` (3D e 1D) applicati sulla GPU con intensità regolabile.
+- **Preset di Lightroom**: «Importa preset Lightroom» in Stili legge i file `.xmp` (Lightroom Classic
+  7.3+, Lightroom, Camera Raw) e i vecchi `.lrtemplate`, anche più di uno alla volta, con un lettore
+  scritto da zero (nessun codice Adobe). Luce, presenza, colore, mixer HSL, B/N, color grading, curve
+  (punti e parametrica), dettaglio, vignettatura e grana sono convertiti in modo approssimato; maschere,
+  profili, bilanciamento in kelvin e correzioni dell'obiettivo sono esclusi e segnalati.
+- **File XMP accanto alle foto**: in Informazioni foto, «File XMP» legge valutazione, scarto e parole
+  chiave (anche gerarchiche di Lightroom) da un `.xmp` scelto, e li salva in un `.xmp` con il nome
+  della foto, che Lightroom, darktable e digiKam leggono.
 - **Preset adattivi**: agiscono solo su ciò che l'IA trova in ogni foto — soggetto (Soggetto in risalto,
   Illumina il soggetto…), cielo (Cielo blu intenso, Cielo drammatico, Tramonto dorato), sfondo (sfocato,
   scuro, attenuato, in B/N), persone (pelle levigata, occhi luminosi, denti più bianchi… col pacchetto
@@ -62,6 +70,9 @@ Editor fotografico non distruttivo per Android, libero (GPL-3.0-or-later) e pens
 - **Ingrandimento** 2× o 4× all'esportazione, con interpolazione bicubica oppure con l'IA
   ([Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) eseguito da ncnn, sulla GPU con Vulkan
   quando c'è): il modello è incluso nell'app, nessuna connessione. Provenienza in [docs/MODELS.md](docs/MODELS.md).
+- **Preset di esportazione** salvabili (es. «Web 2048 + firma») con metadati **IPTC/XMP** (titolo,
+  didascalia, autore, copyright, parole chiave), **nitidezza in uscita** per schermo, carta opaca o lucida,
+  **firma** sulla foto e **nomi file da modello** (`{name}`, `{date}`, `{taken}`, `{seq}`…).
 - **Maschera cielo automatica con IA (beta)**: modello U²-Net-p dedicato al cielo, incluso e offline,
   con rifinitura tramite pennello/gomma, inversione e intervalli colore/luminosità. Su scene
   difficili controlla e correggi i bordi. Dettagli in [docs/SKY_SELECTION.md](docs/SKY_SELECTION.md).
@@ -110,8 +121,9 @@ Editor fotografico non distruttivo per Android, libero (GPL-3.0-or-later) e pens
   all'esportazione. Nessuna connessione.
 - **Rimozione distrazioni**: nel Ritocco, "Rimuovi persone" trova da sola le persone sullo sfondo
   (con il pacchetto Maschere IA) e le toglie lasciando il soggetto; "Rimuovi polvere" corregge i
-  granelli di polvere del sensore sulle zone uniformi, e "Visualizza macchie" mostra la foto in
-  bianco e nero per scovare quelli rimasti. Vedi [docs/DISTRACTIONS.md](docs/DISTRACTIONS.md).
+  granelli di polvere del sensore sulle zone uniformi, "Rimuovi imperfezioni" corregge brufoli e
+  macchioline sulla pelle delle persone (con il pacchetto Maschere IA), e "Visualizza macchie"
+  mostra la foto in bianco e nero per scovare quelli rimasti. Vedi [docs/DISTRACTIONS.md](docs/DISTRACTIONS.md).
 - **Unione HDR**: dalla schermata iniziale scegli 2-9 scatti della stessa scena fatti a esposizioni
   diverse (bracketing, anche RAW); vengono allineati se fatti a mano libera, uniti con la fusione
   di esposizioni di Mertens e ripuliti dai "fantasmi" di ciò che si è mosso. Il risultato si

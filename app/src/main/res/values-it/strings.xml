@@ -59,6 +59,9 @@
     <string name="param_grain">Grana</string>
     <string name="param_grain_size">Dimensione grana</string>
     <string name="param_grain_roughness">Ruvidità</string>
+    <string name="param_glow">Bagliore</string>
+    <string name="param_glow_size">Dimensione bagliore</string>
+    <string name="param_glow_threshold">Soglia bagliore</string>
 
     <string name="straighten">Raddrizza</string>
     <string name="rotate">Ruota di 90°</string>
@@ -286,7 +289,7 @@
     <string name="guide_copy_title">Stesse modifiche su più foto</string>
     <string name="guide_copy_body">Dal menu dell\'editor scegli quali gruppi di regolazioni copiare, poi incollali su un\'altra foto. Per molte foto insieme tocca «In serie» nella schermata iniziale: applichi le regolazioni copiate o un preset e, se vuoi, le esporti tutte in una volta.</string>
     <string name="guide_export_title">Salva la foto</string>
-    <string name="guide_export_body">Tocca {icon} per salvare una copia. Scegli formato, qualità e dimensione (TIFF conserva 16 bit per colore): puoi anche ingrandire la foto 2× o 4×, con l\'IA per recuperare i dettagli. Il profilo colore sRGB va bene per condividere; Display P3 e Adobe RGB conservano più colori per la stampa. Sotto i dati di scatto scegli cosa accompagna la foto: data, fotocamera, impostazioni, autore, posizione (esclusa di base). Informazioni foto, nel menu ⋮ in alto, mostra cosa contiene l\'originale.</string>
+    <string name="guide_export_body">Tocca {icon} per salvare una copia. Scegli formato, qualità e dimensione (TIFF conserva 16 bit per colore): puoi anche ingrandire la foto 2× o 4×, con l\'IA per recuperare i dettagli. Il profilo colore sRGB va bene per condividere; Display P3 e Adobe RGB conservano più colori per la stampa. Sotto i dati di scatto scegli cosa accompagna la foto: data, fotocamera, impostazioni, autore, posizione (esclusa di base). Informazioni foto, nel menu ⋮ in alto, mostra cosa contiene l\'originale. I preset salvano tutta la configurazione, come «Web 2048 + firma»: nitidezza in uscita per schermo o carta, titolo, didascalia, autore e copyright IPTC, una firma sulla foto e un modello per il nome del file.</string>
     <string name="guide_settings_title">Impostazioni</string>
     <string name="guide_settings_body">Con {icon} scegli dove salvare (per iniziare in Immagini/Photograin), come chiamare i file, il formato predefinito, se togliere la posizione GPS e il tema chiaro o scuro. In Modelli IA puoi importare modelli più grandi, come uno scontorno più preciso, scaricati a parte col browser.</string>
     <string name="tool_local">Ritocco</string>
@@ -326,13 +329,15 @@
     <string name="retouch_removing">Rimozione in corso…</string>
     <string name="distractions_people">Rimuovi persone</string>
     <string name="distractions_dust">Rimuovi polvere</string>
+    <string name="distractions_blemishes">Rimuovi imperfezioni</string>
     <string name="distractions_show_spots">Visualizza macchie</string>
     <string name="distractions_sensitivity">Sensibilità</string>
     <string name="distractions_finding_people">Ricerca delle persone…</string>
     <string name="distractions_finding_dust">Ricerca della polvere…</string>
+    <string name="distractions_finding_blemishes">Ricerca delle imperfezioni…</string>
     <string name="retouch_hint_red_eye">Tocca ogni pupilla rossa: il cerchio si adatta al rosso e lo scurisce. Se resta del rosso sul bordo, allarga il cerchio con Dimensione pennello.</string>
     <string name="guide_heal_title">Togliere i difetti</string>
-    <string name="guide_heal_body">In Ritocco scegli Correggi e tocca quello che vuoi togliere: una macchia, un granello di polvere, un filo. Photograin lo copre con una zona vicina simile. Trascina il cerchio tratteggiato per scegliere un\'altra zona, e usa Clona per una copia esatta. Occhi rossi scurisce le pupille rosse del flash con un tocco ciascuna. Per cose più grandi, come una persona o un cartello, scegli Rimuovi e dipingici sopra: l\'IA riempie la zona. Rimuovi persone lo fa da sola per le persone sullo sfondo, lasciando il soggetto; elimina una rimozione per tenere qualcuno. Rimuovi polvere corregge i granelli di polvere del sensore sulle zone uniformi come il cielo, e Visualizza macchie mostra la foto in bianco e nero, così la polvere rimasta salta all\'occhio.</string>
+    <string name="guide_heal_body">In Ritocco scegli Correggi e tocca quello che vuoi togliere: una macchia, un granello di polvere, un filo. Photograin lo copre con una zona vicina simile. Trascina il cerchio tratteggiato per scegliere un\'altra zona, e usa Clona per una copia esatta. Occhi rossi scurisce le pupille rosse del flash con un tocco ciascuna. Per cose più grandi, come una persona o un cartello, scegli Rimuovi e dipingici sopra: l\'IA riempie la zona. Rimuovi persone lo fa da sola per le persone sullo sfondo, lasciando il soggetto; elimina una rimozione per tenere qualcuno. Rimuovi polvere corregge i granelli di polvere del sensore sulle zone uniformi come il cielo, e Visualizza macchie mostra la foto in bianco e nero, così la polvere rimasta salta all\'occhio. Rimuovi imperfezioni corregge brufoli e macchioline sulla pelle delle persone, lontano da occhi, sopracciglia e labbra (serve il pacchetto Maschere IA); elimina una correzione per tenere un neo.</string>
     <string name="perspective_vertical">Prospettiva verticale</string>
     <string name="perspective_horizontal">Prospettiva orizzontale</string>
     <string name="straighten_auto">Raddrizza automaticamente</string>
@@ -411,6 +416,8 @@
     <string name="msg_remove_failed">Impossibile rimuovere l\'oggetto</string>
     <string name="msg_people_not_found">Nessuna persona da rimuovere: il soggetto resta, e chi è già stato rimosso viene saltato</string>
     <string name="msg_dust_not_found">Nessuna polvere trovata. Prova una sensibilità più alta con Visualizza macchie</string>
+    <string name="msg_skin_not_found">Nessuna pelle trovata: Rimuovi imperfezioni lavora sulle persone della foto</string>
+    <string name="msg_blemishes_not_found">Nessuna imperfezione trovata. Prova una sensibilità più alta con Visualizza macchie</string>
     <string name="msg_distractions_failed">Impossibile cercare le distrazioni</string>
     <string name="msg_denoise_failed">Impossibile ridurre il rumore con l\'IA</string>
     <string name="msg_denoise_memory">Memoria libera insufficiente per la riduzione rumore con l\'IA: chiudi altre app e riprova</string>
@@ -509,6 +516,9 @@
     <string name="help_param_grain">Aggiunge una grana da pellicola per un aspetto analogico.</string>
     <string name="help_param_grain_size">Decide quanto sono grandi i granelli: piccoli come una pellicola fine, grandi per un effetto vintage grezzo.</string>
     <string name="help_param_grain_roughness">Decide quanto è regolare la grana: bassa è uniforme e morbida, alta è irregolare e aspra come una pellicola tirata.</string>
+    <string name="help_param_glow">Aggiunge un alone morbido di luce attorno alle parti chiare della foto, come un filtro diffusore.</string>
+    <string name="help_param_glow_size">Decide quanto si allarga il bagliore: basso è un alone stretto attorno alle luci, alto un chiarore ampio e sognante.</string>
+    <string name="help_param_glow_threshold">Decide quali toni brillano: bassa fa risplendere piano tutta la foto, alta limita il bagliore alle luci più forti.</string>
     <string name="help_param_moire">Toglie le strisce e gli anelli color arcobaleno che i motivi fini, come tessuti, schermi o tegole, possono lasciare nella foto. In una maschera agisce solo lì; sotto lo 0 risparmia quella zona.</string>
     <string name="help_frame_width">Quanto è spessa la cornice attorno alla foto.</string>
     <string name="help_text_size">Quanto è grande il testo selezionato.</string>
@@ -527,7 +537,7 @@
     <string name="help_range_tolerance">Quanto un colore deve somigliare a quello scelto per essere incluso.</string>
     <string name="help_look_amount">Quanto forte viene applicato lo stile o la LUT scelta, da niente a pieno.</string>
     <string name="help_retouch_opacity">Quanto la correzione copre ciò che c\'è sotto.</string>
-    <string name="help_distractions_sensitivity">Quanto può essere tenue una macchia perché Visualizza macchie la mostri e Rimuovi polvere la trovi. Più alta ne trova di più, ma può scambiare una trama per polvere.</string>
+    <string name="help_distractions_sensitivity">Quanto può essere tenue una macchia perché Visualizza macchie la mostri e Rimuovi polvere o Rimuovi imperfezioni la trovino. Più alta ne trova di più, ma può scambiare una trama per polvere o i pori per imperfezioni.</string>
     <string name="help_straighten">Ruota la foto di poco per mettere dritto un orizzonte storto.</string>
     <string name="help_perspective_vertical">Raddrizza le linee che convergono, come i palazzi fotografati dal basso.</string>
     <string name="help_perspective_horizontal">Corregge una foto scattata di sbieco, così la facciata torna dritta.</string>
@@ -635,6 +645,17 @@
     <string name="preset_copy_name">Copia di %1$s</string>
     <string name="preset_delete_hint">Eliminare questo preset salvato? Le modifiche già applicate alle foto resteranno invariate.</string>
     <string name="msg_preset_failed">Impossibile salvare la raccolta dei preset. I preset esistenti sono stati conservati.</string>
+    <string name="look_import_lightroom">Importa preset Lightroom</string>
+    <string name="msg_xmp_imported">Preset di Lightroom importato. I valori sono convertiti nel modo più fedele che Photograin consente.</string>
+    <string name="msg_xmp_imported_partial">Preset di Lightroom importato in parte: maschere, profili, bilanciamento del bianco in kelvin e correzioni dell\'obiettivo non hanno un equivalente e sono stati esclusi.</string>
+    <string name="msg_xmp_invalid">Questo file non è un preset di Lightroom (.xmp o .lrtemplate).</string>
+    <string name="xmp_sidecar">File XMP</string>
+    <string name="xmp_sidecar_open">Leggi</string>
+    <string name="xmp_sidecar_save">Salva</string>
+    <string name="xmp_sidecar_read">Valutazione, scarto e parole chiave letti dal file XMP.</string>
+    <string name="xmp_sidecar_saved">File XMP salvato. Tienilo accanto alla foto, con lo stesso nome, perché Lightroom o darktable lo leggano.</string>
+    <string name="xmp_sidecar_invalid">Questo file non è un file XMP.</string>
+    <string name="xmp_sidecar_failed">Impossibile salvare il file XMP.</string>
     <!-- Unione HDR -->
     <string name="home_hdr">Unisci HDR</string>
     <string name="hdr_title">Unione HDR (%1$d)</string>
@@ -987,4 +1008,43 @@
     <string name="auto_short">Auto</string>
     <string name="panel_hide">Nascondi il pannello</string>
     <string name="panel_show">Mostra il pannello</string>
+    <!-- Preset di esportazione, IPTC, nitidezza in uscita, firma e modelli di nome file -->
+    <string name="export_presets">Preset</string>
+    <string name="export_preset_save">Salva come preset</string>
+    <string name="export_preset_delete">Elimina «%1$s»</string>
+    <string name="export_preset_name">Nome del preset</string>
+    <string name="export_preset_web">Web 2048</string>
+    <string name="export_preset_social">Social 1080</string>
+    <string name="export_preset_print">Stampa</string>
+    <string name="export_preset_signature">firma</string>
+    <string name="export_sharpening">Nitidezza in uscita</string>
+    <string name="sharpen_none">Nessuna</string>
+    <string name="sharpen_screen">Schermo</string>
+    <string name="sharpen_matte">Carta opaca</string>
+    <string name="sharpen_glossy">Carta lucida</string>
+    <string name="sharpen_low">Bassa</string>
+    <string name="sharpen_standard">Standard</string>
+    <string name="sharpen_high">Alta</string>
+    <string name="export_sharpening_hint">Applicata alla dimensione finale, per recuperare il dettaglio perso quando la foto viene rimpicciolita o stampata.</string>
+    <string name="export_iptc">Informazioni (IPTC)</string>
+    <string name="iptc_title">Titolo</string>
+    <string name="iptc_caption">Didascalia</string>
+    <string name="iptc_creator">Autore</string>
+    <string name="iptc_copyright">Copyright</string>
+    <string name="iptc_keywords">Parole chiave, separate da virgole</string>
+    <string name="export_iptc_hint">Scritte come IPTC e XMP, lette da Lightroom, darktable, agenzie e siti di fotografia. {year} e {creator} vengono compilati, come in «© {year} {creator}».</string>
+    <string name="export_signature">Firma sulla foto</string>
+    <string name="signature_text">Testo</string>
+    <string name="signature_bottom_right">In basso a destra</string>
+    <string name="signature_bottom_left">In basso a sinistra</string>
+    <string name="signature_bottom_center">In basso al centro</string>
+    <string name="signature_top_right">In alto a destra</string>
+    <string name="signature_top_left">In alto a sinistra</string>
+    <string name="signature_tiled">Ripetuta</string>
+    <string name="signature_size">Dimensione</string>
+    <string name="signature_opacity">Opacità: %1$d%%</string>
+    <string name="export_name">Nome del file</string>
+    <string name="export_name_placeholder">Come nelle impostazioni</string>
+    <string name="export_name_preview">Esempio: %1$s</string>
+    <string name="export_name_hint">{name} nome originale, {date} e {time} del salvataggio, {taken} quando è stata scattata, {seq} numero nel lotto, {title}, {size} in pixel.</string>
 </resources>

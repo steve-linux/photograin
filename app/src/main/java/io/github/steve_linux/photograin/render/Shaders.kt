@@ -135,6 +135,45 @@ void main() {
 }
 """
 
+    /**
+     * The bright parts that glow, at half size: each output texel averages a 2x2 block of the
+     * geometry texture after keeping, from each pixel, only the light above the threshold, so a
+     * small bright light still glows rather than being averaged away first. Writes linear light,
+     * or sRGB-encoded values when the target has only 8 bits ([uEncode]).
+     */
+    const val GLOW_BRIGHT = """#version 300 es
+precision highp float;
+uniform sampler2D uTex;
+uniform ivec2 uSize;
+uniform vec2 uKnee;
+uniform vec3 uLuma;
+uniform bool uEncode;
+in vec2 vCoord;
+out vec4 oColor;
+
+vec3 toLinear(vec3 c) {
+    return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
+}
+
+vec3 toSrgb(vec3 c) {
+    return mix(c * 12.92, 1.055 * pow(c, vec3(1.0/2.4)) - 0.055, step(vec3(0.0031308), c));
+}
+
+void main() {
+    ivec2 base = ivec2(floor(gl_FragCoord.xy)) * 2;
+    vec3 acc = vec3(0.0);
+    for (int i = 0; i < 4; i++) {
+        ivec2 p = min(base + ivec2(i & 1, i >> 1), uSize - 1);
+        vec4 c = texelFetch(uTex, p, 0);
+        float w = smoothstep(uKnee.x, uKnee.x + uKnee.y, dot(c.rgb, uLuma));
+        // Areas outside the photo (alpha 0) give no light.
+        acc += toLinear(clamp(c.rgb, 0.0, 1.0)) * w * c.a;
+    }
+    acc *= 0.25;
+    oColor = vec4(uEncode ? toSrgb(acc) : acc, 1.0);
+}
+"""
+
     /** All global adjustments. vCoord is the UV in the geometry texture. */
     const val COLOR = """#version 300 es
 precision highp float;
@@ -145,6 +184,10 @@ uniform sampler2D uGeo;
 // Mip level of uGeo for this pixel, set at the start of main().
 float gGeoLod = 0.0;
 uniform sampler2D uBlur;
+// The blurred bright parts (see GLOW_BRIGHT), their strength, and whether they are sRGB-encoded.
+uniform sampler2D uGlowTex;
+uniform float uGlow;
+uniform bool uGlowEncoded;
 uniform vec2 uGeoTexel;
 // Maps vCoord to the position in the whole output image (0..1): xy + vCoord * zw.
 uniform vec4 uImgMap;
@@ -807,6 +850,16 @@ vec3 process(vec3 s, vec2 pos) {
     vec3 wb = uMaskCount > 0 ? uWb * wbGains(lb.x, lb.y) : uWb;
     c *= wb * gain;
     bl *= wb * gain;
+
+    if (uGlow > 0.0) {
+        // Light spilling from the bright parts, brightened by the same exposure and white
+        // balance as the photo, then screened on in linear light so whites never clip harder.
+        vec3 g = texture(uGlowTex, vCoord).rgb;
+        if (uGlowEncoded) g = toLinear(g);
+        if (uRawWbOn) g = max(uRawWb * g, 0.0);
+        g = clamp(g * wb * gain * (2.0 * uGlow), 0.0, 1.0);
+        c += g * (1.0 - clamp(c, 0.0, 1.0));
+    }
 
     // Shadows and highlights driven by local (blurred) luminance to limit halos.
     float localL = toSrgb(vec3(dot(bl, LUMA))).x;

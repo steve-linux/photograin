@@ -251,7 +251,9 @@ object Retouch {
      * Picks a source for a spot at pixel (cx, cy) of radius [r] in an image read through
      * [pixel] (x, y -> RGB 0..255) of [width] x [height]: among nearby circles that do not
      * overlap the spot, the one whose surroundings look most like the spot's own (brightness
-     * differences are ignored for healing, which corrects them). Returns the source center.
+     * differences are ignored for healing, which corrects them). Only circles [accept] lets
+     * through (by center, in pixels) are candidates, unless it lets none through. Returns the
+     * source center.
      */
     fun findSource(
         width: Int,
@@ -260,8 +262,26 @@ object Retouch {
         cy: Double,
         r: Double,
         ignoreMean: Boolean,
+        accept: ((Double, Double) -> Boolean)? = null,
         pixel: (Int, Int) -> FloatArray,
     ): Pair<Double, Double> {
+        if (accept != null) bestSource(width, height, cx, cy, r, ignoreMean, accept, pixel)?.let { return it }
+        return bestSource(width, height, cx, cy, r, ignoreMean, null, pixel)
+            // Too close to the edges for any candidate: take the side with the most room.
+            ?: ((if (cx < width / 2.0) cx + 2.3 * r else cx - 2.3 * r) to cy)
+    }
+
+    /** The best candidate of [findSource] that [accept] lets through, or null when there is none. */
+    private fun bestSource(
+        width: Int,
+        height: Int,
+        cx: Double,
+        cy: Double,
+        r: Double,
+        ignoreMean: Boolean,
+        accept: ((Double, Double) -> Boolean)?,
+        pixel: (Int, Int) -> FloatArray,
+    ): Pair<Double, Double>? {
         val ring = ringOffsets(r)
         val target = sampleRing(ring, cx, cy, width, height, pixel)
         var best: Pair<Double, Double>? = null
@@ -271,6 +291,7 @@ object Retouch {
             val sx = cx + cos(a) * r * dist
             val sy = cy + sin(a) * r * dist
             if (sx - r < 0 || sy - r < 0 || sx + r > width || sy + r > height) continue
+            if (accept != null && !accept(sx, sy)) continue
             val cand = sampleRing(ring, sx, sy, width, height, pixel)
             // Prefer the nearer circles a little: the light changes less over a short distance.
             val score = difference(target, cand, ignoreMean) * (1 + 0.1 * (dist - 2.3))
@@ -279,8 +300,7 @@ object Retouch {
                 best = sx to sy
             }
         }
-        // Too close to the edges for any candidate: take the side with the most room.
-        return best ?: (if (cx < width / 2.0) cx + 2.3 * r else cx - 2.3 * r) to cy
+        return best
     }
 
     private fun ringOffsets(r: Double): List<Pair<Double, Double>> {

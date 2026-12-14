@@ -50,7 +50,7 @@ class RetouchTest {
         // Stripes on the left half, plain on the right; a spot in the plain half should take plain.
         val size = 200
         val pixel = { x: Int, _: Int -> val v = if (x < 100) (if ((x / 4) % 2 == 0) 0f else 255f) else 128f; floatArrayOf(v, v, v) }
-        val (sx, sy) = Retouch.findSource(size, size, 150.0, 100.0, 10.0, true, pixel)
+        val (sx, sy) = Retouch.findSource(size, size, 150.0, 100.0, 10.0, true, pixel = pixel)
         assertTrue("source $sx,$sy", sx - 10 >= 100)
         assertTrue(abs(sx - 150) + abs(sy - 100) >= 20)
     }

@@ -472,6 +472,7 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                     onDeleteLut = viewModel::deleteLut,
                     onAmount = viewModel::setLookAmount,
                     onAmountFinished = viewModel::commit,
+                    onImportLightroom = viewModel::importLightroomPresets,
                 )
             } else if (state.tool == ToolGroup.EFFECTS) {
                 EffectsModeSelector(state.effectsMode, viewModel::setEffectsMode)
@@ -480,6 +481,7 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                     parameterIds = when (state.effectsMode) {
                         4 -> Params.all.filter { it.id.startsWith("vignette") }.map { it.id }.toSet()
                         5 -> setOf("grain", "grainSize", "grainRoughness")
+                        6 -> setOf("glow", "glowSize", "glowThreshold")
                         else -> setOf("texture", "clarity", "dehaze")
                     },
                     adjustments = state.edit.adjustments,
@@ -524,6 +526,7 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                         sensitivity = state.spotSensitivity,
                         onRemovePeople = viewModel::removePeople,
                         onRemoveDust = viewModel::removeDust,
+                        onRemoveBlemishes = viewModel::removeBlemishes,
                         onShowSpots = viewModel::setShowSpots,
                         onSensitivity = viewModel::setSpotSensitivity,
                         onType = viewModel::setSpotType,
@@ -882,6 +885,9 @@ private fun messageText(m: Message): Int = when (m) {
     Message.LUT_MISSING -> R.string.look_lut_missing
     Message.PRESET_SAVED -> R.string.msg_preset_saved
     Message.PRESET_FAILED -> R.string.msg_preset_failed
+    Message.XMP_IMPORTED -> R.string.msg_xmp_imported
+    Message.XMP_IMPORTED_PARTIAL -> R.string.msg_xmp_imported_partial
+    Message.XMP_INVALID -> R.string.msg_xmp_invalid
     Message.MASKS_FULL -> R.string.msg_masks_full
     Message.PRESET_MASK_ADDED -> R.string.msg_preset_mask_added
     Message.AUTO_WB_UNAVAILABLE -> R.string.msg_auto_wb_unavailable
@@ -903,6 +909,8 @@ private fun messageText(m: Message): Int = when (m) {
     Message.UPRIGHT_ALREADY_STRAIGHT -> R.string.msg_upright_already_straight
     Message.PEOPLE_NOT_FOUND -> R.string.msg_people_not_found
     Message.DUST_NOT_FOUND -> R.string.msg_dust_not_found
+    Message.SKIN_NOT_FOUND -> R.string.msg_skin_not_found
+    Message.BLEMISHES_NOT_FOUND -> R.string.msg_blemishes_not_found
     Message.DISTRACTIONS_FAILED -> R.string.msg_distractions_failed
     Message.DENOISE_FAILED -> R.string.msg_denoise_failed
     Message.DENOISE_MEMORY -> R.string.msg_denoise_memory

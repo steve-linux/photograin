@@ -60,6 +60,9 @@
     <string name="param_grain">Grain</string>
     <string name="param_grain_size">Grain size</string>
     <string name="param_grain_roughness">Roughness</string>
+    <string name="param_glow">Glow</string>
+    <string name="param_glow_size">Glow size</string>
+    <string name="param_glow_threshold">Glow threshold</string>
 
     <string name="straighten">Straighten</string>
     <string name="rotate">Rotate 90°</string>
@@ -300,7 +303,7 @@
     <string name="guide_copy_title">Same edits on many photos</string>
     <string name="guide_copy_body">From the editor menu, choose which adjustment groups to copy, then paste them onto another photo. For many photos at once, tap “Batch” on the home screen: apply the copied adjustments or a preset and, if you like, export them all in one go.</string>
     <string name="guide_export_title">Save the photo</string>
-    <string name="guide_export_body">Tap {icon} to save a copy. Choose format, quality and size (TIFF keeps 16 bits per color): you can also enlarge the photo 2× or 4×, with AI to restore detail. The sRGB color profile is right for sharing; Display P3 and Adobe RGB keep more color for printing. Under the shooting data you choose what goes with the photo: date, camera, settings, author, location (off by default). Photo information in the ⋮ menu shows what the original contains.</string>
+    <string name="guide_export_body">Tap {icon} to save a copy. Choose format, quality and size (TIFF keeps 16 bits per color): you can also enlarge the photo 2× or 4×, with AI to restore detail. The sRGB color profile is right for sharing; Display P3 and Adobe RGB keep more color for printing. Under the shooting data you choose what goes with the photo: date, camera, settings, author, location (off by default). Photo information in the ⋮ menu shows what the original contains. Presets save the whole setup, such as “Web 2048 + signature”: output sharpening for screen or paper, IPTC title, caption, author and copyright, a signature on the photo and a file name template.</string>
     <string name="guide_settings_title">Settings</string>
     <string name="guide_settings_body">With {icon} you choose where to save (Pictures/Photograin to begin with), how files are named, the default format, whether to remove the GPS location, and a light or dark theme. Under AI models you can import larger models, such as a more precise cutout, downloaded separately with the browser.</string>
     <string name="tool_local">Retouch</string>
@@ -340,13 +343,15 @@
     <string name="retouch_removing">Removing…</string>
     <string name="distractions_people">Remove people</string>
     <string name="distractions_dust">Remove dust</string>
+    <string name="distractions_blemishes">Remove blemishes</string>
     <string name="distractions_show_spots">Visualize spots</string>
     <string name="distractions_sensitivity">Sensitivity</string>
     <string name="distractions_finding_people">Looking for people…</string>
     <string name="distractions_finding_dust">Looking for dust…</string>
+    <string name="distractions_finding_blemishes">Looking for blemishes…</string>
     <string name="retouch_hint_red_eye">Tap each red pupil: the circle fits itself to the red and turns it dark. If some red is left at the edge, make the circle larger with Brush size.</string>
     <string name="guide_heal_title">Remove blemishes</string>
-    <string name="guide_heal_body">In Retouch, choose Heal and tap what you want to remove: a spot, a speck of dust, a wire. Photograin covers it with a matching nearby area. Drag the dashed circle to pick a different source, and use Clone for an exact copy. Red eye turns flash-lit pupils dark with one tap each. For larger things, such as a person or a sign, choose Remove and paint over them: the AI fills the area in. Remove people does it by itself for the people in the background, keeping the subject; delete a removal to keep someone. Remove dust heals the specks of sensor dust on smooth areas such as the sky, and Visualize spots shows the photo in black and white so the dust left stands out.</string>
+    <string name="guide_heal_body">In Retouch, choose Heal and tap what you want to remove: a spot, a speck of dust, a wire. Photograin covers it with a matching nearby area. Drag the dashed circle to pick a different source, and use Clone for an exact copy. Red eye turns flash-lit pupils dark with one tap each. For larger things, such as a person or a sign, choose Remove and paint over them: the AI fills the area in. Remove people does it by itself for the people in the background, keeping the subject; delete a removal to keep someone. Remove dust heals the specks of sensor dust on smooth areas such as the sky, and Visualize spots shows the photo in black and white so the dust left stands out. Remove blemishes heals the spots and pimples on the skin of the people in the photo, staying away from eyes, brows and lips (it needs the AI masks pack); delete a spot to keep a beauty mark.</string>
     <string name="perspective_vertical">Vertical perspective</string>
     <string name="perspective_horizontal">Horizontal perspective</string>
     <string name="straighten_auto">Auto straighten</string>
@@ -425,6 +430,8 @@
     <string name="msg_remove_failed">Could not remove the object</string>
     <string name="msg_people_not_found">No people to remove: the subject is kept, and people already removed are skipped</string>
     <string name="msg_dust_not_found">No dust found. Try a higher sensitivity with Visualize spots</string>
+    <string name="msg_skin_not_found">No skin found: Remove blemishes works on the people of the photo</string>
+    <string name="msg_blemishes_not_found">No blemishes found. Try a higher sensitivity with Visualize spots</string>
     <string name="msg_distractions_failed">Could not look for distractions</string>
     <string name="msg_denoise_failed">Could not reduce the noise with AI</string>
     <string name="msg_denoise_memory">Not enough free memory for AI noise reduction: close other apps and try again</string>
@@ -523,6 +530,9 @@
     <string name="help_param_grain">Adds film-like grain for an analog look.</string>
     <string name="help_param_grain_size">Sets how big the grain specks are: small is fine film, large is a coarse vintage look.</string>
     <string name="help_param_grain_roughness">Sets how regular the grain is: low is even and soft, high is clumped and harsh like a pushed film.</string>
+    <string name="help_param_glow">Adds a soft halo of light around the bright parts of the photo, like a diffusion filter.</string>
+    <string name="help_param_glow_size">Sets how far the glow spreads: low is a tight halo around the lights, high a wide, dreamy bloom.</string>
+    <string name="help_param_glow_threshold">Sets which tones glow: low lets the whole photo shine softly, high keeps the glow to the brightest lights.</string>
     <string name="help_param_moire">Removes the rainbow stripes and rings that fine patterns, such as fabrics, screens or roof tiles, can leave in a photo. In a mask it works only there; below 0 it spares that area.</string>
     <string name="help_frame_width">How thick the border around the photo is.</string>
     <string name="help_text_size">How big the selected text is.</string>
@@ -541,7 +551,7 @@
     <string name="help_range_tolerance">How similar a color has to be to the one you picked to be included.</string>
     <string name="help_look_amount">How strongly the chosen style or LUT is applied, from none to full.</string>
     <string name="help_retouch_opacity">How strongly the correction covers what is under it.</string>
-    <string name="help_distractions_sensitivity">How faint a speck may be for Visualize spots to show it and Remove dust to find it. Higher finds more, but may take texture for dust.</string>
+    <string name="help_distractions_sensitivity">How faint a speck may be for Visualize spots to show it and Remove dust or Remove blemishes to find it. Higher finds more, but may take texture for dust or pores for blemishes.</string>
     <string name="help_straighten">Rotates the photo by small amounts to level a tilted horizon.</string>
     <string name="help_perspective_vertical">Straightens lines that lean toward each other, like buildings shot from below.</string>
     <string name="help_perspective_horizontal">Corrects a photo taken at an angle from the side, so the front looks square.</string>
@@ -649,6 +659,17 @@
     <string name="preset_copy_name">Copy of %1$s</string>
     <string name="preset_delete_hint">Delete this saved preset? Existing photo edits will stay unchanged.</string>
     <string name="msg_preset_failed">Could not save the preset library. Existing presets were kept.</string>
+    <string name="look_import_lightroom">Import Lightroom preset</string>
+    <string name="msg_xmp_imported">Lightroom preset imported. Its values are converted as closely as Photograin allows.</string>
+    <string name="msg_xmp_imported_partial">Lightroom preset imported in part: masks, profiles, white balance in kelvin and lens corrections have no counterpart and were left out.</string>
+    <string name="msg_xmp_invalid">This file is not a Lightroom preset (.xmp or .lrtemplate).</string>
+    <string name="xmp_sidecar">XMP sidecar</string>
+    <string name="xmp_sidecar_open">Read</string>
+    <string name="xmp_sidecar_save">Save</string>
+    <string name="xmp_sidecar_read">Rating, rejection and keywords read from the XMP file.</string>
+    <string name="xmp_sidecar_saved">XMP file saved. Keep it beside the photo, with the same name, for Lightroom or darktable to read it.</string>
+    <string name="xmp_sidecar_invalid">This file is not an XMP sidecar.</string>
+    <string name="xmp_sidecar_failed">Could not save the XMP file.</string>
     <!-- HDR merge -->
     <string name="home_hdr">Merge HDR</string>
     <string name="hdr_title">HDR merge (%1$d)</string>
@@ -1001,4 +1022,43 @@
     <string name="auto_short">Auto</string>
     <string name="panel_hide">Hide the panel</string>
     <string name="panel_show">Show the panel</string>
+    <!-- Export presets, IPTC, output sharpening, signature and file name templates -->
+    <string name="export_presets">Presets</string>
+    <string name="export_preset_save">Save as preset</string>
+    <string name="export_preset_delete">Delete “%1$s”</string>
+    <string name="export_preset_name">Preset name</string>
+    <string name="export_preset_web">Web 2048</string>
+    <string name="export_preset_social">Social 1080</string>
+    <string name="export_preset_print">Print</string>
+    <string name="export_preset_signature">signature</string>
+    <string name="export_sharpening">Output sharpening</string>
+    <string name="sharpen_none">None</string>
+    <string name="sharpen_screen">Screen</string>
+    <string name="sharpen_matte">Matte paper</string>
+    <string name="sharpen_glossy">Glossy paper</string>
+    <string name="sharpen_low">Low</string>
+    <string name="sharpen_standard">Standard</string>
+    <string name="sharpen_high">High</string>
+    <string name="export_sharpening_hint">Applied at the final size, to make up for the detail lost when the photo is made smaller or printed.</string>
+    <string name="export_iptc">Information (IPTC)</string>
+    <string name="iptc_title">Title</string>
+    <string name="iptc_caption">Caption</string>
+    <string name="iptc_creator">Author</string>
+    <string name="iptc_copyright">Copyright</string>
+    <string name="iptc_keywords">Keywords, separated by commas</string>
+    <string name="export_iptc_hint">Written as IPTC and XMP, which Lightroom, darktable, agencies and photo sites read. {year} and {creator} are filled in, as in “© {year} {creator}”.</string>
+    <string name="export_signature">Signature on the photo</string>
+    <string name="signature_text">Text</string>
+    <string name="signature_bottom_right">Bottom right</string>
+    <string name="signature_bottom_left">Bottom left</string>
+    <string name="signature_bottom_center">Bottom center</string>
+    <string name="signature_top_right">Top right</string>
+    <string name="signature_top_left">Top left</string>
+    <string name="signature_tiled">Repeated</string>
+    <string name="signature_size">Size</string>
+    <string name="signature_opacity">Opacity: %1$d%%</string>
+    <string name="export_name">File name</string>
+    <string name="export_name_placeholder">As in the settings</string>
+    <string name="export_name_preview">Example: %1$s</string>
+    <string name="export_name_hint">{name} original name, {date} and {time} of saving, {taken} when the photo was taken, {seq} number in a batch, {title}, {size} in pixels.</string>
 </resources>
