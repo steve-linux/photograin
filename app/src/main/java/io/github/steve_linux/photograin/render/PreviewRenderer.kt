@@ -209,7 +209,8 @@ class PreviewRenderer : GLSurfaceView.Renderer {
         pixels.clear()
         GLES30.glReadPixels(0, 0, SAMPLE_SIZE, SAMPLE_SIZE, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, pixels)
         pixels.rewind()
-        val histogram = RgbHistogram.fromRgba(pixels)
+        // The vectorscope costs one more pass over 128×128 pixels, only when the edit changes.
+        val histogram = RgbHistogram.fromRgba(pixels, vectorscope = true)
         histogramKey = key
         mainThread.post { publish(histogram) }
     }

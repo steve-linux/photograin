@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -37,6 +38,8 @@ internal fun HistogramPanel(
     onExpandedChange: (Boolean) -> Unit,
     showClipping: Boolean,
     onClippingChange: (Boolean) -> Unit,
+    showVectorscope: Boolean = false,
+    onVectorscopeChange: ((Boolean) -> Unit)? = null,
     /** False when Auto and the histogram switch sit in the panel bar instead (see LightPanelActions). */
     chips: Boolean = true,
 ) {
@@ -60,16 +63,35 @@ internal fun HistogramPanel(
                     onClick = { onClippingChange(!showClipping) },
                     label = { Text(stringResource(R.string.histogram_clipping)) },
                 )
+                if (onVectorscopeChange != null) FilterChip(
+                    selected = showVectorscope,
+                    onClick = { onVectorscopeChange(!showVectorscope) },
+                    label = { Text(stringResource(R.string.vectorscope)) },
+                )
             }
         }
         if (expanded) {
-            HistogramGraph(
-                histogram,
-                Modifier.fillMaxWidth().height(72.dp),
-                showClipping = showClipping,
-                onClippingChange = onClippingChange,
-                corner = 8.dp,
-            )
+            if (showVectorscope) {
+                // Side by side, as tall as the scope needs to be legible.
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    HistogramGraph(
+                        histogram,
+                        Modifier.weight(1f).height(SCOPE_SIZE),
+                        showClipping = showClipping,
+                        onClippingChange = onClippingChange,
+                        corner = 8.dp,
+                    )
+                    VectorscopeGraph(histogram?.vectorscope, Modifier.size(SCOPE_SIZE), corner = 8.dp)
+                }
+            } else {
+                HistogramGraph(
+                    histogram,
+                    Modifier.fillMaxWidth().height(72.dp),
+                    showClipping = showClipping,
+                    onClippingChange = onClippingChange,
+                    corner = 8.dp,
+                )
+            }
             if (showClipping) {
                 Text(
                     stringResource(R.string.histogram_clipping_legend),
@@ -103,3 +125,6 @@ internal fun LightPanelActions(
         Icon(Icons.Outlined.BarChart, stringResource(R.string.histogram_rgb), Modifier.size(20.dp))
     }
 }
+
+/** Side of the vectorscope in the Light panel. */
+private val SCOPE_SIZE = 104.dp
