@@ -304,6 +304,9 @@ uniform sampler2D uLocCurves;
 uniform float uLocBlur[8];
 // Color moiré removal of each mask, -1..1, added to uMoire.
 uniform float uLocMoire[8];
+// Color grading of each mask: shadows, midtones and highlights of mask i at 3i, 3i+1, 3i+2,
+// each hue (turns), intensity, luminance as uGrade in xyz; the balance is the w of 3i.
+uniform vec4 uLocGrade[24];
 uniform bool uLensBlurOn;
 // Index of the mask to tint red on screen, or -1.
 uniform int uShowMask;
@@ -453,16 +456,17 @@ vec3 applyPointColors(vec3 v, vec3 sourceHsv) {
     return clamp(c * exp2(acc.z * 0.8), 0.0, 1.0);
 }
 
-vec3 applyGrade(vec3 v) {
+// Color grading of [tones] (shadows, midtones, highlights as uGrade) with [balance].
+vec3 applyGrade(vec3 v, vec3 tones[3], float balance) {
     float luma = dot(v, LUMA);
-    float tone = luma + uGradeBalance * 0.2;
+    float tone = luma + balance * 0.2;
     float shadows = 1.0 - smoothstep(0.10, 0.50, tone);
     float highlights = smoothstep(0.50, 0.90, tone);
     vec3 weights = vec3(shadows, 1.0 - shadows - highlights, highlights);
     vec3 tint = vec3(0.0);
     float luminance = 0.0;
     for (int i = 0; i < 3; i++) {
-        vec3 settings = uGrade[i];
+        vec3 settings = tones[i];
         vec3 hue = hsvToRgb(vec3(settings.x, 1.0, 1.0));
         tint += weights[i] * settings.y * (hue - dot(hue, LUMA));
         luminance += weights[i] * settings.z;
@@ -814,6 +818,8 @@ vec3 process(vec3 s, vec2 pos) {
     vec4 effects = vec4(0.0);
     // Strength of each mask whose curve applies, kept for the curves step.
     float curveWeight[8] = float[8](0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+    // Strength of each mask that grades colors, kept for the color grading step.
+    float gradeWeight[8] = float[8](0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
     float moire = uMoire;
     for (int i = 0; i < 8; i++) {
         if (i >= uMaskCount) break;
@@ -823,6 +829,10 @@ vec3 process(vec3 s, vec2 pos) {
         lc += w * uLocC[i];
         effects += w * vec4(uLocEffects[i].xyz, 0.0);
         if (uLocEffects[i].w > 0.5) curveWeight[i] = w;
+        vec3 gs = uLocGrade[i * 3].xyz;
+        vec3 gm = uLocGrade[i * 3 + 1].xyz;
+        vec3 gh = uLocGrade[i * 3 + 2].xyz;
+        if (gs.y != 0.0 || gs.z != 0.0 || gm.y != 0.0 || gm.z != 0.0 || gh.y != 0.0 || gh.z != 0.0) gradeWeight[i] = w;
         moire += w * uLocMoire[i];
     }
     float textureAmount = clamp(uTextureAmount + effects.x, -1.0, 1.0);
@@ -937,7 +947,16 @@ vec3 process(vec3 s, vec2 pos) {
     vec3 sourceHsv = uPointCount > 0 ? rgbToHsv(clamp(source, 0.0, 1.0)) : vec3(0.0);
     if (uPointCount > 0) v = applyPointColors(clamp(v, 0.0, 1.0), sourceHsv);
 
-    if (uGradeOn) v = applyGrade(clamp(v, 0.0, 1.0));
+    if (uGradeOn) v = applyGrade(clamp(v, 0.0, 1.0), uGrade, uGradeBalance);
+
+    // Each mask's grading goes over the global one, as strong as the mask.
+    for (int i = 0; i < 8; i++) {
+        if (i >= uMaskCount) break;
+        if (gradeWeight[i] > 0.0) {
+            vec3 tones[3] = vec3[3](uLocGrade[i * 3].xyz, uLocGrade[i * 3 + 1].xyz, uLocGrade[i * 3 + 2].xyz);
+            v = mix(v, applyGrade(clamp(v, 0.0, 1.0), tones, uLocGrade[i * 3].w), gradeWeight[i]);
+        }
+    }
 
     if (uLutOn > 0.5) {
         vec3 lin = clamp(v, 0.0, 1.0);

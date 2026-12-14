@@ -14,7 +14,6 @@ import io.github.steve_linux.photograin.model.Curves
 import io.github.steve_linux.photograin.model.Defringe
 import io.github.steve_linux.photograin.model.LensMapping
 import io.github.steve_linux.photograin.model.LocalAdjustment
-import io.github.steve_linux.photograin.model.TonalRange
 import io.github.steve_linux.photograin.model.MaskType
 import io.github.steve_linux.photograin.model.Mat3
 import io.github.steve_linux.photograin.model.Profile
@@ -361,15 +360,7 @@ internal class Pipeline {
         val grade = adjustments.colorGrade
         p.int("uGradeOn", if (grade.isNeutral) 0 else 1)
         if (!grade.isNeutral) {
-            val tones = FloatArray(9)
-            for (range in TonalRange.entries) {
-                val tone = grade[range]
-                val i = range.ordinal * 3
-                tones[i] = tone.hue.coerceIn(0f, 360f) / 360f
-                tones[i + 1] = tone.intensity.coerceIn(0f, 1f)
-                tones[i + 2] = tone.luminance.coerceIn(-1f, 1f)
-            }
-            p.vec3Array("uGrade", tones)
+            p.vec3Array("uGrade", ShaderParams.gradeUniform(grade))
             p.float("uGradeBalance", grade.balance.coerceIn(-1f, 1f))
         }
         val monochrome = adjustments.monochrome
@@ -431,6 +422,7 @@ internal class Pipeline {
             p.vec4Array("uLocEffects", mu.effects)
             p.floatArray("uLocBlur", mu.blur)
             p.floatArray("uLocMoire", mu.moire)
+            p.vec4Array("uLocGrade", mu.grade)
         }
         // The sampler must always point at a texture, even when no mask has a curve.
         p.texture("uLocCurves", 7, maskCurvesLut(masks))

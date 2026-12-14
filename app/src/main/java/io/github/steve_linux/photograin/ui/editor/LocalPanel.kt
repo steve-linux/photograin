@@ -77,6 +77,7 @@ import io.github.steve_linux.photograin.model.Background
 import io.github.steve_linux.photograin.model.DepthRange
 import io.github.steve_linux.photograin.model.LocalAdjustment
 import io.github.steve_linux.photograin.model.LocalParamSpec
+import io.github.steve_linux.photograin.model.ColorGrade
 import io.github.steve_linux.photograin.model.Curves
 import io.github.steve_linux.photograin.model.LocalParams
 import io.github.steve_linux.photograin.model.Mask
@@ -116,6 +117,8 @@ fun LocalPanel(
     onResetParam: (LocalParamSpec) -> Unit,
     /** Live change of the selected mask's own tone curve; [onChangeFinished] commits it. */
     onCurves: (Curves) -> Unit,
+    /** Live change of the selected mask's own color grading; [onChangeFinished] commits it. */
+    onColorGrade: (ColorGrade) -> Unit = {},
     onShape: (Mask) -> Unit,
     onInvert: (Boolean) -> Unit,
     onShowMask: (Boolean) -> Unit,
@@ -425,6 +428,19 @@ fun LocalPanel(
                         onChangeFinished = onChangeFinished,
                         onReset = { onResetParam(spec) },
                     )
+                }
+                if (activeSection == 2) {
+                    Text(
+                        stringResource(R.string.mode_grading),
+                        Modifier.padding(top = 8.dp),
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    Text(
+                        stringResource(R.string.local_grade_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    ColorGradeControls(whole.colorGrade, onColorGrade, onChangeFinished)
                 }
             }
         }

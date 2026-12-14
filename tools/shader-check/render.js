@@ -113,6 +113,17 @@ const fs = require('fs');
     out.checkerSoft = spread(render(checker, local([0, 0, 0, -1], [0, 0, 0, 0])));
     out.checkerSharp = spread(render(checker, local([0, 0, 0, 1], [0, 0, 0, 0])));
     out.checkerNoise = spread(render(checker, local([0, 0, 0, 0], [0, 0, 1, 0])));
+    // The same whole-photo mask grading its midtones red (hue 0, full intensity), then off again.
+    const graded = (on) => () => {
+      local([0, 0, 0, 0], [0, 0, 0, 0])();
+      const g = new Float32Array(96); if (on) { g[4] = 0; g[5] = 1; g[6] = 0; }
+      gl.uniform4fv(L('uLocGrade'), g);
+    };
+    out.localGrade = px(render(mid, graded(true)), 8, 8);
+    out.localNoGrade = px(render(mid, graded(false)), 8, 8);
+    // Off the mask (count 0) the grading does nothing.
+    out.localGradeOff = px(render(mid, () => { graded(true)(); gl.uniform1i(L('uMaskCount'), 0); }), 8, 8);
+    gl.uniform4fv(L('uLocGrade'), new Float32Array(96));
     gl.uniform1i(L('uMaskCount'), 0);
     out.glError = gl.getError();
     return out;
@@ -140,6 +151,9 @@ const fs = require('fs');
     'mask negative sharpness softens': res.checkerSoft < res.checkerNone - 10,
     'mask sharpness sharpens': res.checkerSharp > res.checkerNone + 10,
     'mask noise smooths': res.checkerNoise < res.checkerNone - 10,
+    'mask grading tints the midtones': res.localGrade[0] > res.localGrade[2] + 20 && Math.abs(res.localGrade[1] - res.localNoGrade[1]) < 40,
+    'neutral mask grading changes nothing': same(res.localNoGrade, res.localNone),
+    'grading of no mask changes nothing': same(res.localGradeOff, res.localNone),
     'no GL error': res.glError === 0,
   };
   let failed = 0;
