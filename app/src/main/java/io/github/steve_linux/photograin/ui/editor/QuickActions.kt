@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.steve_linux.photograin.ui.editor
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -35,6 +34,7 @@ import io.github.steve_linux.photograin.R
 import io.github.steve_linux.photograin.data.AiUpscaler
 import io.github.steve_linux.photograin.data.ObjectRemover
 import io.github.steve_linux.photograin.data.SubjectSegmenter
+import io.github.steve_linux.photograin.ui.components.horizontalScrollWithHint
 
 /**
  * The AI tools, one tap away: elsewhere they sit deep in Retouch or in the export dialog,
@@ -66,7 +66,7 @@ fun QuickActionsBar(onAction: (QuickAction) -> Unit, modifier: Modifier = Modifi
     val actions = QuickAction.availableEntries()
     if (actions.isEmpty()) return
     Row(
-        modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp),
+        modifier.fillMaxWidth().horizontalScrollWithHint(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         for (action in actions) {

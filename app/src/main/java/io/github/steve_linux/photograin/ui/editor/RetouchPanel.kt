@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.steve_linux.photograin.ui.editor
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import io.github.steve_linux.photograin.R
 import io.github.steve_linux.photograin.model.RetouchSpot
 import io.github.steve_linux.photograin.model.RetouchType
+import io.github.steve_linux.photograin.ui.components.horizontalScrollWithHint
 
 /**
  * Healing, clone, red eye and object removal: the type and size of the next spot, and the
@@ -80,7 +80,7 @@ fun RetouchPanel(
             val current = spot?.type ?: type
             // The chips scroll on narrow screens, so the delete button always keeps its place.
             Row(
-                Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                Modifier.weight(1f).horizontalScrollWithHint(rememberScrollState()),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 FilterChip(
@@ -246,7 +246,7 @@ private fun DistractionRow(
     onShowSpots: (Boolean) -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 4.dp),
+        Modifier.fillMaxWidth().horizontalScrollWithHint(rememberScrollState()).padding(top = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (canRemove) {

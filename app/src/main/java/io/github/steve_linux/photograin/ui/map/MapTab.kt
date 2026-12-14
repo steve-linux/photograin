@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -74,6 +73,7 @@ import io.github.steve_linux.photograin.model.PlacedPhoto
 import io.github.steve_linux.photograin.ui.home.DeviceThumbnail
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import io.github.steve_linux.photograin.ui.components.HintedLazyRow
 
 /**
  * The photos on a map, by where they were taken (EXIF GPS), as Lightroom's Map view: the
@@ -362,7 +362,7 @@ private fun SelectionPanel(cluster: PhotoCluster, onOpen: (String) -> Unit, onZo
                 }
                 IconButton(onClick = onClose) { Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.close)) }
             }
-            LazyRow(
+            HintedLazyRow(
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {

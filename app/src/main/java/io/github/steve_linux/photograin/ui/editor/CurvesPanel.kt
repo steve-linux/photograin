@@ -4,7 +4,6 @@ package io.github.steve_linux.photograin.ui.editor
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
@@ -47,6 +46,7 @@ import io.github.steve_linux.photograin.model.ParametricCurve
 import io.github.steve_linux.photograin.model.ToneCurve
 import kotlin.math.hypot
 import kotlin.math.roundToInt
+import io.github.steve_linux.photograin.ui.components.horizontalScrollWithHint
 
 /**
  * Tone curve editor. Drag a point to move it, drag elsewhere on the curve to add one,
@@ -70,7 +70,7 @@ fun CurvesPanel(curves: Curves, onChange: (Curves) -> Unit, onChangeFinished: ()
 
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
         Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            Modifier.fillMaxWidth().horizontalScrollWithHint(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

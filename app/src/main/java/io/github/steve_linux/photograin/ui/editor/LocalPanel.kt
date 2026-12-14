@@ -8,7 +8,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -88,6 +87,7 @@ import io.github.steve_linux.photograin.model.Preset
 import io.github.steve_linux.photograin.model.SceneRegion
 import io.github.steve_linux.photograin.model.RangeType
 import java.util.Locale
+import io.github.steve_linux.photograin.ui.components.horizontalScrollWithHint
 
 /**
  * Local adjustments: the list of masks, and the controls of the selected one. A subject mask
@@ -174,7 +174,7 @@ fun LocalPanel(
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp, vertical = 4.dp),
             ) {
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth().horizontalScrollWithHint(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     masks.forEachIndexed { i, local ->
                         FilterChip(
                             selected = i == selected,
@@ -333,7 +333,7 @@ fun LocalPanel(
                                 modifier = Modifier.padding(bottom = 4.dp),
                             )
                         }
-                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.horizontalScrollWithHint(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilterChip(
                                 selected = !brush.erase,
                                 onClick = { onBrush(brush.copy(erase = false)) },
@@ -745,7 +745,7 @@ private fun ComponentControls(
     onMove: (Int) -> Unit,
 ) {
     var operation by rememberSaveable { mutableStateOf<MaskOperation?>(null) }
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth().horizontalScrollWithHint(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FilterChip(selected == 0, { onSelect(0) }, label = { Text(stringResource(R.string.mask_base)) })
         mask.parts.forEachIndexed { i, part ->
             FilterChip(selected == i + 1, { onSelect(i + 1) }, label = {
@@ -787,7 +787,7 @@ private fun ComponentControls(
         }
     }
     operation?.let { op ->
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.horizontalScrollWithHint(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (type in MaskType.entries.filter { it != MaskType.FULL }) {
                 AssistChip(onClick = { onAdd(type, op); operation = null }, label = { Text(stringResource(maskName(type), mask.parts.size + 1)) })
             }
