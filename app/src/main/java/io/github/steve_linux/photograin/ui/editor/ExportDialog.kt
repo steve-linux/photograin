@@ -16,15 +16,20 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -32,10 +37,22 @@ import androidx.compose.ui.unit.dp
 import io.github.steve_linux.photograin.R
 import io.github.steve_linux.photograin.data.AiUpscaler
 import io.github.steve_linux.photograin.data.ExportFormat
+import io.github.steve_linux.photograin.data.BuiltInExport
 import io.github.steve_linux.photograin.data.ExportOptions
+import io.github.steve_linux.photograin.data.ExportPreset
+import io.github.steve_linux.photograin.data.ExportPresetStore
+import io.github.steve_linux.photograin.data.ExportPresets
 import io.github.steve_linux.photograin.data.MetadataGroup
 import io.github.steve_linux.photograin.model.ColorProfile
+import io.github.steve_linux.photograin.model.ExportTemplates
+import io.github.steve_linux.photograin.model.IptcInfo
+import io.github.steve_linux.photograin.model.NameFields
 import io.github.steve_linux.photograin.model.PxSize
+import io.github.steve_linux.photograin.model.SharpenAmount
+import io.github.steve_linux.photograin.model.SharpenTarget
+import io.github.steve_linux.photograin.model.Signature
+import io.github.steve_linux.photograin.model.SignaturePosition
+import kotlin.math.roundToInt
 
 private val SIZE_PRESETS = listOf<Int?>(null, 4096, 2048, 1080)
 private val UPSCALE_FACTORS = listOf(2, 4)
@@ -57,18 +74,90 @@ fun ExportDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.export_title)) },
         text = {
-            ExportOptionsEditor(
-                options,
-                onChange = { options = it },
-                Modifier.verticalScroll(rememberScrollState()),
-                size = size,
-                upscaleLimited = limited,
-            )
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                ExportPresetPicker(options, onChange = { options = it })
+                Spacer(Modifier.height(8.dp))
+                ExportOptionsEditor(
+                    options,
+                    onChange = { options = it },
+                    size = size,
+                    upscaleLimited = limited,
+                )
+            }
         },
         confirmButton = { TextButton(onClick = { onExport(options) }) { Text(stringResource(R.string.export_action)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } },
     )
 }
+
+/** The built-in and saved export presets: tap one to apply it, or save the current options as a new one. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ExportPresetPicker(options: ExportOptions, onChange: (ExportOptions) -> Unit) {
+    val context = LocalContext.current
+    val store = remember { ExportPresetStore.get(context) }
+    val saved by store.state.collectAsState()
+    var naming by remember { mutableStateOf<String?>(null) }
+    val selected = saved.firstOrNull { it.matches(options) }
+    Text(stringResource(R.string.export_presets), style = MaterialTheme.typography.labelLarge)
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (preset in ExportPresets.BUILT_IN + saved) {
+            FilterChip(
+                selected = preset.matches(options),
+                onClick = { onChange(preset.applyTo(options)) },
+                label = { Text(presetName(preset)) },
+            )
+        }
+    }
+    val signatureWord = stringResource(R.string.export_preset_signature)
+    val fullSize = stringResource(R.string.export_size_full)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        TextButton(onClick = { naming = suggestedName(options, fullSize, signatureWord) }) {
+            Text(stringResource(R.string.export_preset_save))
+        }
+        if (selected != null) {
+            TextButton(onClick = { store.delete(selected.id) }) {
+                Text(stringResource(R.string.export_preset_delete, selected.name))
+            }
+        }
+    }
+    naming?.let { name ->
+        AlertDialog(
+            onDismissRequest = { naming = null },
+            title = { Text(stringResource(R.string.export_preset_save)) },
+            text = {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { naming = it.take(40) },
+                    label = { Text(stringResource(R.string.export_preset_name)) },
+                    singleLine = true,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = ExportPresets.cleanName(name).isNotEmpty(),
+                    onClick = {
+                        store.save(name, options)
+                        naming = null
+                    },
+                ) { Text(stringResource(R.string.export_action)) }
+            },
+            dismissButton = { TextButton(onClick = { naming = null }) { Text(stringResource(android.R.string.cancel)) } },
+        )
+    }
+}
+
+@Composable
+private fun presetName(preset: ExportPreset): String = when (preset.builtIn) {
+    BuiltInExport.WEB -> stringResource(R.string.export_preset_web)
+    BuiltInExport.SOCIAL -> stringResource(R.string.export_preset_social)
+    BuiltInExport.PRINT -> stringResource(R.string.export_preset_print)
+    null -> preset.name
+}
+
+/** A name that says what the options do, such as "JPEG 2048 + signature". */
+private fun suggestedName(options: ExportOptions, fullSize: String, signature: String): String =
+    "${options.format.label} ${options.maxLongEdge ?: fullSize}" + if (options.signature != null) " + $signature" else ""
 
 /** Format, quality, size, color profile and metadata choices; also the defaults in the settings. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -213,7 +302,169 @@ fun ExportOptionsEditor(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        Spacer(Modifier.height(12.dp))
+        SharpeningEditor(options, onChange)
+        Spacer(Modifier.height(12.dp))
+        IptcEditor(options.iptc) { onChange(options.copy(iptc = it)) }
+        Spacer(Modifier.height(12.dp))
+        SignatureEditor(options.signature) { onChange(options.copy(signature = it)) }
+        Spacer(Modifier.height(12.dp))
+        NameTemplateEditor(options, onChange)
     }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SharpeningEditor(options: ExportOptions, onChange: (ExportOptions) -> Unit) {
+    val sharpening = options.sharpening
+    Text(stringResource(R.string.export_sharpening), style = MaterialTheme.typography.labelLarge)
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (t in SharpenTarget.entries) {
+            FilterChip(
+                selected = sharpening.target == t,
+                onClick = { onChange(options.copy(sharpening = sharpening.copy(target = t))) },
+                label = { Text(stringResource(sharpenTargetLabel(t))) },
+            )
+        }
+    }
+    if (sharpening.enabled) {
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (a in SharpenAmount.entries) {
+                FilterChip(
+                    selected = sharpening.amount == a,
+                    onClick = { onChange(options.copy(sharpening = sharpening.copy(amount = a))) },
+                    label = { Text(stringResource(sharpenAmountLabel(a))) },
+                )
+            }
+        }
+        Text(
+            stringResource(R.string.export_sharpening_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun IptcEditor(iptc: IptcInfo, onChange: (IptcInfo) -> Unit) {
+    // Typed as text, so a comma can be typed before the next keyword; a preset's keywords replace it.
+    var keywords by remember { mutableStateOf(iptc.keywords.joinToString(", ")) }
+    LaunchedEffect(iptc.keywords) {
+        if (IptcInfo.parseKeywords(keywords) != iptc.keywords) keywords = iptc.keywords.joinToString(", ")
+    }
+    Text(stringResource(R.string.export_iptc), style = MaterialTheme.typography.labelLarge)
+    val field = Modifier.fillMaxWidth()
+    OutlinedTextField(iptc.title, { onChange(iptc.copy(title = it)) }, field, label = { Text(stringResource(R.string.iptc_title)) }, singleLine = true)
+    OutlinedTextField(iptc.caption, { onChange(iptc.copy(caption = it)) }, field, label = { Text(stringResource(R.string.iptc_caption)) }, maxLines = 4)
+    OutlinedTextField(iptc.creator, { onChange(iptc.copy(creator = it)) }, field, label = { Text(stringResource(R.string.iptc_creator)) }, singleLine = true)
+    OutlinedTextField(iptc.copyright, { onChange(iptc.copy(copyright = it)) }, field, label = { Text(stringResource(R.string.iptc_copyright)) }, singleLine = true)
+    OutlinedTextField(
+        keywords,
+        {
+            keywords = it
+            onChange(iptc.copy(keywords = IptcInfo.parseKeywords(it)))
+        },
+        field,
+        label = { Text(stringResource(R.string.iptc_keywords)) },
+    )
+    Text(
+        stringResource(R.string.export_iptc_hint),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SignatureEditor(signature: Signature?, onChange: (Signature?) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.export_signature), Modifier.weight(1f))
+        Switch(checked = signature != null, onCheckedChange = { onChange(if (it) Signature() else null) })
+    }
+    if (signature == null) return
+    OutlinedTextField(
+        signature.text,
+        { onChange(signature.copy(text = it)) },
+        Modifier.fillMaxWidth(),
+        label = { Text(stringResource(R.string.signature_text)) },
+        singleLine = true,
+    )
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (p in SignaturePosition.entries) {
+            FilterChip(
+                selected = signature.position == p,
+                onClick = { onChange(signature.copy(position = p)) },
+                label = { Text(stringResource(signaturePositionLabel(p))) },
+            )
+        }
+    }
+    Text(stringResource(R.string.signature_size), style = MaterialTheme.typography.labelMedium)
+    Slider(value = signature.size, onValueChange = { onChange(signature.copy(size = it)) }, valueRange = 0f..0.6f)
+    Text(
+        stringResource(R.string.signature_opacity, (signature.opacity * 100).roundToInt()),
+        style = MaterialTheme.typography.labelMedium,
+    )
+    Slider(value = signature.opacity, onValueChange = { onChange(signature.copy(opacity = it)) }, valueRange = 0.1f..1f)
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun NameTemplateEditor(options: ExportOptions, onChange: (ExportOptions) -> Unit) {
+    Text(stringResource(R.string.export_name), style = MaterialTheme.typography.labelLarge)
+    OutlinedTextField(
+        options.nameTemplate,
+        { onChange(options.copy(nameTemplate = it.take(100))) },
+        Modifier.fillMaxWidth(),
+        placeholder = { Text(stringResource(R.string.export_name_placeholder)) },
+        singleLine = true,
+    )
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (token in ExportTemplates.NAME_TOKENS) {
+            SuggestionChip(
+                onClick = {
+                    val t = options.nameTemplate
+                    val joined = if (t.isEmpty() || t.endsWith('_') || t.endsWith('-') || t.endsWith(' ')) t + token else t + "_" + token
+                    onChange(options.copy(nameTemplate = joined))
+                },
+                label = { Text(token) },
+            )
+        }
+    }
+    ExportTemplates.fileName(options.nameTemplate, NameFields("IMG_1234.jpg", title = options.iptc.title, width = 2048, height = 1365))
+        ?.takeIf { options.nameTemplate.isNotBlank() }
+        ?.let {
+            Text(
+                stringResource(R.string.export_name_preview, "$it.${options.format.extension}"),
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+    Text(
+        stringResource(R.string.export_name_hint),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+private fun sharpenTargetLabel(t: SharpenTarget) = when (t) {
+    SharpenTarget.NONE -> R.string.sharpen_none
+    SharpenTarget.SCREEN -> R.string.sharpen_screen
+    SharpenTarget.MATTE -> R.string.sharpen_matte
+    SharpenTarget.GLOSSY -> R.string.sharpen_glossy
+}
+
+private fun sharpenAmountLabel(a: SharpenAmount) = when (a) {
+    SharpenAmount.LOW -> R.string.sharpen_low
+    SharpenAmount.STANDARD -> R.string.sharpen_standard
+    SharpenAmount.HIGH -> R.string.sharpen_high
+}
+
+private fun signaturePositionLabel(p: SignaturePosition) = when (p) {
+    SignaturePosition.BOTTOM_RIGHT -> R.string.signature_bottom_right
+    SignaturePosition.BOTTOM_LEFT -> R.string.signature_bottom_left
+    SignaturePosition.BOTTOM_CENTER -> R.string.signature_bottom_center
+    SignaturePosition.TOP_RIGHT -> R.string.signature_top_right
+    SignaturePosition.TOP_LEFT -> R.string.signature_top_left
+    SignaturePosition.TILED -> R.string.signature_tiled
 }
 
 @Composable

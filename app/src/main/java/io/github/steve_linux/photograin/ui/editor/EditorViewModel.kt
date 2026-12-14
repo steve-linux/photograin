@@ -11,6 +11,8 @@ import androidx.lifecycle.viewModelScope
 import io.github.steve_linux.photograin.data.AiDenoiser
 import io.github.steve_linux.photograin.data.Backdrops
 import io.github.steve_linux.photograin.data.ExportDestination
+import io.github.steve_linux.photograin.data.Metadata
+import io.github.steve_linux.photograin.model.NameFields
 import io.github.steve_linux.photograin.data.ExportOptions
 import io.github.steve_linux.photograin.data.ExportWriter
 import io.github.steve_linux.photograin.data.ImageLoader
@@ -2408,10 +2410,22 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     fun export(options: ExportOptions) {
         val image = _state.value.image ?: return
         val current = settings.value
-        val name = ExportDestination.fileName(image.displayName, current.naming, options.format)
-            .let { n -> if (_state.value.version == 1) n else n.substringBeforeLast('.') + "_v${_state.value.version}." + n.substringAfterLast('.') }
+        val version = _state.value.version
+        val size = exportSize(options)
         viewModelScope.launch {
-            val uri = withContext(Dispatchers.IO) { ExportDestination.create(getApplication(), current, name, options.format) }
+            val app = getApplication<Application>()
+            val (name, uri) = withContext(Dispatchers.IO) {
+                val fields = NameFields(
+                    image.displayName,
+                    taken = Metadata.takenDate(app, image.uri),
+                    title = options.iptc.title,
+                    width = size?.width ?: 0,
+                    height = size?.height ?: 0,
+                )
+                val fileName = ExportDestination.fileName(image.displayName, current.naming, options, fields)
+                    .let { n -> if (version == 1) n else n.substringBeforeLast('.') + "_v$version." + n.substringAfterLast('.') }
+                fileName to ExportDestination.create(app, current, fileName, options.format)
+            }
             if (uri == null) {
                 _state.update { it.copy(askDestination = SaveRequest(options, name)) }
             } else {

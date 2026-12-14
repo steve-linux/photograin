@@ -70,6 +70,9 @@ Editor fotografico non distruttivo per Android, libero (GPL-3.0-or-later) e pens
 - **Ingrandimento** 2× o 4× all'esportazione, con interpolazione bicubica oppure con l'IA
   ([Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) eseguito da ncnn, sulla GPU con Vulkan
   quando c'è): il modello è incluso nell'app, nessuna connessione. Provenienza in [docs/MODELS.md](docs/MODELS.md).
+- **Preset di esportazione** salvabili (es. «Web 2048 + firma») con metadati **IPTC/XMP** (titolo,
+  didascalia, autore, copyright, parole chiave), **nitidezza in uscita** per schermo, carta opaca o lucida,
+  **firma** sulla foto e **nomi file da modello** (`{name}`, `{date}`, `{taken}`, `{seq}`…).
 - **Maschera cielo automatica con IA (beta)**: modello U²-Net-p dedicato al cielo, incluso e offline,
   con rifinitura tramite pennello/gomma, inversione e intervalli colore/luminosità. Su scene
   difficili controlla e correggi i bordi. Dettagli in [docs/SKY_SELECTION.md](docs/SKY_SELECTION.md).
