@@ -113,6 +113,9 @@
     <string name="histogram_clip_shadows">Shadows clipped</string>
     <string name="histogram_clip_highlights">Highlights clipped</string>
     <string name="histogram_clipping_legend">Blue: blocked shadows · Red: clipped highlights</string>
+    <string name="vectorscope">Vectorscope</string>
+    <string name="vectorscope_description">Vectorscope: the colors of the photo on the color wheel; the dashed line marks skin tones</string>
+    <string name="vectorscope_zoom">Zoom 2×</string>
     <string name="mode_curves">Curves</string>
     <string name="mode_hsl" translatable="false">HSL</string>
     <string name="channel_rgb" translatable="false">RGB</string>

@@ -106,6 +106,9 @@
     <string name="histogram_clip_shadows">Ombre chiuse</string>
     <string name="histogram_clip_highlights">Alte luci bruciate</string>
     <string name="histogram_clipping_legend">Blu: ombre chiuse · Rosso: alte luci bruciate</string>
+    <string name="vectorscope">Vettorscopio</string>
+    <string name="vectorscope_description">Vettorscopio: i colori della foto sulla ruota dei colori; la linea tratteggiata indica gli incarnati</string>
+    <string name="vectorscope_zoom">Zoom 2×</string>
     <string name="mode_curves">Curve</string>
     <string name="reset_curve">Ripristina curva</string>
     <string name="mode_monochrome">B/N</string>

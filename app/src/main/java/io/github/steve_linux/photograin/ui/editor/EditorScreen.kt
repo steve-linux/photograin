@@ -11,6 +11,7 @@ import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.foundation.layout.Box
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
@@ -35,6 +36,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.automirrored.outlined.Redo
 import androidx.compose.material.icons.automirrored.outlined.Undo
+import androidx.compose.material.icons.outlined.Adjust
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Compare
@@ -147,6 +149,8 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
     var showClipping by rememberSaveable { mutableStateOf(false) }
     // The small histogram over the photo, in every tool; a two-finger tap on the photo shows or hides it.
     var histogramOverlay by rememberSaveable { mutableStateOf(false) }
+    // The vectorscope beside the histogram, in the Light panel and over the photo.
+    var showVectorscope by rememberSaveable { mutableStateOf(false) }
     // A second finger on the screen while a Light slider moves: the clipping shows on the photo meanwhile.
     var clippingPeek by remember { mutableStateOf(false) }
     val peekArea = remember { PeekArea() }
@@ -313,6 +317,18 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                                 onClick = { menuOpen = false; histogramOverlay = !histogramOverlay },
                             )
                             DropdownMenuItem(
+                                text = { Text(stringResource(R.string.vectorscope)) },
+                                leadingIcon = { Icon(Icons.Outlined.Adjust, null) },
+                                trailingIcon = { if (showVectorscope && histogramOverlay) Icon(Icons.Outlined.Check, null) },
+                                enabled = state.image != null,
+                                onClick = {
+                                    menuOpen = false
+                                    val show = !(showVectorscope && histogramOverlay)
+                                    showVectorscope = show
+                                    histogramOverlay = show || histogramOverlay
+                                },
+                            )
+                            DropdownMenuItem(
                                 text = { Text(stringResource(R.string.history_title)) },
                                 leadingIcon = { Icon(Icons.Outlined.History, null) },
                                 enabled = state.image != null,
@@ -385,12 +401,18 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                     )
                     if (overlayOnPhoto) {
                         histogram.value?.let { h ->
-                            HistogramGraph(
-                                h,
-                                Modifier.align(Alignment.TopStart).padding(12.dp).size(OVERLAY_WIDTH, OVERLAY_HEIGHT),
-                                showClipping = showClipping,
-                                onClippingChange = setClipping,
-                            )
+                            Row(
+                                Modifier.align(Alignment.TopStart).padding(12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                HistogramGraph(
+                                    h,
+                                    Modifier.size(OVERLAY_WIDTH, OVERLAY_HEIGHT),
+                                    showClipping = showClipping,
+                                    onClippingChange = setClipping,
+                                )
+                                if (showVectorscope) VectorscopeGraph(h.vectorscope, Modifier.size(OVERLAY_HEIGHT))
+                            }
                         }
                     }
                     // With the bars hidden, this is the way back.
@@ -583,12 +605,18 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                 }
             } else if (state.tool == ToolGroup.CROP) {
                 if (histogramOverlay) {
-                    HistogramGraph(
-                        histogram.value,
-                        Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().height(OVERLAY_HEIGHT),
-                        showClipping = showClipping,
-                        onClippingChange = setClipping,
-                    )
+                    Row(
+                        Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        HistogramGraph(
+                            histogram.value,
+                            Modifier.weight(1f).height(OVERLAY_HEIGHT),
+                            showClipping = showClipping,
+                            onClippingChange = setClipping,
+                        )
+                        if (showVectorscope) VectorscopeGraph(histogram.value?.vectorscope, Modifier.size(OVERLAY_HEIGHT))
+                    }
                 }
                 CropPanel(
                     geometry = state.edit.geometry,
@@ -638,6 +666,8 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                         onExpandedChange = { histogramOpen = it },
                         showClipping = showClipping,
                         onClippingChange = { showClipping = it },
+                        showVectorscope = showVectorscope,
+                        onVectorscopeChange = { showVectorscope = it },
                         chips = false,
                     )
                     PanelModeSelector(
