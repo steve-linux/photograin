@@ -9,7 +9,7 @@ import org.junit.Test
 class ScrollHintTest {
     @Test
     fun tabsThatFitShareTheWidth() {
-        assertEquals(100f, peekItemWidth(400.dp, 112.dp, 4).value, 0.01f)
+        assertEquals(100f, peekItemWidth(400.dp, 96.dp, 4).value, 0.01f)
     }
 
     @Test
