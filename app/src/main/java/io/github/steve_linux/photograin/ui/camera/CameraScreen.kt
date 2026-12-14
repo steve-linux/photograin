@@ -23,7 +23,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -108,6 +107,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlin.math.min
 import kotlin.math.roundToInt
+import io.github.steve_linux.photograin.ui.components.horizontalScrollWithHint
 
 /** The controls row under the viewfinder; the manual ones only where the phone allows them. */
 private enum class CameraControl { EV, WB, ISO, SHUTTER, FOCUS }
@@ -391,7 +391,7 @@ private fun CameraContent(onClose: () -> Unit, onOpenPhoto: (Uri) -> Unit) {
         val shown = if (control in controls) control else CameraControl.EV
         ControlSlider(shown, state, controller)
         Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
+            Modifier.fillMaxWidth().horizontalScrollWithHint(rememberScrollState()).padding(horizontal = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             for (c in controls) {
@@ -408,7 +408,7 @@ private fun CameraContent(onClose: () -> Unit, onOpenPhoto: (Uri) -> Unit) {
 
         // Presets, shown live in the viewfinder and saved with each photo as its edit.
         Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp),
+            Modifier.fillMaxWidth().horizontalScrollWithHint(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             for (p in presets) {
@@ -500,7 +500,7 @@ private fun ControlSlider(control: CameraControl, state: CameraUiState, controll
                 ValueLabel(String.format(java.util.Locale.ROOT, "%+.1f", state.evIndex * state.evStep))
             }
             CameraControl.WB -> Row(
-                Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                Modifier.weight(1f).horizontalScrollWithHint(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 for (wb in CameraWhiteBalance.entries) {

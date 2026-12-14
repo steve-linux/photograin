@@ -3,7 +3,6 @@ package io.github.steve_linux.photograin.ui.editor
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -55,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.steve_linux.photograin.R
 import io.github.steve_linux.photograin.model.ToolGroup
+import io.github.steve_linux.photograin.ui.components.PeekingTabRow
 
 internal val colorAndToneTools = listOf(ToolGroup.LIGHT, ToolGroup.COLOR, ToolGroup.EFFECTS, ToolGroup.DETAIL, ToolGroup.OPTICS, ToolGroup.DECOR)
 
@@ -166,7 +165,15 @@ internal fun WorkspaceModeTabs(
 ) {
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-        Row(Modifier.fillMaxWidth().then(if (scrollable) Modifier.horizontalScroll(rememberScrollState()) else Modifier).selectableGroup()) {
+        // Scrolling tabs are sized so the last visible one is cut in half and the edges fade
+        // while more tabs are hidden: a hint, even for a first-time user, that the row scrolls.
+        PeekingTabRow(
+            count = if (scrollable) labels.size else 0,
+            modifier = Modifier.fillMaxWidth(),
+            rowModifier = Modifier.selectableGroup(),
+            preferredItemWidth = 112.dp,
+            scrollEnabled = scrollable,
+        ) { tabWidth ->
             labels.forEachIndexed { index, label ->
                 val active = index == selected
                 val bringIntoView = remember { BringIntoViewRequester() }
@@ -175,7 +182,7 @@ internal fun WorkspaceModeTabs(
                     if (active && scrollable && placed) bringIntoView.bringIntoView()
                 }
                 Box(
-                    modifier = (if (scrollable) Modifier.width(112.dp) else Modifier.weight(1f)).heightIn(min = 40.dp)
+                    modifier = (if (scrollable) Modifier.width(tabWidth) else Modifier.weight(1f)).heightIn(min = 40.dp)
                         .bringIntoViewRequester(bringIntoView)
                         .onGloballyPositioned { placed = true }
                         .selectable(selected = active, role = Role.Tab, onClick = { onSelect(index) })

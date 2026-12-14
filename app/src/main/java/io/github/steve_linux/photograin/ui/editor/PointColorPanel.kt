@@ -3,7 +3,6 @@ package io.github.steve_linux.photograin.ui.editor
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import io.github.steve_linux.photograin.R
 import io.github.steve_linux.photograin.model.PointColor
 import kotlin.math.roundToInt
+import io.github.steve_linux.photograin.ui.components.horizontalScrollWithHint
 
 /**
  * Point Color: colors picked on the photo with the eyedropper, each with its own hue,
@@ -77,7 +77,7 @@ internal fun PointColorPanel(
                 leadingIcon = { Icon(Icons.Outlined.Colorize, contentDescription = null, Modifier.size(18.dp)) },
             )
             Row(
-                Modifier.weight(1f).horizontalScroll(rememberScrollState()).selectableGroup(),
+                Modifier.weight(1f).horizontalScrollWithHint(rememberScrollState()).selectableGroup(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 points.forEachIndexed { index, point -> Swatch(point, index == selected) { onSelect(index) } }

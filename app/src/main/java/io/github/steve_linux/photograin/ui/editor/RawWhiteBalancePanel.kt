@@ -2,7 +2,6 @@
 package io.github.steve_linux.photograin.ui.editor
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,6 +24,7 @@ import io.github.steve_linux.photograin.model.RawColor
 import io.github.steve_linux.photograin.model.RawWhiteBalance
 import io.github.steve_linux.photograin.model.WbPreset
 import kotlin.math.roundToInt
+import io.github.steve_linux.photograin.ui.components.horizontalScrollWithHint
 
 /**
  * White balance of a RAW file, as Lightroom shows it: the camera's presets, then the
@@ -45,7 +45,7 @@ fun RawWhiteBalancePanel(
     val (kelvin, tint) = color.displayed(wb)
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            Modifier.fillMaxWidth().horizontalScrollWithHint(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             for (preset in WbPreset.entries) {

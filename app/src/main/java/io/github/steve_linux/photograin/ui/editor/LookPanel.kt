@@ -6,7 +6,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -55,6 +54,7 @@ import io.github.steve_linux.photograin.model.Preset
 import io.github.steve_linux.photograin.model.PresetTarget
 import io.github.steve_linux.photograin.model.Suggestion
 import io.github.steve_linux.photograin.model.SuggestionReason
+import io.github.steve_linux.photograin.ui.components.horizontalScrollWithHint
 
 /**
  * Presets (recommended for the photo, built-in, adaptive and saved) and creative LUTs with
@@ -329,7 +329,7 @@ private fun SectionTitle(@StringRes text: Int) {
 @Composable
 private fun ChipRow(content: @Composable () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        Modifier.fillMaxWidth().horizontalScrollWithHint(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) { content() }
 }

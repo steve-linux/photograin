@@ -6,7 +6,6 @@ import android.net.Uri
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -36,7 +35,6 @@ import io.github.steve_linux.photograin.model.DevicePhoto
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -139,6 +137,8 @@ import io.github.steve_linux.photograin.ui.guide.guideHighlights
 import io.github.steve_linux.photograin.ui.theme.PhotoWorkspaceTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import io.github.steve_linux.photograin.ui.components.horizontalScrollWithHint
+import io.github.steve_linux.photograin.ui.components.HintedLazyRow
 /** The places of the start screen, as tabs along the bottom like Lightroom's. */
 enum class HomeTab { HOME, LIBRARY, GALLERY, PEOPLE, MAP }
 
@@ -366,7 +366,7 @@ private fun HomeOverview(
             if (recents.isEmpty()) {
                 FirstEditCard(onOpenPicker, Modifier.padding(horizontal = 16.dp))
             } else {
-                LazyRow(
+                HintedLazyRow(
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
@@ -386,7 +386,7 @@ private fun HomeOverview(
             val shown = access != DevicePhotos.Access.NONE && latest.isNotEmpty()
             SectionHeader(R.string.home_from_phone, onMore = { onShowTab(HomeTab.GALLERY) })
             if (shown) {
-                LazyRow(
+                HintedLazyRow(
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
@@ -420,7 +420,7 @@ private fun HomeOverview(
         // Ways to start an edit: each asks for the photo next.
         Column {
             SectionHeader(R.string.home_start_editing, onMore = null)
-            LazyRow(
+            HintedLazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -441,7 +441,7 @@ private fun HomeOverview(
         // Short lessons, each opening the guide on its topic.
         Column {
             SectionHeader(R.string.home_learn, onMore = { onGuide(null) })
-            LazyRow(
+            HintedLazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -674,7 +674,7 @@ private fun LibraryTab(
                         Icon(Icons.Outlined.Close, stringResource(R.string.library_clear_search))
                     } },
                 )
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.horizontalScrollWithHint(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     LibraryStatusFilter(status) { status = it }
                     LibraryFlagFilter(flagFilter) { flagFilter = it }
                     LibrarySortFilter(sort) { sort = it }
@@ -1050,7 +1050,7 @@ private fun LibraryStatusFilter(value: PhotoLibraryQuery.Status, onSelect: (Phot
 private fun AlbumRow(albums: List<Album>, selected: String?, onSelect: (String?) -> Unit, onCreate: (String) -> Unit) {
     var naming by remember { mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
+        Modifier.fillMaxWidth().horizontalScrollWithHint(rememberScrollState()).padding(horizontal = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         FilterChip(selected = selected == null, onClick = { onSelect(null) }, label = { Text(stringResource(R.string.recent_edits)) })
