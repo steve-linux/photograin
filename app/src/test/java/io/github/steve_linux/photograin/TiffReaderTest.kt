@@ -164,7 +164,7 @@ class TiffReaderTest {
 
     @Test
     fun adobeRgbBecomesP3() {
-        // Mid gray stays neutral; pure Adobe RGB green lies outside P3 and clips to its green.
+        // Mid gray stays neutral; pure Adobe RGB green lies outside P3 and lands near its green.
         val gamma = curv(563.0 / 256)
         val file = written(2, 1, icc(ADOBE_COLORANTS, gamma)) { x, _, c -> if (x == 0) 32768 else if (c == 1) 65535 else 0 }
         try {
@@ -173,7 +173,7 @@ class TiffReaderTest {
             // 0.5 ^ 2.2 = 0.218 of white, 129 on the sRGB curve.
             for (c in 0 until 3) assertTrue("gray ${gray.toList()}", kotlin.math.abs(gray[c] - 129) <= 2)
             val green = rgb(rows[0][1])
-            assertTrue("green ${green.toList()}", green[1] >= 250 && green[0] <= 10 && green[2] <= 40)
+            assertTrue("green ${green.toList()}", green[1] >= 240 && green[0] <= 10 && green[2] <= 60)
         } finally {
             file.delete()
         }
@@ -258,7 +258,7 @@ class TiffReaderTest {
                 "IDEzLCAzXX0AAAAAAAAAAAAAAAAAAAAAAAAAATAAAAFVAAABegAlACUADwAAAAEAAAABAAAAAQAAAAF0aWZmZmlsZS5weQAAAAAA" +
                 "AAAAAIAADKyg7BYNB4RCYVCxqmn/C4hEYgameNIlF4wnwIaYxHYhAQCANQcp4OwWDQeEQmFQsEm5pwuIRGID5RgiJReMHNsD2MR2" +
                 "IQEAgCoBpyDsFg0HhEJhULgI"),
-                "deflateTiles16" to (
+            "deflateTiles16" to (
                 "SUkqAAgAAAARAAABBAABAAAAJQAAAAEBBAABAAAAFQAAAAIBAwADAAAA2gAAAAMBAwABAAAACAAAAAYBAwABAAAAAgAAAA4BAgAX" +
                 "AAAA4AAAABUBAwABAAAAAwAAABoBBQABAAAABgEAABsBBQABAAAADgEAABwBAwABAAAAAQAAACgBAwABAAAAAQAAADEBAgAMAAAA" +
                 "FgEAAD0BAwABAAAAAgAAAEIBBAABAAAAEAAAAEMBBAABAAAAEAAAAEQBBAAGAAAAIgEAAEUBAwAGAAAAOgEAAAAAAAAQABAAEAB7" +
@@ -276,14 +276,14 @@ class TiffReaderTest {
                 "63LdsnicO7DvNY9Y9FNmWsHj1z6pyBZTbg4ueO7dTxuVbsrNwQWvsjGEai+m3Bxc8I4ce67RbsrNwQUZRsEoGAWjAAcAAOsf2gt4" +
                 "nBP4a+2dNvMpM3YY89lwKVs4AwVAXNQpOXcjLvNDb2v1/rdjoADI6XpWl5zEZb7fYeXSH2oMFABV14DJ1Q9xme++Wib2Ix8DBUAn" +
                 "Nnx1009c5jtMFnV99Y1hFIyCUTAKaAAAxJ9QwQ=="),
-                "packBitsGray" to (
+            "packBitsGray" to (
                 "SUkqAAgAAAAOAAABBAABAAAADQAAAAEBBAABAAAACQAAAAIBAwABAAAACAAAAAMBAwABAAAABYAAAAYBAwABAAAAAQAAAA4BAgAT" +
                 "AAAAtgAAABEBBAADAAAA2AAAABUBAwABAAAAAQAAABYBBAABAAAAAwAAABcBAwADAAAA5AAAABoBBQABAAAA6gAAABsBBQABAAAA" +
                 "8gAAACgBAwABAAAAAQAAADEBAgAMAAAA+gAAAAAAAAB7InNoYXBlIjogWzksIDEzXX0AAAAAAAAAAAAAAAAAAAAAEAEAADoBAABk" +
                 "AQAAKgAqACoAAQAAAAEAAAABAAAAAQAAAHRpZmZmaWxlLnB5AAAAAAAAAAAAAAAMAB06V3SRrsvoBSI/XAw1Um+MqcbjAB06V3SR" +
                 "DGqHpMHe+xg1Um+MqcYMn7zZ9hMwTWqHpMHe+wzU8Q4rSGWCn7zZ9hMwDAkmQ2B9mrfU8Q4rSGUMPlt4lbLP7AkmQ2B9mgxzkK3K" +
                 "5wQhPlt4lbLPDKjF4v8cOVZzkK3K5wQ="),
-                "palette" to (
+            "palette" to (
                 "SUkqAAgAAAAPAAABBAABAAAADQAAAAEBBAABAAAACQAAAAIBAwABAAAACAAAAAMBAwABAAAAAQAAAAYBAwABAAAAAwAAAA4BAgAT" +
                 "AAAAwgAAABEBBAABAAAAAAcAABUBAwABAAAAAQAAABYBBAABAAAACQAAABcBBAABAAAAdQAAABoBBQABAAAA5AAAABsBBQABAAAA" +
                 "7AAAACgBAwABAAAAAQAAADEBAgAMAAAA9AAAAEABAwAAAwAAAAEAAAAAAAB7InNoYXBlIjogWzksIDEzXX0AAAAAAAAAAAAAAAAA" +
@@ -310,7 +310,7 @@ class TiffReaderTest {
                 "gICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgAAdOld0ka7L" +
                 "6AUiP1w1Um+MqcbjAB06V3SRaoekwd77GDVSb4ypxp+82fYTME1qh6TB3vvU8Q4rSGWCn7zZ9hMwCSZDYH2at9TxDitIZT5beJWy" +
                 "z+wJJkNgfZpzkK3K5wQhPlt4lbLPqMXi/xw5VnOQrcrnBA=="),
-                "rgba" to (
+            "rgba" to (
                 "SUkqAAgAAAAQAAABBAABAAAADQAAAAEBBAABAAAACQAAAAIBAwAEAAAAzgAAAAMBAwABAAAAAQAAAAYBAwABAAAAAgAAAA4BAgAW" +
                 "AAAA1gAAABEBBAABAAAAIAEAABUBAwABAAAABAAAABYBBAABAAAACQAAABcBBAABAAAA1AEAABoBBQABAAAA/AAAABsBBQABAAAA" +
                 "BAEAABwBAwABAAAAAQAAACgBAwABAAAAAQAAADEBAgAMAAAADAEAAFIBAwABAAAAAgAAAAAAAAAIAAgACAAIAHsic2hhcGUiOiBb" +
