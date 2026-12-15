@@ -6,7 +6,6 @@ import android.net.Uri
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -21,6 +20,10 @@ import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Smartphone
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Face
+import io.github.steve_linux.photograin.ui.people.PeopleTab
+import androidx.compose.material.icons.outlined.Map as MapIcon
+import io.github.steve_linux.photograin.ui.map.MapTab
 import androidx.compose.material3.Button
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
@@ -32,7 +35,6 @@ import io.github.steve_linux.photograin.model.DevicePhoto
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -137,8 +139,10 @@ import io.github.steve_linux.photograin.ui.guide.guideHighlights
 import io.github.steve_linux.photograin.ui.theme.PhotoWorkspaceTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-/** The three places of the start screen, as tabs along the bottom like Lightroom's. */
-enum class HomeTab { HOME, LIBRARY, GALLERY }
+import io.github.steve_linux.photograin.ui.components.horizontalScrollWithHint
+import io.github.steve_linux.photograin.ui.components.HintedLazyRow
+/** The places of the start screen, as tabs along the bottom like Lightroom's. */
+enum class HomeTab { HOME, LIBRARY, GALLERY, PEOPLE, MAP }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -177,6 +181,8 @@ fun HomeScreen(
                                     HomeTab.HOME -> R.string.app_name
                                     HomeTab.LIBRARY -> R.string.home_tab_library
                                     HomeTab.GALLERY -> R.string.home_tab_gallery
+                                    HomeTab.PEOPLE -> R.string.home_tab_people
+                                    HomeTab.MAP -> R.string.home_tab_map
                                 },
                             ),
                             style = MaterialTheme.typography.titleLarge,
@@ -242,8 +248,9 @@ fun HomeScreen(
             },
             bottomBar = { HomeTabBar(tab) { tab = it } },
             floatingActionButton = {
-                // One round "+" that adds a photo from anywhere, as in Lightroom.
-                FloatingActionButton(
+                // One round "+" that adds a photo from anywhere, as in Lightroom; not over the map,
+                // where it would hide the markers and the photo strip.
+                if (tab != HomeTab.MAP) FloatingActionButton(
                     onClick = onOpenPicker,
                     shape = CircleShape,
                     containerColor = MaterialTheme.colorScheme.primary,
@@ -281,6 +288,17 @@ fun HomeScreen(
                     onOpenPicker = onOpenPicker,
                     onBatch = onBatchPhotos,
                 )
+                HomeTab.PEOPLE -> PeopleTab(
+                    modifier = content,
+                    recents = recents,
+                    onOpen = { onOpen(it, 1) },
+                    onSettings = onSettings,
+                )
+                HomeTab.MAP -> MapTab(
+                    modifier = content,
+                    recents = recents,
+                    onOpen = { onOpen(it, 1) },
+                )
             }
         }
     }
@@ -298,6 +316,8 @@ private fun HomeTabBar(selected: HomeTab, onSelect: (HomeTab) -> Unit) {
                     HomeTab.HOME -> Icons.Outlined.Home to R.string.home_tab_home
                     HomeTab.LIBRARY -> Icons.Outlined.PhotoLibrary to R.string.home_tab_library
                     HomeTab.GALLERY -> Icons.Outlined.Smartphone to R.string.home_tab_gallery
+                    HomeTab.PEOPLE -> Icons.Outlined.Face to R.string.home_tab_people
+                    HomeTab.MAP -> Icons.Outlined.MapIcon to R.string.home_tab_map
                 }
                 Column(
                     Modifier.weight(1f).heightIn(min = 56.dp)
@@ -356,7 +376,7 @@ private fun HomeOverview(
             if (recents.isEmpty()) {
                 FirstEditCard(onOpenPicker, Modifier.padding(horizontal = 16.dp))
             } else {
-                LazyRow(
+                HintedLazyRow(
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
@@ -376,7 +396,7 @@ private fun HomeOverview(
             val shown = access != DevicePhotos.Access.NONE && latest.isNotEmpty()
             SectionHeader(R.string.home_from_phone, onMore = { onShowTab(HomeTab.GALLERY) })
             if (shown) {
-                LazyRow(
+                HintedLazyRow(
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
@@ -410,7 +430,7 @@ private fun HomeOverview(
         // Ways to start an edit: each asks for the photo next.
         Column {
             SectionHeader(R.string.home_start_editing, onMore = null)
-            LazyRow(
+            HintedLazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -431,7 +451,7 @@ private fun HomeOverview(
         // Short lessons, each opening the guide on its topic.
         Column {
             SectionHeader(R.string.home_learn, onMore = { onGuide(null) })
-            LazyRow(
+            HintedLazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -664,7 +684,7 @@ private fun LibraryTab(
                         Icon(Icons.Outlined.Close, stringResource(R.string.library_clear_search))
                     } },
                 )
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.horizontalScrollWithHint(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     LibraryStatusFilter(status) { status = it }
                     LibraryFlagFilter(flagFilter) { flagFilter = it }
                     LibrarySortFilter(sort) { sort = it }
@@ -1040,7 +1060,7 @@ private fun LibraryStatusFilter(value: PhotoLibraryQuery.Status, onSelect: (Phot
 private fun AlbumRow(albums: List<Album>, selected: String?, onSelect: (String?) -> Unit, onCreate: (String) -> Unit) {
     var naming by remember { mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
+        Modifier.fillMaxWidth().horizontalScrollWithHint(rememberScrollState()).padding(horizontal = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         FilterChip(selected = selected == null, onClick = { onSelect(null) }, label = { Text(stringResource(R.string.recent_edits)) })

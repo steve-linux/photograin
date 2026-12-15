@@ -13,7 +13,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.Color
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -96,6 +95,7 @@ import io.github.steve_linux.photograin.ui.live.LiveView
 import io.github.steve_linux.photograin.ui.theme.PhotoWorkspaceTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import io.github.steve_linux.photograin.ui.components.horizontalScrollWithHint
 
 /**
  * The video editor: the preview plays through the same GPU pipeline as photos, so presets,
@@ -346,7 +346,7 @@ private fun VideoWorkspace(viewModel: VideoViewModel, onClose: () -> Unit) {
 
             // Tools.
             Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 4.dp),
+                Modifier.fillMaxWidth().horizontalScrollWithHint(rememberScrollState()).padding(horizontal = 8.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 for (tool in VideoTool.entries) {

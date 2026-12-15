@@ -345,3 +345,128 @@ sh convert.sh
 ```
 
 e caricare `photograin-masks.zip` nella release `models-1`.
+
+## Depth Anything V2 Small (profondità)
+
+`photograin-depth.zip` contiene `depth.ncnn.param` e `depth.ncnn.bin`: il modello **Depth Anything
+V2 Small** (Lihe Yang et al., «Depth Anything V2», NeurIPS 2024), un ViT-S DINOv2 con testa DPT
+(25 milioni di parametri), convertito per ncnn con pesi in fp16. Stima la profondità relativa di
+una foto (l'inverso della distanza, a meno di scala e spostamento) per le maschere «Intervallo di
+profondità» e la sfocatura obiettivo con profondità.
+
+- **Licenza**: Apache-2.0. Attenzione: solo la versione Small lo è; Base, Large e Giant sono
+  CC-BY-NC-4.0 e non si possono usare.
+- **Pesi originali**: la versione per la libreria transformers,
+  [depth-anything/Depth-Anything-V2-Small-hf](https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf),
+  commit `5426e4f0f36572d16453bbda7a8389317b1bef99`:
+  - `config.json` SHA-256 `c56698d3643dde1f83ea2212759e6b31a22b8f827246a36dd007ee8a22b3ff75`
+  - `model.safetensors` SHA-256 `3152477ce0d8d6978d76b995120de97cb5b928701fd0f817769f59e249a16b70`
+
+  Ingresso: RGB 518×518 (multiplo dei blocchi da 14 pixel del ViT), normalizzato con media
+  0,485 / 0,456 / 0,406 e deviazione 0,229 / 0,224 / 0,225; uscita: 518×518 valori, più grandi
+  per ciò che è più vicino.
+- **Conversione**: [`tools/depth/convert.sh`](../tools/depth/convert.sh) con torch 2.9.0,
+  transformers 5.26.0 e pnnx 20260526 (`pip install torch==2.9.0 transformers==5.26.0
+  pnnx==20260526 ncnn`); scarica gli originali e ne controlla lo SHA-256.
+  [`export.py`](../tools/depth/export.py) traccia il modello a 518×518, [`verify.py`](../tools/depth/verify.py)
+  confronta ncnn con PyTorch.
+- **File prodotti**:
+  - `depth.ncnn.param` SHA-256 `785691202c905046f10862eba906d41445f617420a86897e827fe597bdaa7586`
+  - `depth.ncnn.bin` SHA-256 `0287ccf554653779e78308217210c9436e71435a499b19b4b2a730772fd49598`
+  - `photograin-depth.zip` (51 MB, 50 604 952 byte) SHA-256 `aec771af22250ddcdd9a665b490d3a7ec2b17d6e6ca23660b901017591fbbe12`
+## Volti (vista Persone)
+
+`photograin-faces.zip` contiene due modelli dell'[OpenCV Model Zoo](https://github.com/opencv/opencv_zoo),
+convertiti per ncnn da [`tools/faces/convert.sh`](../tools/faces/convert.sh) con pnnx 20260526 e
+onnx (`pip install pnnx==20260526 onnx`). Servono solo alla scheda Persone, che è spenta finché
+l'utente non la attiva; l'app li carica solo allora.
+
+- **`yunet.ncnn.*`**: **YuNet** (Shiqi Yu et al., «YuNet: A Tiny Millisecond-level Face Detector»,
+  Machine Intelligence Research 2023), versione `2023mar`. Trova i volti in un quadrato di
+  640×640 pixel (la foto ridotta in alto a sinistra, il resto nero) e per ognuno dà riquadro,
+  punteggio e cinque punti: occhi, punta del naso, angoli della bocca. Ingresso BGR 0..255;
+  uscite: per le griglie da 8, 16 e 32 pixel, probabilità di classe e di oggetto, riquadro e punti,
+  decodificati in `FaceDetection.kt` come fa `FaceDetectorYN` di OpenCV (punteggio
+  √(classe·oggetto) ≥ 0,9, sovrapposizioni oltre 0,3 scartate). Pesi fp16, 110 kB.
+  - **Licenza**: MIT, copyright 2020 Shiqi Yu (file `LICENSE` della cartella del modello nello zoo).
+  - **Originale**: <https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx>
+    SHA-256 `8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4`.
+- **`sface.ncnn.*`**: **SFace** (Yaoyao Zhong et al., «SFace: Sigmoid-Constrained Hypersphere
+  Loss for Robust Face Recognition», IEEE TIP 2021), una MobileFaceNet. Legge il volto allineato
+  in 112×112 pixel (RGB 0..255) e dà 128 numeri: due volti della stessa persona hanno coseno alto.
+  L'allineamento (`FaceAlignment.kt`) è la similitudine (rotazione, scala uniforme, spostamento)
+  che porta i cinque punti di YuNet il più vicino possibile al modello di ArcFace, come in
+  `FaceRecognizerSF` di OpenCV. Pesi fp16, 19 MB.
+  - **Licenza**: Apache-2.0 (file `LICENSE` della cartella del modello nello zoo).
+  - **Originale**: <https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/face_recognition_sface/face_recognition_sface_2021dec.onnx>
+    SHA-256 `0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79`.
+  - [`fix_onnx.py`](../tools/faces/fix_onnx.py) toglie il dropout (che in inferenza non fa nulla)
+    e fonde l'ultima batch norm nel livello completamente connesso che la segue: il risultato non
+    cambia (al più 2·10⁻⁶ con onnxruntime) e all'app non serve il livello BatchNorm di ncnn.
+- **File prodotti**:
+  - `yunet.ncnn.param` SHA-256 `b5b3d417feee8493f735eb95b82cca07a6ddf2652c7c6e9171b69506d57b1700`
+  - `yunet.ncnn.bin` SHA-256 `203db997aa617f13fae3e0c7e2b137e997825a18c3121b8d96c65c9a19a90e7b`
+  - `sface.ncnn.param` SHA-256 `7c4f8f749bcf40fe6ced23c62803ed723b341bdd7de59e7cfbf07fb492357552`
+  - `sface.ncnn.bin` SHA-256 `f06efb2085beecd74569a128b9daf3babfd40e233eb6c07544e53842765578f3`
+  - `photograin-faces.zip` (19,4 MB) SHA-256 `19f153cb9a07b9c68fc8c70b47ee0c05b71c5c6f1a3a9ba30205e912065ec6de`
+
+Per rigenerarlo:
+
+```sh
+cd tools/depth
+sh convert.sh
+```
+
+e caricare `photograin-depth.zip` nella release `models-1`. Verificato rispetto a PyTorch sullo
+stesso ingresso, con ncnn in fp32 sulla CPU come nell'app: con i pesi in fp32 l'uscita differisce
+di al più 0,001 livelli su 255 (sull'intervallo dei valori); con i pesi in fp16, quelli inclusi,
+di al più 2,4 livelli (media 1,5), quasi tutto uno spostamento uniforme (deviazione 0,4 livelli)
+che l'app toglie comunque: dopo aver riportato i valori a 0..1 la differenza massima è 0,7 livelli
+e la correlazione con PyTorch 0,99999. Il modello richiede circa 117 miliardi di operazioni.
+
+Nell'app ([`DepthEstimator`](../app/src/main/java/io/github/steve_linux/photograin/data/DepthEstimator.kt),
+[`DepthMap`](../app/src/main/java/io/github/steve_linux/photograin/model/DepthMap.kt)) la foto,
+raddrizzata secondo l'EXIF, viene schiacciata nel quadrato 518×518; l'uscita è riportata a 0..1
+tra il 1° e il 99° percentile (0 la cosa più lontana della foto, 1 la più vicina), girata come la
+foto salvata e ingrandita alla griglia delle maschere (1024 pixel sul lato lungo). Il modello vede
+la foto a bassa risoluzione, quindi i bordi della profondità sono morbidi: un filtro guidato (He,
+Sun e Tang, 2010) con la luminosità della foto, raggio 6 celle, li allinea ai bordi veri. La
+sfocatura con profondità è una maschera di profondità invertita con la sfocatura obiettivo:
+nitida nell'intervallo a fuoco, poi sempre più sfocata con la differenza di inverso della
+distanza, come la sfocatura di un obiettivo vero, fino al massimo del cursore.
+cd tools/faces
+sh convert.sh
+```
+
+e caricare `photograin-faces.zip` nella release `models-1`. La conversione è riproducibile: due
+esecuzioni danno lo stesso zip.
+
+**Verifica** ([`tools/faces/verify.py`](../tools/faces/verify.py), con `masks_probe` compilato da
+`tools/masks`, cioè lo stesso `scene.cpp` dell'app e ncnn con gli stessi livelli): su quattro foto
+con sei volti, ncnn trova gli stessi volti di onnxruntime (le uscite grezze di YuNet differiscono di
+al più 0,06, senza effetto sui volti trovati) e le caratteristiche di SFace hanno coseno ≥ 0,99998
+con quelle di onnxruntime. Sulla foto di prova di SFace (una persona da vicino, poi la stessa in un
+gruppo di cinque, con il volto di 29×37 pixel) la stessa persona ha coseno 0,49, le altre coppie al
+più 0,27.
+
+**Raggruppamento** (`FaceIndex.kt`): ogni volto nuovo va alla persona il cui volto medio gli
+somiglia di più, da un coseno di 0,363 in su (la soglia di OpenCV per SFace), altrimenti diventa una
+persona nuova; due volti della stessa foto non vanno mai alla stessa persona. Dopo ogni gruppo di
+foto, le persone senza nome i cui volti medi hanno coseno ≥ 0,45 si uniscono, tranne se compaiono
+insieme in una foto o se l'utente ha detto che un volto non è di quella persona. I nomi, le unioni e
+i «Non è questa persona» dell'utente restano: un volto rifiutato non torna più alla stessa persona.
+Si analizzano le foto della Galleria (se l'app può leggerle) e quelle modificate, a 1024 pixel sul
+lato lungo; un volto più piccolo di 14 pixel nel quadrato di YuNet (circa un ventesimo della foto) è
+ignorato, perché troppo piccolo per riconoscerlo.
+
+**Privacy**: tutto avviene sul telefono e l'app non ha il permesso INTERNET. I volti trovati (riquadro
+e 128 numeri ciascuno), le persone e i nomi sono in `no_backup/faces/index.bin`, che Android non copia
+mai nei backup né nel trasferimento a un nuovo telefono; l'interruttore è in `faces.xml`, escluso
+dalle regole di backup. Impostazioni → Persone → «Cancella tutti i dati dei volti» cancella il file;
+spegnendo Persone si può scegliere se cancellarli o tenerli.
+
+**Limiti**: le soglie sono quelle consigliate per SFace e sono state provate su poche foto; con
+luce scarsa, volti di profilo, occhiali scuri o bambini che crescono una persona può risultare divisa
+in più gruppi (si uniscono con «Unisci») o, più di rado, due persone simili possono finire insieme
+(si separano con «Non è questa persona»). YuNet vede volti da circa 10 a 300 pixel nel suo quadrato:
+in una foto di gruppo molto ampia i volti lontani possono sfuggire.

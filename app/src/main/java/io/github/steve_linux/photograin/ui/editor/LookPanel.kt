@@ -6,7 +6,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -55,6 +54,7 @@ import io.github.steve_linux.photograin.model.Preset
 import io.github.steve_linux.photograin.model.PresetTarget
 import io.github.steve_linux.photograin.model.Suggestion
 import io.github.steve_linux.photograin.model.SuggestionReason
+import io.github.steve_linux.photograin.ui.components.horizontalScrollWithHint
 
 /**
  * Presets (recommended for the photo, built-in, adaptive and saved) and creative LUTs with
@@ -82,6 +82,8 @@ fun LookPanel(
     onAmountFinished: () -> Unit,
     /** Suggestions and adaptive presets work with a photo's masks; a video shows neither. */
     photoPresets: Boolean = true,
+    /** Imports Lightroom presets (.xmp, .lrtemplate); null hides the button. */
+    onImportLightroom: ((List<Uri>) -> Unit)? = null,
 ) {
     val look = edit.adjustments.look
     // A preset is shown as active while the photo is exactly what it would produce.
@@ -96,6 +98,10 @@ fun LookPanel(
     // .cube files have no registered MIME type, so the picker has to offer every file.
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) onImportLut(uri)
+    }
+    // Neither .xmp nor .lrtemplate has a MIME type every file manager knows, so every file is offered.
+    val lightroomPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) onImportLightroom?.invoke(uris)
     }
 
     Column(
@@ -167,6 +173,11 @@ fun LookPanel(
                 onClick = { naming = true },
                 label = { Text(stringResource(R.string.look_save_preset)) },
                 leadingIcon = { Icon(Icons.Outlined.Add, null, Modifier.size(18.dp)) },
+            )
+            if (onImportLightroom != null) AssistChip(
+                onClick = { lightroomPicker.launch(arrayOf("*/*")) },
+                label = { Text(stringResource(R.string.look_import_lightroom)) },
+                leadingIcon = { Icon(Icons.Outlined.FileOpen, null, Modifier.size(18.dp)) },
             )
         }
 
@@ -318,7 +329,7 @@ private fun SectionTitle(@StringRes text: Int) {
 @Composable
 private fun ChipRow(content: @Composable () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        Modifier.fillMaxWidth().horizontalScrollWithHint(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) { content() }
 }

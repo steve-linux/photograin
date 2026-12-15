@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.steve_linux.photograin.ui.editor
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,8 +15,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoFixHigh
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Face
+import androidx.compose.material.icons.outlined.Grain
+import androidx.compose.material.icons.outlined.PersonRemove
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.Healing
 import androidx.compose.material.icons.outlined.RemoveRedEye
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -32,11 +36,14 @@ import androidx.compose.ui.unit.dp
 import io.github.steve_linux.photograin.R
 import io.github.steve_linux.photograin.model.RetouchSpot
 import io.github.steve_linux.photograin.model.RetouchType
+import io.github.steve_linux.photograin.ui.components.horizontalScrollWithHint
 
 /**
  * Healing, clone, red eye and object removal: the type and size of the next spot, and the
  * selected spot's settings. [canRemove] is false where the inpainting model cannot run;
- * [removing] while it works.
+ * [removing] while it works. Above them, removing distractions found by themselves: people
+ * and skin blemishes (with the masks pack) and sensor dust, with the spot view that makes dust
+ * stand out.
  */
 @Composable
 fun RetouchPanel(
@@ -46,6 +53,14 @@ fun RetouchPanel(
     size: Float,
     canRemove: Boolean,
     removing: Boolean,
+    finding: Distraction?,
+    showSpots: Boolean,
+    sensitivity: Float,
+    onRemovePeople: () -> Unit,
+    onRemoveDust: () -> Unit,
+    onRemoveBlemishes: () -> Unit,
+    onShowSpots: (Boolean) -> Unit,
+    onSensitivity: (Float) -> Unit,
     onType: (RetouchType) -> Unit,
     onSize: (Float) -> Unit,
     onSpot: (RetouchSpot) -> Unit,
@@ -65,7 +80,7 @@ fun RetouchPanel(
             val current = spot?.type ?: type
             // The chips scroll on narrow screens, so the delete button always keeps its place.
             Row(
-                Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                Modifier.weight(1f).horizontalScrollWithHint(rememberScrollState()),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 FilterChip(
@@ -103,6 +118,34 @@ fun RetouchPanel(
                     Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.retouch_delete))
                 }
             }
+        }
+        DistractionRow(canRemove, finding, showSpots, onRemovePeople, onRemoveDust, onRemoveBlemishes, onShowSpots)
+        if (finding != null) {
+            Text(
+                stringResource(
+                    when (finding) {
+                        Distraction.PEOPLE -> R.string.distractions_finding_people
+                        Distraction.DUST -> R.string.distractions_finding_dust
+                        Distraction.BLEMISHES -> R.string.distractions_finding_blemishes
+                    },
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 4.dp),
+            )
+            LinearProgressIndicator(Modifier.fillMaxWidth().padding(bottom = 8.dp))
+        }
+        if (showSpots) {
+            ParamSlider(
+                label = stringResource(R.string.distractions_sensitivity),
+                help = helpFor(R.string.distractions_sensitivity),
+                value = sensitivity,
+                range = 0f..1f,
+                display = "${Math.round(sensitivity * 100)}",
+                onChange = onSensitivity,
+                onChangeFinished = {},
+                onReset = { onSensitivity(0.5f) },
+            )
         }
         if (removing) {
             Text(
@@ -184,6 +227,57 @@ fun RetouchPanel(
             },
         )
         OpacitySlider(spot, onSpot, onChangeFinished)
+    }
+}
+
+/**
+ * Buttons that find people, skin blemishes and dust to remove, and the switch of the spot view.
+ * People need the inpainting model ([canRemove]); a button is off while something is being
+ * looked for.
+ */
+@Composable
+private fun DistractionRow(
+    canRemove: Boolean,
+    finding: Distraction?,
+    showSpots: Boolean,
+    onRemovePeople: () -> Unit,
+    onRemoveDust: () -> Unit,
+    onRemoveBlemishes: () -> Unit,
+    onShowSpots: (Boolean) -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().horizontalScrollWithHint(rememberScrollState()).padding(top = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (canRemove) {
+            AssistChip(
+                onClick = onRemovePeople,
+                enabled = finding == null,
+                label = { Text(stringResource(R.string.distractions_people)) },
+                leadingIcon = { Icon(Icons.Outlined.PersonRemove, contentDescription = null, Modifier.size(18.dp)) },
+            )
+            Spacer(Modifier.size(8.dp))
+        }
+        AssistChip(
+            onClick = onRemoveDust,
+            enabled = finding == null,
+            label = { Text(stringResource(R.string.distractions_dust)) },
+            leadingIcon = { Icon(Icons.Outlined.Grain, contentDescription = null, Modifier.size(18.dp)) },
+        )
+        Spacer(Modifier.size(8.dp))
+        AssistChip(
+            onClick = onRemoveBlemishes,
+            enabled = finding == null,
+            label = { Text(stringResource(R.string.distractions_blemishes)) },
+            leadingIcon = { Icon(Icons.Outlined.Face, contentDescription = null, Modifier.size(18.dp)) },
+        )
+        Spacer(Modifier.size(8.dp))
+        FilterChip(
+            selected = showSpots,
+            onClick = { onShowSpots(!showSpots) },
+            label = { Text(stringResource(R.string.distractions_show_spots)) },
+            leadingIcon = { Icon(Icons.Outlined.Visibility, contentDescription = null, Modifier.size(18.dp)) },
+        )
     }
 }
 

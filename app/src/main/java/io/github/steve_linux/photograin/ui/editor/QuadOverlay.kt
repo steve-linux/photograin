@@ -149,7 +149,7 @@ fun QuadOverlay(
         val active = corner
         val touch = finger
         if (active != null && touch != null) {
-            drawMagnifier(p, active, touch, space, bitmap, paint)
+            drawMagnifier(p[active], touch, space, bitmap, paint) { drawQuad(p, active, it) }
         }
     }
 }
@@ -180,14 +180,17 @@ private fun DrawScope.drawQuad(p: List<Offset>, corner: Int?, scale: Float) {
     }
 }
 
-/** A round magnifier in a top corner showing the photo around the dragged corner, with a crosshair on it. */
-private fun DrawScope.drawMagnifier(
-    p: List<Offset>,
-    active: Int,
+/**
+ * A round magnifier in a top corner showing the photo around [target], with a crosshair on it;
+ * [overlay] draws the lines or points on top, given the magnification.
+ */
+internal fun DrawScope.drawMagnifier(
+    target: Offset,
     touch: Offset,
     space: MaskSpace,
     bitmap: Bitmap?,
     paint: Paint,
+    overlay: DrawScope.(scale: Float) -> Unit,
 ) {
     val radius = 64.dp.toPx()
     val margin = 12.dp.toPx()
@@ -196,7 +199,6 @@ private fun DrawScope.drawMagnifier(
     val leftCenter = Offset(margin + radius, margin + radius)
     val rightCenter = Offset(size.width - margin - radius, margin + radius)
     val center = if ((touch - leftCenter).getDistance() < radius * 2.2f) rightCenter else leftCenter
-    val target = p[active]
 
     drawCircle(Color.Black.copy(alpha = 0.4f), radius = radius + 3.dp.toPx(), center = center)
     val circle = Path().apply { addOval(androidx.compose.ui.geometry.Rect(center, radius)) }
@@ -211,7 +213,7 @@ private fun DrawScope.drawMagnifier(
                 val matrix = localBitmapToScreen(space, target, bitmap)
                 if (matrix != null) drawIntoCanvas { it.nativeCanvas.drawBitmap(bitmap, matrix, paint) }
             }
-            drawQuad(p, active, magnify)
+            overlay(magnify)
         }
     }
     // Crosshair on the exact point.

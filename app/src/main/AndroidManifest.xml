@@ -21,12 +21,15 @@
         android:name="android.hardware.camera.any"
         android:required="false" />
 
-    <!-- Photograin works offline: drop the network permissions the media libraries ask for. -->
+    <!-- The Map tab reads where photos were taken: since Android 10 the GPS data of photos is
+         hidden without this. Asked with access to the photos, only from the Map tab. -->
+    <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
+
+    <!-- Only for the Map tab's optional OpenStreetMap layer, off until the person turns it on;
+         everything else works offline. The network-state permission the libraries ask for is dropped. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission
         android:name="android.permission.ACCESS_NETWORK_STATE"
-        tools:node="remove" />
-    <uses-permission
-        android:name="android.permission.INTERNET"
         tools:node="remove" />
 
     <uses-feature
