@@ -1119,4 +1119,21 @@
     <string name="hint_action_ev_down">−1 EV</string>
     <string name="hint_action_ev_up">+1 EV</string>
     <string name="hint_action_raw">RAW</string>
+    <!-- Assistant chat -->
+    <string name="assistant_ask">Ask</string>
+    <string name="assistant_chat_intro">Ask about this photo: the assistant looks at it on your phone, offline. The first answer takes a few seconds.</string>
+    <string name="assistant_q_improve">What would you improve?</string>
+    <string name="assistant_q_light">How do I fix the light?</string>
+    <string name="assistant_q_style">Which style suits it?</string>
+    <string name="assistant_q_shoot">How could I shoot it better?</string>
+    <string name="assistant_chat_hint">Ask about the photo</string>
+    <string name="assistant_chat_send">Send</string>
+    <string name="assistant_chat_stop">Stop</string>
+    <string name="assistant_chat_clear">New conversation</string>
+    <string name="assistant_chat_looking">Looking at the photo…</string>
+    <string name="assistant_chat_failed">The assistant could not answer. Try again, or free some memory.</string>
+    <string name="assistant_chat_missing">To chat about the photo, install the Assistant pack from Settings › AI models.</string>
+    <string name="assistant_chat_unsupported">The chat needs a 64-bit phone.</string>
+    <string name="settings_model_assistant">Assistant</string>
+    <string name="settings_model_assistant_desc">Answers questions about the photo in the editor\'s Assistant · %1$s</string>
 </resources>

@@ -35,6 +35,7 @@ import io.github.steve_linux.photograin.data.ObjectSelector
 import io.github.steve_linux.photograin.data.SceneSegmenter
 import io.github.steve_linux.photograin.data.SkySelector
 import io.github.steve_linux.photograin.data.SubjectSegmenter
+import io.github.steve_linux.photograin.data.PhotoAssistant
 import io.github.steve_linux.photograin.model.BaseOrientation
 import io.github.steve_linux.photograin.model.DepthMap
 import io.github.steve_linux.photograin.model.AdjustmentGroup
@@ -93,6 +94,7 @@ import io.github.steve_linux.photograin.model.PhotoTraits
 import io.github.steve_linux.photograin.model.Preset
 import io.github.steve_linux.photograin.model.PresetAdvisor
 import io.github.steve_linux.photograin.model.Advice
+import io.github.steve_linux.photograin.model.AssistantPrompt
 import io.github.steve_linux.photograin.model.AdviceKind
 import io.github.steve_linux.photograin.model.EditAdvisor
 import io.github.steve_linux.photograin.model.PhotoFacts
@@ -192,6 +194,16 @@ data class EditorUiState(
     val facts: PhotoFacts? = null,
     /** Advice the user set aside for this photo. */
     val dismissedAdvice: Set<AdviceKind> = emptySet(),
+    /** The assistant pack is installed and its model can run: the assistant can chat. */
+    val assistantPack: Boolean = false,
+    /** The conversation with the assistant about this photo. */
+    val chat: List<ChatMessage> = emptyList(),
+    /** The assistant is loading its model and looking at the photo, before the first answer. */
+    val chatLoading: Boolean = false,
+    /** The assistant is answering. */
+    val chatAnswering: Boolean = false,
+    /** The last question could not be answered. */
+    val chatFailed: Boolean = false,
     /** The AI masks pack is installed: people and landscape masks work. */
     val masksPack: Boolean = false,
     /** The depth pack is installed: depth masks and the lens blur by depth work. */
@@ -292,6 +304,9 @@ data class EditorUiState(
     val activeMask: Int? get() = selectedMask?.takeIf { it in edit.masks.indices }
 }
 
+/** One message of the conversation with the assistant. */
+data class ChatMessage(val fromUser: Boolean, val text: String)
+
 /** [full] is [of], a preview, with all of its noise removed by the AI. */
 class DenoisedPreview(val of: Bitmap, val full: Bitmap)
 
@@ -390,7 +405,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         loadJob?.cancel()
         _state.update {
             EditorUiState(loading = true, hasCopiedAdjustments = it.hasCopiedAdjustments, luts = it.luts, userPresets = it.userPresets,
-                denoiseAvailable = it.denoiseAvailable, masksPack = it.masksPack)
+                denoiseAvailable = it.denoiseAvailable, masksPack = it.masksPack, assistantPack = it.assistantPack)
         }
         loadJob = viewModelScope.launch {
             try {
@@ -465,7 +480,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         loadJob?.cancel()
         _state.update {
             EditorUiState(hasCopiedAdjustments = it.hasCopiedAdjustments, luts = it.luts, userPresets = it.userPresets,
-                denoiseAvailable = it.denoiseAvailable, masksPack = it.masksPack)
+                denoiseAvailable = it.denoiseAvailable, masksPack = it.masksPack, assistantPack = it.assistantPack)
         }
     }
 
@@ -826,6 +841,83 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun dismissAdvice(kind: AdviceKind) = _state.update { it.copy(dismissedAdvice = it.dismissedAdvice + kind) }
+
+    private var chatJob: Job? = null
+    /** The preview the assistant's conversation is about, and the edits it was last told of. */
+    private var chatFor: Bitmap? = null
+    private var chatToldEdits: List<String>? = null
+    @Volatile private var chatStop = false
+
+    /** Asks the assistant [question] about the photo; the answer comes into [EditorUiState.chat] as it is written. */
+    fun askAssistant(question: String) {
+        val text = question.trim()
+        val start = _state.value
+        val image = start.image ?: return
+        if (text.isEmpty() || !start.assistantPack || chatJob?.isActive == true) return
+        val photo = image.preview
+        chatStop = false
+        _state.update {
+            it.copy(chat = it.chat + ChatMessage(true, text) + ChatMessage(false, ""), chatAnswering = true, chatFailed = false)
+        }
+        chatJob = viewModelScope.launch {
+            val app = getApplication<Application>()
+            try {
+                withContext(Dispatchers.Default) {
+                    val s = _state.value
+                    val advice = s.facts?.let { EditAdvisor.advise(it.copy(denoiseAvailable = s.denoiseAvailable), s.edit, s.dismissedAdvice) }.orEmpty()
+                    val edits = AssistantPrompt.changes(s.edit)
+                    var prompt = text
+                    if (chatFor !== photo) {
+                        _state.update { it.copy(chatLoading = true) }
+                        val language = AssistantPrompt.languageName(app.resources.configuration.locales[0])
+                        PhotoAssistant.start(app, AssistantPrompt.system(s.facts, s.edit, advice, language), photo)
+                        chatFor = photo
+                    } else if (edits != chatToldEdits) {
+                        // The model saw the photo as it came: tell it what changed since.
+                        prompt = "(Edits now: ${edits.ifEmpty { listOf("none") }.joinToString(", ")}.)\n$text"
+                    }
+                    chatToldEdits = edits
+                    PhotoAssistant.ask(app, prompt) { piece ->
+                        _state.update { st ->
+                            if (st.image?.preview !== photo) return@update st
+                            val last = st.chat.lastOrNull()
+                            st.copy(chatLoading = false, chat = st.chat.dropLast(1) + (last ?: ChatMessage(false, "")).let { it.copy(text = it.text + piece) })
+                        }
+                        !chatStop && _state.value.image?.preview === photo
+                    }
+                }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                Log.w(TAG, "The assistant could not answer", e)
+                chatFor = null
+                _state.update { st ->
+                    if (st.image?.preview !== photo) st else st.copy(chatFailed = true, chat = st.chat.dropLastWhile { !it.fromUser && it.text.isEmpty() })
+                }
+            } finally {
+                _state.update { it.copy(chatLoading = false, chatAnswering = false) }
+            }
+        }
+    }
+
+    /** Stops the answer being written; what is written so far stays. */
+    fun stopAssistant() {
+        chatStop = true
+    }
+
+    /** Clears the conversation: the next question starts a new one. */
+    fun clearChat() {
+        if (chatJob?.isActive == true) return
+        chatFor = null
+        chatToldEdits = null
+        _state.update { it.copy(chat = emptyList(), chatFailed = false) }
+    }
+
+    override fun onCleared() {
+        chatStop = true
+        // The model can take a moment to finish its answer: free it off the main thread.
+        Thread { PhotoAssistant.free() }.start()
+        super.onCleared()
+    }
 
     /** The ISO the photo at [uri] was taken at, from its EXIF data. */
     private fun readIso(uri: Uri): Int? = runCatching {
@@ -1755,7 +1847,9 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                 val available = installed?.contains(ModelPack.DENOISE.id) == true && AiDenoiser.available
                 val masks = installed?.contains(ModelPack.MASKS.id) == true
                 val depth = installed?.contains(ModelPack.DEPTH.id) == true
-                _state.update { it.copy(denoiseAvailable = available, masksPack = masks, depthPack = depth) }
+                val assistant = installed?.contains(ModelPack.ASSISTANT.id) == true && PhotoAssistant.available
+                if (!assistant) PhotoAssistant.free()
+                _state.update { it.copy(denoiseAvailable = available, masksPack = masks, depthPack = depth, assistantPack = assistant) }
             }
         }
         viewModelScope.launch(Dispatchers.IO) { ModelPacks.installed(app) }

@@ -1105,4 +1105,21 @@
     <string name="hint_action_ev_down">−1 EV</string>
     <string name="hint_action_ev_up">+1 EV</string>
     <string name="hint_action_raw">RAW</string>
+    <!-- Assistant chat -->
+    <string name="assistant_ask">Chiedi</string>
+    <string name="assistant_chat_intro">Fai una domanda su questa foto: l\'assistente la guarda sul telefono, offline. La prima risposta richiede qualche secondo.</string>
+    <string name="assistant_q_improve">Cosa miglioreresti?</string>
+    <string name="assistant_q_light">Come sistemo la luce?</string>
+    <string name="assistant_q_style">Che stile le si addice?</string>
+    <string name="assistant_q_shoot">Come potevo scattarla meglio?</string>
+    <string name="assistant_chat_hint">Chiedi qualcosa sulla foto</string>
+    <string name="assistant_chat_send">Invia</string>
+    <string name="assistant_chat_stop">Ferma</string>
+    <string name="assistant_chat_clear">Nuova conversazione</string>
+    <string name="assistant_chat_looking">Sto guardando la foto…</string>
+    <string name="assistant_chat_failed">L\'assistente non è riuscito a rispondere. Riprova, oppure libera un po\' di memoria.</string>
+    <string name="assistant_chat_missing">Per chiedere qualcosa sulla foto installa il pacchetto Assistente da Impostazioni › Modelli IA.</string>
+    <string name="assistant_chat_unsupported">La chat richiede un telefono a 64 bit.</string>
+    <string name="settings_model_assistant">Assistente</string>
+    <string name="settings_model_assistant_desc">Risponde alle domande sulla foto nell\'Assistente dell\'editor · %1$s</string>
 </resources>

@@ -3,6 +3,7 @@ package io.github.steve_linux.photograin
 
 import io.github.steve_linux.photograin.model.Adjustments
 import io.github.steve_linux.photograin.model.AdviceKind
+import io.github.steve_linux.photograin.model.AssistantPrompt
 import io.github.steve_linux.photograin.model.EditAdvisor
 import io.github.steve_linux.photograin.model.EditState
 import io.github.steve_linux.photograin.model.FaceBox
@@ -156,5 +157,24 @@ class AssistantTest {
         coach.dismiss(ShootingHintKind.TILT)
         assertNull(coach.update(tilted, 5000))
         assertNull(coach.update(tilted, 7000))
+    }
+
+    // --- Chat --------------------------------------------------------------------------------
+
+    @Test fun promptCarriesWhatTheAppKnows() {
+        val facts = PhotoFacts(PhotoTraits(meanLuminance = 0.2f, clippedHighlights = 0.03f, faces = 2), tilt = 2.4f, iso = 3200)
+        val edit = EditState(Adjustments(exposure = 0.5f, contrast = 0.2f))
+        val prompt = AssistantPrompt.system(facts, edit, EditAdvisor.advise(facts, edit), "Italian")
+        assertTrue(prompt.contains("answer in Italian"))
+        assertTrue(prompt.contains("brightness: dark"))
+        assertTrue(prompt.contains("faces: 2"))
+        assertTrue(prompt.contains("ISO: 3200 (noisy)"))
+        assertTrue(prompt.contains("horizon tilted by 2.4 degrees"))
+        assertTrue(prompt.contains("exposure +0.5 EV, contrast +20"))
+        assertTrue(prompt.contains("straighten"))
+        val plain = AssistantPrompt.system(null, EditState(), emptyList(), "English")
+        assertTrue(plain.contains("not edited yet"))
+        assertFalse(plain.contains("Measured"))
+        assertEquals("Italian", AssistantPrompt.languageName(java.util.Locale.ITALIAN))
     }
 }
