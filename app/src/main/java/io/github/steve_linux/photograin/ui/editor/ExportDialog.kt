@@ -48,6 +48,7 @@ import io.github.steve_linux.photograin.model.ExportTemplates
 import io.github.steve_linux.photograin.model.IptcInfo
 import io.github.steve_linux.photograin.model.NameFields
 import io.github.steve_linux.photograin.model.PxSize
+import io.github.steve_linux.photograin.render.UltraHdr
 import io.github.steve_linux.photograin.model.SharpenAmount
 import io.github.steve_linux.photograin.model.SharpenTarget
 import io.github.steve_linux.photograin.model.Signature
@@ -63,6 +64,8 @@ fun ExportDialog(
     sizeFor: (ExportOptions) -> PxSize?,
     onDismiss: () -> Unit,
     onExport: (ExportOptions) -> Unit,
+    /** Whether the photo, or one of the photos, is edited in HDR: offers saving it as Ultra HDR. */
+    hdr: Boolean = false,
 ) {
     var options by remember { mutableStateOf(initial) }
     val size = sizeFor(options)
@@ -82,6 +85,7 @@ fun ExportDialog(
                     onChange = { options = it },
                     size = size,
                     upscaleLimited = limited,
+                    hdr = hdr,
                 )
             }
         },
@@ -170,6 +174,8 @@ fun ExportOptionsEditor(
     /** Enlarging is offered per photo; the settings keep only a size limit as default. */
     allowUpscale: Boolean = true,
     upscaleLimited: Boolean = false,
+    /** Shows the Ultra HDR choice, for photos edited in HDR. */
+    hdr: Boolean = false,
 ) {
     val format = options.format
     val quality = options.quality.toFloat()
@@ -182,6 +188,7 @@ fun ExportOptionsEditor(
                 FilterChip(selected = format == f, onClick = { onChange(options.copy(format = f)) }, label = { Text(f.label) })
             }
         }
+        if (hdr) UltraHdrChoice(options, onChange)
         if (format.deep) {
             Text(
                 stringResource(R.string.export_tiff_hint),
@@ -311,6 +318,30 @@ fun ExportOptionsEditor(
         Spacer(Modifier.height(12.dp))
         NameTemplateEditor(options, onChange)
     }
+}
+
+/** Ultra HDR on or off, with what this phone and the chosen format and profile will actually save. */
+@Composable
+private fun UltraHdrChoice(options: ExportOptions, onChange: (ExportOptions) -> Unit) {
+    val jpeg = options.format == ExportFormat.JPEG
+    if (jpeg) {
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.export_ultra_hdr), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+            Switch(
+                checked = options.ultraHdr && UltraHdr.supported,
+                enabled = UltraHdr.supported,
+                onCheckedChange = { onChange(options.copy(ultraHdr = it)) },
+            )
+        }
+    }
+    val hint = when {
+        !jpeg -> R.string.export_ultra_hdr_jpeg_only
+        !UltraHdr.supported -> R.string.export_ultra_hdr_unsupported
+        !options.ultraHdr -> R.string.export_ultra_hdr_off
+        options.colorProfile == ColorProfile.ADOBE_RGB -> R.string.export_ultra_hdr_adobe
+        else -> R.string.export_ultra_hdr_hint
+    }
+    Text(stringResource(hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @OptIn(ExperimentalLayoutApi::class)

@@ -20,7 +20,7 @@ object PanelReset {
             Params.all.filter { it.id in ids }.fold(a) { acc, spec -> spec.set(acc, spec.get(defaults)) }
         fun ids(group: ToolGroup) = Params.forGroup(group).map { it.id }
         return when (panel) {
-            ToolGroup.LIGHT -> edit.copy(adjustments = sliders(ids(ToolGroup.LIGHT)).copy(curves = defaults.curves))
+            ToolGroup.LIGHT -> edit.copy(adjustments = sliders(ids(ToolGroup.LIGHT)).copy(curves = defaults.curves, hdr = defaults.hdr))
             ToolGroup.COLOR -> edit.copy(
                 adjustments = sliders(ids(ToolGroup.COLOR)).copy(
                     hsl = defaults.hsl,

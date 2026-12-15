@@ -59,6 +59,7 @@ import io.github.steve_linux.photograin.data.MetadataEntry
 import io.github.steve_linux.photograin.data.Preferences
 import io.github.steve_linux.photograin.data.XmpSidecars
 import io.github.steve_linux.photograin.model.PhotoLibraryQuery
+import io.github.steve_linux.photograin.ui.home.ColorLabelPicker
 import io.github.steve_linux.photograin.model.XmpSidecar
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -74,6 +75,7 @@ fun PhotoInfoDialog(image: LoadedImage, onDismiss: () -> Unit) {
     val preferences = remember(context) { Preferences(context) }
     var rating by remember(image.uri, preferences) { mutableIntStateOf(preferences.rating(image.uri)) }
     var flag by remember(image.uri, preferences) { mutableStateOf(preferences.flag(image.uri)) }
+    var label by remember(image.uri, preferences) { mutableStateOf(preferences.label(image.uri)) }
     val entries by produceState<List<MetadataEntry>?>(null, image.uri) {
         value = withContext(Dispatchers.IO) { Metadata.read(context, image.uri) }
     }
@@ -97,6 +99,10 @@ fun PhotoInfoDialog(image: LoadedImage, onDismiss: () -> Unit) {
                     preferences.setRating(image.uri, stars)
                     rating = stars
                 }
+                ColorLabelPicker(label) { chosen ->
+                    preferences.setLabel(image.uri, chosen)
+                    label = chosen
+                }
                 PhotoCatalogInfo(image.uri, onKeywords = { catalogDialog = 1 }, onAlbums = { catalogDialog = 2 })
                 XmpSidecarActions(image, onRead = { sidecar ->
                     if (sidecar.rejected) {
@@ -106,6 +112,10 @@ fun PhotoInfoDialog(image: LoadedImage, onDismiss: () -> Unit) {
                     if (sidecar.rating > 0) {
                         preferences.setRating(image.uri, sidecar.rating)
                         rating = sidecar.rating
+                    }
+                    if (sidecar.label != PhotoLibraryQuery.ColorLabel.NONE) {
+                        preferences.setLabel(image.uri, sidecar.label)
+                        label = sidecar.label
                     }
                 })
                 val list = entries ?: return@Column
