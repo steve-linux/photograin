@@ -128,13 +128,14 @@ object ExportWriter {
                 check(bitmap.compress(compressFormat(options.format), options.quality, out)) { "Encoding failed" }
             }
             runCatching { copyMetadata(context, original, tmp, options, iptc) }
+            val marks = runCatching { ratingMarks(context, original, options) }.getOrNull()
             // XMP and IPTC-IIM go in after ExifInterface, which would not keep them.
-            val tagged = if (iptc.isEmpty) null else runCatching {
+            val tagged = if (iptc.isEmpty && marks == null) null else runCatching {
                 val bytes = tmp.readBytes()
                 when (options.format) {
-                    ExportFormat.JPEG -> IptcWriter.intoJpeg(bytes, iptc)
-                    ExportFormat.PNG -> IptcWriter.intoPng(bytes, iptc)
-                    ExportFormat.WEBP -> IptcWriter.intoWebp(bytes, iptc)
+                    ExportFormat.JPEG -> IptcWriter.intoJpeg(bytes, iptc, marks)
+                    ExportFormat.PNG -> IptcWriter.intoPng(bytes, iptc, marks)
+                    ExportFormat.WEBP -> IptcWriter.intoWebp(bytes, iptc, marks)
                     else -> bytes
                 }
             }.getOrNull()
@@ -146,6 +147,13 @@ object ExportWriter {
         } finally {
             tmp.delete()
         }
+    }
+
+    /** The photo's rating, reject flag and color label for XMP, if the export keeps them and it has any. */
+    private fun ratingMarks(context: Context, original: Uri, options: ExportOptions): XmpRating? {
+        if (MetadataGroup.RATING !in options.keptGroups) return null
+        val preferences = Preferences(context)
+        return XmpRating.of(preferences.rating(original), preferences.flag(original), preferences.label(original))
     }
 
     private fun copyMetadata(context: Context, original: Uri, file: File, options: ExportOptions, iptc: IptcInfo) {
@@ -179,7 +187,8 @@ object ExportWriter {
      */
     private fun writeTiff(context: Context, bitmap: Bitmap, original: Uri, destination: Uri, options: ExportOptions, iptc: IptcInfo) {
         val exif = runCatching { exifPayload(context, original, options, iptc) }.getOrNull()
-        val xmp = IptcWriter.xmp(iptc)?.toByteArray(Charsets.UTF_8)
+        val marks = runCatching { ratingMarks(context, original, options) }.getOrNull()
+        val xmp = IptcWriter.xmp(iptc, marks)?.toByteArray(Charsets.UTF_8)
         val iim = IptcWriter.iim(iptc)
         val icc = bitmap.colorSpace?.let(::iccProfile)
         val w = bitmap.width

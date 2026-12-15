@@ -97,7 +97,7 @@ class SafFolderTarget(private val resolver: ContentResolver, private val tree: U
 }
 
 /**
- * Keeps the edits, versions, ratings, flags, keywords and albums of the photos in step with a
+ * Keeps the edits, versions, ratings, flags, color labels, keywords and albums of the photos in step with a
  * sync folder (see [SafFolderTarget]), so another phone with the same photos, or this one after
  * a reinstall, gets them back. The photos themselves stay where they are: each phone has its
  * own copy, found by file name and size (see [SyncPlan.fingerprint]).
@@ -179,7 +179,7 @@ object Sync {
             val doc = photoDoc(uri, fp, name, size, recipes, preferences, catalog)
             val item = SyncPlan.PHOTO + fp
             if (doc.versions.isNotEmpty() || doc.rating != 0 || doc.flag != PhotoLibraryQuery.Flag.NONE ||
-                doc.keywords.isNotEmpty() || item in base
+                doc.label != PhotoLibraryQuery.ColorLabel.NONE || doc.keywords.isNotEmpty() || item in base
             ) {
                 localDocs[item] = json.encodeToString(SyncedPhoto.serializer(), doc)
             }
@@ -273,7 +273,7 @@ object Sync {
         } else {
             versions
         }
-        return SyncedPhoto(fp, name, size, edits, preferences.rating(uri), preferences.flag(uri), catalog.keywords(uri))
+        return SyncedPhoto(fp, name, size, edits, preferences.rating(uri), preferences.flag(uri), catalog.keywords(uri), preferences.label(uri))
     }
 
     private fun albumDoc(album: Album, fingerprintOf: Map<String, String>): SyncedAlbum =
@@ -283,6 +283,7 @@ object Sync {
         recipes.replaceAll(uri, doc.versions.map { it.name to (EditState.fromJson(it.recipe) ?: EditState()) })
         preferences.setRating(uri, doc.rating.coerceIn(0, 5))
         preferences.setFlag(uri, doc.flag)
+        preferences.setLabel(uri, doc.label)
         catalog.remember(uri)
         catalog.setKeywords(uri, doc.keywords)
         if (doc.versions.isNotEmpty() && uri !in preferences.recents()) preferences.addRecent(uri)
