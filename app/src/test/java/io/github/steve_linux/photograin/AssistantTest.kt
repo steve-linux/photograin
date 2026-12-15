@@ -67,13 +67,17 @@ class AssistantTest {
         assertFalse(AdviceKind.CONTRAST in kinds(flat, fixed))
     }
 
-    @Test fun castsButNotSunsets() {
-        assertTrue(AdviceKind.WHITE_BALANCE in kinds(PhotoFacts(PhotoTraits(warmth = 0.2f))))
-        assertTrue(AdviceKind.WHITE_BALANCE in kinds(PhotoFacts(PhotoTraits(warmth = -0.15f))))
-        val sunset = PhotoFacts(PhotoTraits(warmth = 0.2f, sky = 0.3f, skyWarm = 0.6f))
+    @Test fun whiteBalanceOnlyWhereAutoWhiteBalanceCanFixIt() {
+        // A warm photo the auto white balance would cool: shown as a warm cast.
+        val warm = EditAdvisor.advise(PhotoFacts(PhotoTraits(warmth = 0.2f), whiteBalanceFix = -0.2f), EditState())
+        assertTrue(warm.first { it.kind == AdviceKind.WHITE_BALANCE }.value > 0f)
+        assertTrue(AdviceKind.WHITE_BALANCE in kinds(PhotoFacts(whiteBalanceFix = 0.15f)))
+        // A blue lake with nothing neutral: the tool finds no correction, so no advice.
+        assertFalse(AdviceKind.WHITE_BALANCE in kinds(PhotoFacts(PhotoTraits(warmth = -0.3f))))
+        val sunset = PhotoFacts(PhotoTraits(warmth = 0.2f, sky = 0.3f, skyWarm = 0.6f), whiteBalanceFix = -0.2f)
         assertFalse(AdviceKind.WHITE_BALANCE in kinds(sunset))
         assertFalse(AdviceKind.SKY in kinds(sunset))
-        assertFalse(AdviceKind.WHITE_BALANCE in kinds(PhotoFacts(PhotoTraits(warmth = 0.2f)), EditState(Adjustments(temperature = -0.2f))))
+        assertFalse(AdviceKind.WHITE_BALANCE in kinds(PhotoFacts(whiteBalanceFix = -0.2f), EditState(Adjustments(temperature = -0.2f))))
     }
 
     @Test fun noiseByIso() {

@@ -135,6 +135,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 enum class Message {
@@ -964,6 +965,24 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         Thread { PhotoAssistant.free() }.start()
         super.onCleared()
     }
+
+    /**
+     * The temperature correction auto white balance would make on [image] as it came, if it
+     * would make one worth advice; see [PhotoFacts.whiteBalanceFix].
+     */
+    private fun whiteBalanceFix(image: LoadedImage): Float? = runCatching {
+        val samples = readCropPreview(image, EditState())
+        val raw = image.rawColor
+        if (raw != null) {
+            val wb = RawAutoWhiteBalance.estimate(samples, raw) ?: return@runCatching null
+            // A RAW photo's correction is in kelvin: worth it when it moves the light enough to see.
+            val asShot = raw.temperatureOf(raw.asShot).first.toFloat()
+            if (asShot <= 0f || wb.kelvin <= 0f || abs(wb.kelvin - asShot) / asShot < 0.06f) null else (wb.kelvin - asShot) / asShot
+        } else {
+            val (temperature, tint) = AutoWhiteBalance.estimate(samples) ?: return@runCatching null
+            if (maxOf(abs(temperature), abs(tint)) < EditAdvisor.MIN_WHITE_BALANCE_FIX) null else temperature
+        }
+    }.getOrNull()
 
     /** The ISO the photo at [uri] was taken at, from its EXIF data. */
     private fun readIso(uri: Uri): Int? = runCatching {
@@ -2042,6 +2061,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                         }.getOrNull()
                     }
                     val iso = withContext(Dispatchers.IO) { readIso(image.uri) }
+                    val wbFix = withContext(Dispatchers.Default) { whiteBalanceFix(image) }
                     if (_state.value.image?.preview !== preview) return@collectLatest
                     suggestionsFor = preview
                     _state.update {
@@ -2055,6 +2075,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                                 lensProfile = image.lens != null,
                                 denoiseAvailable = it.denoiseAvailable,
                                 subjectAvailable = SubjectSegmenter.available,
+                                whiteBalanceFix = wbFix,
                             ),
                         )
                     }

@@ -60,6 +60,13 @@ data class PhotoFacts(
     val lensProfile: Boolean = false,
     val denoiseAvailable: Boolean = false,
     val subjectAvailable: Boolean = true,
+    /**
+     * What the automatic white balance would do to the photo as it came: its temperature
+     * correction (below 0 cools a warm photo), or null when it finds nothing to correct by,
+     * as in a photo with no neutral grays. The advice follows it, so that it never promises a
+     * correction the tool then cannot make.
+     */
+    val whiteBalanceFix: Float? = null,
 )
 
 /**
@@ -79,6 +86,9 @@ object EditAdvisor {
 
     /** From this ISO up, phone and camera photos show noise worth removing. */
     const val NOISY_ISO = 1600
+
+    /** A white balance correction smaller than this is not worth advice. */
+    const val MIN_WHITE_BALANCE_FIX = 0.08f
 
     fun advise(facts: PhotoFacts, edit: EditState, dismissed: Set<AdviceKind> = emptySet()): List<Advice> {
         val t = facts.traits
@@ -115,9 +125,10 @@ object EditAdvisor {
         val sky = t.sky ?: 0f
         val sunset = sky >= 0.08f && t.skyWarm >= 0.3f
         val wbTouched = a.temperature != 0f || a.tint != 0f || a.rawWhiteBalance != RawWhiteBalance()
-        if (!wbTouched && !sunset) {
-            if (t.warmth > 0.12f) add(AdviceKind.WHITE_BALANCE, 0.7f, t.warmth)
-            if (t.warmth < -0.08f) add(AdviceKind.WHITE_BALANCE, 0.65f, t.warmth)
+        val fix = facts.whiteBalanceFix
+        if (!wbTouched && !sunset && fix != null) {
+            // Shown as a cast: a warm photo needs cooling.
+            add(AdviceKind.WHITE_BALANCE, 0.55f + minOf(0.2f, abs(fix)), -fix)
         }
         if (t.saturation in 0.05f..0.15f && a.vibrance == 0f && a.saturation == 0f) add(AdviceKind.VIBRANCE, 0.55f)
 
@@ -127,7 +138,7 @@ object EditAdvisor {
             add(if (facts.denoiseAvailable) AdviceKind.NOISE_AI else AdviceKind.NOISE, p, iso.toFloat())
         }
 
-        if (sky >= 0.15f && !sunset && !hasMask(MaskType.SKY)) add(AdviceKind.SKY, 0.5f + sky / 2f)
+        if (sky >= 0.2f && !sunset && !hasMask(MaskType.SKY)) add(AdviceKind.SKY, 0.5f + sky / 2f)
         if (t.faces > 0 && facts.subjectAvailable && !hasMask(MaskType.SUBJECT)) {
             if (t.meanLuminance < 0.35f) {
                 add(AdviceKind.SUBJECT_LIGHT, 0.85f)
@@ -162,7 +173,8 @@ object EditAdvisor {
 
     /** The built-in preset that follows [kind], if it is one. */
     fun presetKey(kind: AdviceKind): String? = when (kind) {
-        AdviceKind.SKY -> "sky_dramatic"
+        // The gentle one: a strong change shows every edge the sky mask misses.
+        AdviceKind.SKY -> "sky_blue"
         AdviceKind.SUBJECT_LIGHT -> "subject_light"
         AdviceKind.SUBJECT_POP -> "subject_pop"
         else -> null
