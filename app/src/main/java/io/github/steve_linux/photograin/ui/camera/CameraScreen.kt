@@ -11,11 +11,14 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.view.HapticFeedbackConstants
 import android.view.OrientationEventListener
 import android.view.Surface
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -75,6 +78,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -108,7 +112,6 @@ import kotlinx.coroutines.withContext
 import kotlin.math.min
 import kotlin.math.roundToInt
 import io.github.steve_linux.photograin.ui.components.horizontalScrollWithHint
-
 /** The controls row under the viewfinder; the manual ones only where the phone allows them. */
 private enum class CameraControl { EV, WB, ISO, SHUTTER, FOCUS }
 
@@ -311,6 +314,17 @@ private fun CameraContent(onClose: () -> Unit, onOpenPhoto: (Uri) -> Unit) {
                 look = LiveLook(look, lut),
                 modifier = Modifier.fillMaxSize(),
             )
+            // Shutter feedback without a sound: the frame blinks dark and the phone ticks.
+            val blink = remember { Animatable(0f) }
+            LaunchedEffect(state.shots) {
+                if (state.shots == 0) return@LaunchedEffect
+                view.performHapticFeedback(HapticFeedbackConstants.CONFIRM.takeIf { Build.VERSION.SDK_INT >= 30 } ?: HapticFeedbackConstants.VIRTUAL_KEY)
+                blink.snapTo(0.85f)
+                blink.animateTo(0f, tween(durationMillis = 220))
+            }
+            if (blink.value > 0f) {
+                Box(Modifier.fillMaxSize().graphicsLayer { alpha = blink.value }.background(Color.Black))
+            }
             // Taps focus and meter where they land; pinching zooms.
             Box(
                 Modifier.fillMaxSize().pointerInput(frameW, frameH) {
