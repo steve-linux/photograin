@@ -37,9 +37,11 @@ public:
     /**
      * Asks [question] and writes the answer to [answer] as it is generated, a piece of whole
      * UTF-8 characters at a time to [onPiece], which can stop it by returning false.
+     * With a [grammar] (GBNF), the answer is held to it and picked greedily.
      * Returns false on an error, with [answer] holding the reason.
      */
-    bool ask(const std::string &question, int maxTokens, const std::function<bool(const std::string &)> &onPiece, std::string *answer);
+    bool ask(const std::string &question, int maxTokens, const std::function<bool(const std::string &)> &onPiece, std::string *answer,
+             const std::string &grammar = std::string());
 
 private:
     Vlm() = default;

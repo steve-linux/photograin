@@ -79,17 +79,22 @@ object PhotoAssistant {
         }
     }
 
+    /** The answer to the edits' request is short: a few lines of actions. */
+    const val MAX_ACTION_TOKENS = 120
+
     /**
      * Asks [question] in the conversation [start] began. [onPiece] gets the answer as it comes
-     * and returns false to stop it. Returns the whole answer.
+     * and returns false to stop it. With a [grammar] (GBNF) the answer is held to it. Returns
+     * the whole answer.
      */
     @Synchronized
-    fun ask(context: Context, question: String, onPiece: (String) -> Boolean): String {
+    fun ask(context: Context, question: String, grammar: String? = null, onPiece: (String) -> Boolean): String {
         val h = handle(context)
         val listener = object : PieceListener {
             override fun onPiece(piece: String): Boolean = onPiece(piece)
         }
-        return nativeAsk(h, question, MAX_TOKENS, listener) ?: throw IOException("The assistant could not answer")
+        val max = if (grammar == null) MAX_TOKENS else MAX_ACTION_TOKENS
+        return nativeAsk(h, question, max, grammar ?: "", listener) ?: throw IOException("The assistant could not answer")
     }
 
     /** The big cores, roughly: generation is limited by memory, and more threads only fight for it. */
@@ -102,5 +107,5 @@ object PhotoAssistant {
     @JvmStatic private external fun nativeLoad(libDir: String, model: String, mmproj: String, threads: Int): Long
     @JvmStatic private external fun nativeFree(handle: Long)
     @JvmStatic private external fun nativeStart(handle: Long, system: String, photo: Bitmap): Boolean
-    @JvmStatic private external fun nativeAsk(handle: Long, question: String, maxTokens: Int, listener: PieceListener): String?
+    @JvmStatic private external fun nativeAsk(handle: Long, question: String, maxTokens: Int, grammar: String, listener: PieceListener): String?
 }

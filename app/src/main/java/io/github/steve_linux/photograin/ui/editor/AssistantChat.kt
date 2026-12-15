@@ -23,6 +23,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Send
+import androidx.compose.material.icons.outlined.AutoFixHigh
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material3.CircularProgressIndicator
@@ -32,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -45,7 +47,11 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import io.github.steve_linux.photograin.R
 import io.github.steve_linux.photograin.data.PhotoAssistant
+import io.github.steve_linux.photograin.model.ActionTarget
+import io.github.steve_linux.photograin.model.AssistantAction
 import io.github.steve_linux.photograin.ui.components.horizontalScrollWithHint
+import java.util.Locale
+import kotlin.math.roundToInt
 
 /**
  * The assistant's chat: questions about the photo answered by the model of the assistant
@@ -58,9 +64,12 @@ internal fun AssistantChat(
     loading: Boolean,
     answering: Boolean,
     failed: Boolean,
+    applying: Boolean,
     onAsk: (String) -> Unit,
     onStop: () -> Unit,
     onClear: () -> Unit,
+    onApply: () -> Unit,
+    onUndo: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
@@ -107,7 +116,27 @@ internal fun AssistantChat(
                 contentPadding = PaddingValues(vertical = 4.dp),
             ) {
                 itemsIndexed(messages) { index, message ->
-                    Bubble(message, thinking = loading && index == messages.lastIndex && !message.fromUser)
+                    val last = index == messages.lastIndex
+                    if (message.applied != null) {
+                        AppliedNote(message.applied, onUndo = onUndo.takeIf { last && message.applied.isNotEmpty() && !answering })
+                    } else {
+                        Bubble(message, thinking = loading && last && !message.fromUser)
+                    }
+                    if (last && !message.fromUser && message.applied == null && message.text.isNotBlank()) {
+                        if (applying) {
+                            Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
+                                Spacer(Modifier.width(8.dp))
+                                Text(stringResource(R.string.assistant_applying), style = MaterialTheme.typography.bodySmall)
+                            }
+                        } else if (!answering) {
+                            TextButton(onClick = onApply) {
+                                Icon(Icons.Outlined.AutoFixHigh, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(stringResource(R.string.assistant_apply_edits))
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -141,6 +170,40 @@ internal fun AssistantChat(
             }
         }
     }
+}
+
+/** What the assistant changed on the photo, or that it found nothing to change. */
+@Composable
+private fun AppliedNote(actions: List<AssistantAction>, onUndo: (() -> Unit)?) {
+    val parts = actions.map { actionLabel(it) }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            if (parts.isEmpty()) stringResource(R.string.assistant_applied_none) else stringResource(R.string.assistant_applied, parts.joinToString(" · ")),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.weight(1f),
+        )
+        if (onUndo != null) TextButton(onClick = onUndo) { Text(stringResource(R.string.assistant_undo)) }
+    }
+}
+
+@Composable
+private fun actionLabel(action: AssistantAction): String {
+    action.preset?.let { return stringResource(R.string.assistant_preset, stringResource(presetLabel(it))) }
+    val param = action.param ?: return ""
+    val value = if (param == "exposure") {
+        String.format(Locale.getDefault(), "%+.1f EV", action.change)
+    } else {
+        String.format(Locale.getDefault(), "%+d", (action.change * 100).roundToInt())
+    }
+    val slider = stringResource(paramLabel(param)) + " " + value
+    val target = when (action.target) {
+        ActionTarget.SKY -> R.string.assistant_target_sky
+        ActionTarget.SUBJECT -> R.string.assistant_target_subject
+        ActionTarget.BACKGROUND -> R.string.assistant_target_background
+        null -> return slider
+    }
+    return stringResource(target) + ": " + slider
 }
 
 @Composable

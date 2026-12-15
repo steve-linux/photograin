@@ -1121,7 +1121,7 @@
     <string name="hint_action_raw">RAW</string>
     <!-- Assistant chat -->
     <string name="assistant_ask">Ask</string>
-    <string name="assistant_chat_intro">Ask about this photo: the assistant looks at it on your phone, offline. The first answer takes a few seconds.</string>
+    <string name="assistant_chat_intro">Ask about this photo, or ask for an edit (“make the sky more dramatic”): the assistant looks at it on your phone, offline, and can apply what it suggests. The first answer takes a few seconds.</string>
     <string name="assistant_q_improve">What would you improve?</string>
     <string name="assistant_q_light">How do I fix the light?</string>
     <string name="assistant_q_style">Which style suits it?</string>
@@ -1136,4 +1136,14 @@
     <string name="assistant_chat_unsupported">The chat needs a 64-bit phone.</string>
     <string name="settings_model_assistant">Assistant</string>
     <string name="settings_model_assistant_desc">Answers questions about the photo in the editor\'s Assistant · %1$s</string>
+    <string name="assistant_apply_edits">Apply to the photo</string>
+    <string name="assistant_applying">Making the edits…</string>
+    <string name="assistant_applied">Done: %1$s</string>
+    <string name="assistant_applied_none">No edit to make from this answer.</string>
+    <string name="assistant_undo">Undo</string>
+    <string name="assistant_preset">preset %1$s</string>
+    <string name="assistant_target_sky">Sky</string>
+    <string name="assistant_target_subject">Subject</string>
+    <string name="assistant_target_background">Background</string>
+    <string name="assistant_mask_name">Assistant</string>
 </resources>

@@ -125,8 +125,26 @@ int Vlm::formatted(bool addAssistant, std::string *out) const {
     return llama_chat_apply_template(template_, chat.data(), chat.size(), addAssistant, out->data(), n);
 }
 
-bool Vlm::ask(const std::string &question, int maxTokens, const std::function<bool(const std::string &)> &onPiece, std::string *answer) {
+bool Vlm::ask(const std::string &question, int maxTokens, const std::function<bool(const std::string &)> &onPiece, std::string *answer,
+              const std::string &grammar) {
     answer->clear();
+    llama_sampler *sampler = sampler_;
+    llama_sampler *held = nullptr;
+    if (!grammar.empty()) {
+        llama_sampler *rules = llama_sampler_init_grammar(llama_model_get_vocab(model_), grammar.c_str(), "root");
+        if (!rules) {
+            *answer = "invalid grammar";
+            return false;
+        }
+        held = llama_sampler_chain_init(llama_sampler_chain_default_params());
+        llama_sampler_chain_add(held, rules);
+        llama_sampler_chain_add(held, llama_sampler_init_greedy());
+        sampler = held;
+    }
+    struct Free {
+        llama_sampler *s;
+        ~Free() { if (s) llama_sampler_free(s); }
+    } freeHeld{held};
     const bool first = past_ == 0;
     std::string user = question;
     if (image_ && first) user = std::string(mtmd_get_marker(mtmd_)) + "\n" + question;
@@ -170,7 +188,7 @@ bool Vlm::ask(const std::string &question, int maxTokens, const std::function<bo
     std::string pending;
     bool stopped = false;
     for (int n = 0; n < maxTokens && past_ < static_cast<int32_t>(kContext) - 1; ++n) {
-        llama_token token = llama_sampler_sample(sampler_, ctx_, -1);
+        llama_token token = llama_sampler_sample(sampler, ctx_, -1);
         if (llama_vocab_is_eog(vocab, token)) break;
         char buf[256];
         int len = llama_token_to_piece(vocab, token, buf, sizeof(buf), 0, false);

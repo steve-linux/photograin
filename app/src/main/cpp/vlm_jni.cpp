@@ -87,7 +87,7 @@ Java_io_github_steve_1linux_photograin_data_PhotoAssistant_nativeStart(
  */
 JNIEXPORT jstring JNICALL
 Java_io_github_steve_1linux_photograin_data_PhotoAssistant_nativeAsk(
-        JNIEnv *env, jclass, jlong handle, jstring question, jint maxTokens, jobject listener) {
+        JNIEnv *env, jclass, jlong handle, jstring question, jint maxTokens, jstring grammar, jobject listener) {
     auto *vlm = reinterpret_cast<pg::Vlm *>(handle);
     if (!vlm) return nullptr;
     jclass cls = env->GetObjectClass(listener);
@@ -104,7 +104,7 @@ Java_io_github_steve_1linux_photograin_data_PhotoAssistant_nativeAsk(
             return false;
         }
         return more == JNI_TRUE;
-    }, &answer);
+    }, &answer, str(env, grammar));
     if (!ok) {
         __android_log_print(ANDROID_LOG_WARN, kTag, "%s", answer.c_str());
         return nullptr;

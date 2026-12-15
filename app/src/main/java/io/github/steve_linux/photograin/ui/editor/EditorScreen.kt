@@ -481,9 +481,12 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                         loading = state.chatLoading,
                         answering = state.chatAnswering,
                         failed = state.chatFailed,
+                        applying = state.chatApplying,
                         onAsk = viewModel::askAssistant,
                         onStop = viewModel::stopAssistant,
                         onClear = viewModel::clearChat,
+                        onApply = viewModel::applyAssistantEdits,
+                        onUndo = viewModel::undo,
                     )
                 } else {
                     AssistantPanel(

@@ -9,6 +9,7 @@ import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.steve_linux.photograin.R
 import io.github.steve_linux.photograin.data.AiDenoiser
 import io.github.steve_linux.photograin.data.Backdrops
 import io.github.steve_linux.photograin.data.ExportDestination
@@ -95,6 +96,8 @@ import io.github.steve_linux.photograin.model.Preset
 import io.github.steve_linux.photograin.model.PresetAdvisor
 import io.github.steve_linux.photograin.model.Advice
 import io.github.steve_linux.photograin.model.AssistantPrompt
+import io.github.steve_linux.photograin.model.AssistantAction
+import io.github.steve_linux.photograin.model.AssistantActions
 import io.github.steve_linux.photograin.model.AdviceKind
 import io.github.steve_linux.photograin.model.EditAdvisor
 import io.github.steve_linux.photograin.model.PhotoFacts
@@ -204,6 +207,8 @@ data class EditorUiState(
     val chatAnswering: Boolean = false,
     /** The last question could not be answered. */
     val chatFailed: Boolean = false,
+    /** The assistant is turning its advice into edits. */
+    val chatApplying: Boolean = false,
     /** The AI masks pack is installed: people and landscape masks work. */
     val masksPack: Boolean = false,
     /** The depth pack is installed: depth masks and the lens blur by depth work. */
@@ -305,7 +310,12 @@ data class EditorUiState(
 }
 
 /** One message of the conversation with the assistant. */
-data class ChatMessage(val fromUser: Boolean, val text: String)
+data class ChatMessage(
+    val fromUser: Boolean,
+    val text: String,
+    /** For a note of the app in the chat: the edits the assistant made, empty when it found none to make. */
+    val applied: List<AssistantAction>? = null,
+)
 
 /** [full] is [of], a preview, with all of its noise removed by the AI. */
 class DenoisedPreview(val of: Bitmap, val full: Bitmap)
@@ -895,6 +905,42 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                 }
             } finally {
                 _state.update { it.copy(chatLoading = false, chatAnswering = false) }
+            }
+        }
+    }
+
+    /**
+     * Makes the edits the assistant suggested in its last answer: it is asked for them as
+     * actions it can only write as the app knows them (see [AssistantActions]), and they are
+     * made as one step, to undo.
+     */
+    fun applyAssistantEdits() {
+        val start = _state.value
+        val image = start.image ?: return
+        if (!start.assistantPack || chatJob?.isActive == true || start.chat.lastOrNull()?.let { !it.fromUser && it.applied == null } != true) return
+        val photo = image.preview
+        chatStop = false
+        _state.update { it.copy(chatAnswering = true, chatApplying = true, chatFailed = false) }
+        chatJob = viewModelScope.launch {
+            val app = getApplication<Application>()
+            try {
+                val answer = withContext(Dispatchers.Default) {
+                    PhotoAssistant.ask(app, AssistantActions.request(), AssistantActions.GRAMMAR) { !chatStop && _state.value.image?.preview === photo }
+                }
+                if (_state.value.image?.preview !== photo) return@launch
+                val actions = AssistantActions.parse(answer)
+                if (actions.isNotEmpty()) {
+                    val label = app.getString(R.string.assistant_mask_name)
+                    updateLive { AssistantActions.apply(it, actions, label) }
+                    commit()
+                }
+                _state.update { it.copy(chat = it.chat + ChatMessage(false, "", applied = actions)) }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                Log.w(TAG, "The assistant could not make its edits", e)
+                _state.update { it.copy(chatFailed = true) }
+            } finally {
+                _state.update { it.copy(chatAnswering = false, chatApplying = false) }
             }
         }
     }

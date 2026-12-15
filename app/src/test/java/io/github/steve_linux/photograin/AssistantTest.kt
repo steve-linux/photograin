@@ -2,7 +2,9 @@
 package io.github.steve_linux.photograin
 
 import io.github.steve_linux.photograin.model.Adjustments
+import io.github.steve_linux.photograin.model.ActionTarget
 import io.github.steve_linux.photograin.model.AdviceKind
+import io.github.steve_linux.photograin.model.AssistantActions
 import io.github.steve_linux.photograin.model.AssistantPrompt
 import io.github.steve_linux.photograin.model.EditAdvisor
 import io.github.steve_linux.photograin.model.EditState
@@ -176,5 +178,40 @@ class AssistantTest {
         assertTrue(plain.contains("not edited yet"))
         assertFalse(plain.contains("Measured"))
         assertEquals("Italian", AssistantPrompt.languageName(java.util.Locale.ITALIAN))
+    }
+
+    @Test fun readsTheModelsActions() {
+        val actions = AssistantActions.parse("exposure +0.3\nsky exposure -0.5\ntemperature +15\nbackground blur +40\npreset vivid\nmood +20\nnone")
+        assertEquals(5, actions.size)
+        assertEquals(0.3f, actions[0].change, 1e-4f)
+        assertEquals(ActionTarget.SKY, actions[1].target)
+        assertEquals(0.15f, actions[2].change, 1e-4f)
+        assertEquals("vivid", actions[4].preset)
+        assertEquals(emptyList<Any>(), AssistantActions.parse("none"))
+    }
+
+    @Test fun makesTheModelsActions() {
+        val start = EditState(Adjustments(temperature = 0.1f))
+        val actions = AssistantActions.parse("exposure +0.4\ntemperature +15\nsky exposure -0.5\nsky contrast +20\nbackground blur +40\ncontrast +300")
+        val edit = AssistantActions.apply(start, actions, "Assistant")
+        assertEquals(0.4f, edit.adjustments.exposure, 1e-4f)
+        assertEquals(0.25f, edit.adjustments.temperature, 1e-4f)
+        // One sky mask for both of its actions, and one for the background.
+        assertEquals(2, edit.masks.size)
+        assertEquals(-0.5f, edit.masks[0].exposure, 1e-4f)
+        assertEquals(0.2f, edit.masks[0].contrast, 1e-4f)
+        assertTrue(edit.masks[1].mask.invert)
+        assertEquals(0.4f, edit.masks[1].blur, 1e-4f)
+        assertEquals(0f, edit.adjustments.contrast, 1e-4f)
+        // Applied again, an existing mask is moved further, not added.
+        val again = AssistantActions.apply(edit, AssistantActions.parse("sky exposure -0.2"), "Assistant")
+        assertEquals(2, again.masks.size)
+        assertEquals(-0.7f, again.masks[0].exposure, 1e-4f)
+    }
+
+    @Test fun grammarNamesEveryAction() {
+        val g = AssistantActions.GRAMMAR
+        for (word in AssistantActions.GLOBAL.keys + AssistantActions.MASK + AssistantActions.PRESETS) assertTrue(word, g.contains("\"$word"))
+        assertTrue(AssistantActions.request().contains("sky|subject|background"))
     }
 }
