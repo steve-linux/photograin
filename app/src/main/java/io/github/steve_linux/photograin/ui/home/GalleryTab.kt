@@ -69,6 +69,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.steve_linux.photograin.R
@@ -413,21 +414,31 @@ private fun SelectionBar(
     onKeywords: () -> Unit,
     onAnalyze: (() -> Unit)?,
 ) {
+    // Two rows: on a phone the count, four icons and the button do not fit on one, and the count
+    // was squeezed into a column one letter wide.
     Surface(color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                pluralStringResource(R.plurals.gallery_selected, count, count),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier.weight(1f),
-            )
-            IconButton(onClick = onAlbum) { Icon(Icons.Outlined.PhotoAlbum, stringResource(R.string.album_add)) }
-            IconButton(onClick = onKeywords) { Icon(Icons.Outlined.Sell, stringResource(R.string.keywords)) }
-            if (onAnalyze != null) {
-                IconButton(onClick = onAnalyze) { Icon(Icons.Outlined.AutoAwesome, stringResource(R.string.gallery_analyze_selected)) }
+        Column(Modifier.padding(start = 4.dp, end = 8.dp, bottom = 4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onCancel) { Icon(Icons.Outlined.Close, stringResource(R.string.look_cancel)) }
+                Text(
+                    pluralStringResource(R.plurals.gallery_selected, count, count),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Button(onClick = onBatch) {
+                    Text(stringResource(R.string.gallery_edit_together), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
-            IconButton(onClick = onCancel) { Icon(Icons.Outlined.Close, stringResource(R.string.look_cancel)) }
-            Button(onClick = onBatch) { Text(stringResource(R.string.gallery_edit_together)) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onAlbum) { Icon(Icons.Outlined.PhotoAlbum, stringResource(R.string.album_add)) }
+                IconButton(onClick = onKeywords) { Icon(Icons.Outlined.Sell, stringResource(R.string.keywords)) }
+                if (onAnalyze != null) {
+                    IconButton(onClick = onAnalyze) { Icon(Icons.Outlined.AutoAwesome, stringResource(R.string.gallery_analyze_selected)) }
+                }
+            }
         }
     }
 }

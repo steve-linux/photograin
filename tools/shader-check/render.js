@@ -142,6 +142,19 @@ const fs = require('fs');
     out.hdrWhiteGain = px(render(white, hdr(1, 0.5, 0, 1)), 8, 8);
     out.hdrWhiteGainNoLift = px(render(white, hdr(1, 0, 0, 1)), 8, 8);
     gl.uniform1i(L('uHdrOn'), 0); gl.uniform1i(L('uHdrOut'), 0); gl.uniform1f(L('uExposure'), 0);
+    // Color mix: a sky blue halfway between Aqua and Blue (hue about 211), then pure blue.
+    const sky = image(() => [100, 160, 230]);
+    const pureBlue = image(() => [40, 40, 220]);
+    const hsl = (bands) => () => {
+      const v = new Float32Array(24); for (const [band, sat] of bands) v[band * 3 + 1] = sat;
+      gl.uniform1f(L('uHslOn'), 1); gl.uniform3fv(L('uHsl'), v);
+    };
+    out.skyNone = px(render(sky), 8, 8);
+    out.skyBlueAqua = px(render(sky, hsl([[4, -1], [5, -1]])), 8, 8);
+    out.skyBlue = px(render(sky, hsl([[5, -1]])), 8, 8);
+    out.blueBlue = px(render(pureBlue, hsl([[5, -1]])), 8, 8);
+    out.blueGreen = px(render(pureBlue, hsl([[3, -1]])), 8, 8);
+    gl.uniform1f(L('uHslOn'), 0);
     out.glError = gl.getError();
     return out;
   }, shaders);
@@ -179,6 +192,10 @@ const fs = require('fs');
     'mask grading tints the midtones': res.localGrade[0] > res.localGrade[2] + 20 && Math.abs(res.localGrade[1] - res.localNoGrade[1]) < 40,
     'neutral mask grading changes nothing': same(res.localNoGrade, res.localNone),
     'grading of no mask changes nothing': same(res.localGradeOff, res.localNone),
+    'color mix: Aqua and Blue at -100 gray a sky blue': gray(res.skyBlueAqua),
+    'color mix: Blue at -100 takes at least half the color of a sky blue': (Math.max(...res.skyBlue) - Math.min(...res.skyBlue)) <= (Math.max(...res.skyNone) - Math.min(...res.skyNone)) / 2,
+    'color mix: Blue at -100 grays pure blue': gray(res.blueBlue),
+    'color mix: Green leaves pure blue': same(res.blueGreen, [40, 40, 220]),
     'no GL error': res.glError === 0,
   };
   let failed = 0;
