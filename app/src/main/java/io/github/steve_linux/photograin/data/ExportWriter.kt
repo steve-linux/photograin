@@ -59,6 +59,11 @@ data class ExportOptions(
     val keepMetadata: Boolean = true,
     /** Kinds of metadata left out even when [keepMetadata] is on; location follows [keepLocation]. */
     val dropped: Set<MetadataGroup> = emptySet(),
+    /**
+     * A photo edited in HDR is saved as Ultra HDR: a JPEG that looks the same as before on SDR
+     * screens and carries a gain map for HDR ones. Needs Android 14; elsewhere it is the SDR JPEG.
+     */
+    val ultraHdr: Boolean = true,
     /** Title, caption, author, copyright and keywords written as IPTC, XMP and EXIF. */
     val iptc: IptcInfo = IptcInfo(),
     /** Sharpening for the screen or for paper, applied at the final size. */
@@ -68,6 +73,14 @@ data class ExportOptions(
     /** File name template such as "{name}_web" (see ExportTemplates); blank follows the settings. */
     val nameTemplate: String = "",
 ) {
+    /**
+     * Whether an HDR edit gets its gain map: JPEG only, and not in Adobe RGB, which Ultra HDR
+     * cannot use as the base image's color space.
+     */
+    val writesUltraHdr: Boolean
+        get() = ultraHdr && format == ExportFormat.JPEG && colorProfile != ColorProfile.ADOBE_RGB
+
+
     /** The kinds of metadata this export carries. */
     val keptGroups: List<MetadataGroup>
         get() = if (!keepMetadata) {
