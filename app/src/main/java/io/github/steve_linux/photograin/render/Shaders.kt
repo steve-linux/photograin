@@ -203,6 +203,7 @@ uniform mat3 uRawWb;
 // Calibration: primaries' hue and saturation (linear matrix) and the green-magenta shadow tint
 // (linear gains at full strength in the shadows).
 uniform bool uCalibOn;
+// Where each primary goes (columns), weighted by how far that channel stands above the others.
 uniform mat3 uCalib;
 uniform bool uShadowTintOn;
 uniform vec3 uShadowTint;
@@ -815,6 +816,13 @@ vec3 defringe(vec3 s) {
     return mix(s, vec3(l), fringe);
 }
 
+// Calibration: only colors where a channel stands above the mean of the other two move with
+// that primary, so a red primary shift leaves blues alone and grays stay gray.
+vec3 calibrate(vec3 c) {
+    vec3 w = max(c - 0.5 * (c.gbr + c.brg), 0.0);
+    return max(c + uCalib * w, 0.0);
+}
+
 vec3 process(vec3 s, vec2 pos) {
     vec3 source = s;
     if (uDefringe) s = defringe(s);
@@ -874,8 +882,8 @@ vec3 process(vec3 s, vec2 pos) {
     }
 
     if (uCalibOn) {
-        c = max(uCalib * c, 0.0);
-        bl = max(uCalib * bl, 0.0);
+        c = calibrate(c);
+        bl = calibrate(bl);
     }
     if (uShadowTintOn) {
         float shade = 1.0 - smoothstep(0.0, 0.5, toSrgb(vec3(dot(c, LUMA))).x);

@@ -42,34 +42,38 @@ data class Calibration(
     }
 
     /**
-     * Row-major 3x3 matrix on linear working-space values. Each primary adds a term that acts
-     * in proportion to how much that channel stands above the other two (zero on grays, so
-     * white maps to white): its hue moves it toward the next primary (+: red toward yellow,
-     * green toward cyan, blue toward magenta, as in Lightroom) or the previous one, and its
-     * saturation moves it away from or toward the gray of the same luminance under [luma].
+     * Row-major 3x3 matrix U for the shader's `c += U * max(V * c, 0)` on linear working-space
+     * values, where row i of V is "channel i minus the mean of the other two" ([apply] does the
+     * same on the CPU). So each primary only moves colors where its channel stands above the
+     * other two: a red moves a red, an orange or a skin tone, but never a blue sky; grays,
+     * where every row of V is 0, stay gray. Column i says where primary i goes: its hue moves
+     * it into the next primary (+: red toward yellow, green toward cyan, blue toward magenta,
+     * as in Lightroom) or the previous one, and its saturation away from or toward the gray of
+     * the same luminance under [luma].
      */
     fun matrix(luma: DoubleArray): DoubleArray {
-        val m = Mat3.IDENTITY.copyOf()
+        val m = DoubleArray(9)
         for (primary in Primary.entries) {
             val shift = this[primary]
             if (shift.isNeutral) continue
             val i = primary.ordinal
-            val next = (i + 1) % 3
-            val previous = (i + 2) % 3
             val hue = shift.hue.coerceIn(-1f, 1f).toDouble()
             val saturation = shift.saturation.coerceIn(-1f, 1f).toDouble()
-            val toward = if (hue > 0) next else previous
-            // Where the change goes: hue moves channel i into its neighbor, saturation away from gray.
-            val u = DoubleArray(3) { c ->
-                val turn = HUE_AMOUNT * abs(hue) * ((if (c == toward) 1.0 else 0.0) - (if (c == i) 1.0 else 0.0))
-                val sat = SATURATION_AMOUNT * saturation * ((if (c == i) 1.0 else 0.0) - luma[i])
-                turn + sat
+            val toward = if (hue > 0) (i + 1) % 3 else (i + 2) % 3
+            for (r in 0 until 3) {
+                val turn = HUE_AMOUNT * abs(hue) * ((if (r == toward) 1.0 else 0.0) - (if (r == i) 1.0 else 0.0))
+                val sat = SATURATION_AMOUNT * saturation * ((if (r == i) 1.0 else 0.0) - luma[i])
+                m[r * 3 + i] = turn + sat
             }
-            // How much of it: channel i minus the mean of the other two.
-            val v = DoubleArray(3) { c -> if (c == i) 1.0 else -0.5 }
-            for (r in 0 until 3) for (c in 0 until 3) m[r * 3 + c] += u[r] * v[c]
         }
         return m
+    }
+
+    /** What the shader does to one linear color, for tests and CPU previews. */
+    fun apply(c: DoubleArray, luma: DoubleArray): DoubleArray {
+        val u = matrix(luma)
+        val w = DoubleArray(3) { i -> maxOf(0.0, c[i] - 0.5 * (c[(i + 1) % 3] + c[(i + 2) % 3])) }
+        return DoubleArray(3) { r -> maxOf(0.0, c[r] + u[r * 3] * w[0] + u[r * 3 + 1] * w[1] + u[r * 3 + 2] * w[2]) }
     }
 
     companion object {
