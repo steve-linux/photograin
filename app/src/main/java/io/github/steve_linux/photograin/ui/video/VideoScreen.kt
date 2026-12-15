@@ -48,7 +48,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -105,7 +107,13 @@ import io.github.steve_linux.photograin.ui.components.horizontalScrollWithHint
  */
 @Composable
 fun VideoScreen(viewModel: VideoViewModel, onClose: () -> Unit) {
-    PhotoWorkspaceTheme { VideoWorkspace(viewModel, onClose) }
+    PhotoWorkspaceTheme {
+        // The editor's Scaffold sets the text and icon color; here the plain background does not,
+        // so without this the top bar and the time stayed black on the dark workspace.
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
+            VideoWorkspace(viewModel, onClose)
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

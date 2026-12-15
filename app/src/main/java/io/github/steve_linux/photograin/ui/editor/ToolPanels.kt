@@ -357,6 +357,8 @@ internal fun CompactRangeSlider(
     valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
     enabled: Boolean = true,
     onValueChangeFinished: (() -> Unit)? = null,
+    /** Colors painted along the track; the part outside the range is dimmed. */
+    gradient: List<Color>? = null,
 ) {
     val startInteraction = remember { MutableInteractionSource() }
     val endInteraction = remember { MutableInteractionSource() }
@@ -385,14 +387,28 @@ internal fun CompactRangeSlider(
                     fun x(fraction: Float): Float = size.width *
                         if (direction == LayoutDirection.Rtl) 1f - fraction else fraction
                     val mid = size.height / 2
-                    drawLine(
-                        colors.onSurface.copy(alpha = 0.28f * alpha), Offset(0f, mid), Offset(size.width, mid),
-                        strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round,
-                    )
-                    drawLine(
-                        colors.primary.copy(alpha = alpha), Offset(x(from), mid), Offset(x(to), mid),
-                        strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round,
-                    )
+                    if (gradient != null && gradient.size >= 2) {
+                        val stops = if (direction == LayoutDirection.Rtl) gradient.asReversed() else gradient
+                        val stroke = 4.dp.toPx()
+                        drawLine(
+                            Brush.horizontalGradient(stops), Offset(0f, mid), Offset(size.width, mid),
+                            strokeWidth = stroke, cap = StrokeCap.Round, alpha = 0.3f * alpha,
+                        )
+                        drawLine(
+                            Brush.horizontalGradient(stops, startX = 0f, endX = size.width),
+                            Offset(x(from), mid), Offset(x(to), mid),
+                            strokeWidth = stroke, cap = StrokeCap.Round, alpha = alpha,
+                        )
+                    } else {
+                        drawLine(
+                            colors.onSurface.copy(alpha = 0.28f * alpha), Offset(0f, mid), Offset(size.width, mid),
+                            strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round,
+                        )
+                        drawLine(
+                            colors.primary.copy(alpha = alpha), Offset(x(from), mid), Offset(x(to), mid),
+                            strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round,
+                        )
+                    }
                 }
             },
         )
