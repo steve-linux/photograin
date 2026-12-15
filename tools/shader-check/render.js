@@ -72,10 +72,14 @@ const fs = require('fs');
     gl.uniform1i(L('uDefringeAuto'), 0);
     // Manual Defringe (hue low, high in degrees, amount): the fringe is purple, about 274 degrees.
     const manual = (purple, green) => () => { gl.uniform1i(L('uDefringe'), 1); gl.uniform4f(L('uFringePurple'), ...purple, 0); gl.uniform4f(L('uFringeGreen'), ...green, 0); };
-    const mp = render(fr, manual([256, 304, 0.5], [108, 132, 0]));
+    const mp = render(fr, manual([250, 320, 0.5], [80, 160, 0]));
     out.manualPurple = [px(mp, 7, 4), px(mp, 7, 14)];
-    out.manualGreenOnly = px(render(fr, manual([256, 304, 0], [108, 132, 0.5])), 7, 4);
-    out.manualOutsideRange = px(render(fr, manual([300, 340, 1], [108, 132, 0])), 7, 4);
+    out.manualGreenOnly = px(render(fr, manual([250, 320, 0], [80, 160, 0.5])), 7, 4);
+    // A yellow-green fringe (about 90 degrees) between black and white, with the default green range.
+    const gf = image((x, y) => x < 7 ? [0, 0, 0] : x == 7 ? [120, 180, 40] : [255, 255, 255]);
+    out.greenFringeBefore = px(render(gf, manual([250, 320, 0], [80, 160, 0])), 7, 4);
+    out.manualGreen = px(render(gf, manual([250, 320, 0], [80, 160, 0.5])), 7, 4);
+    out.manualOutsideRange = px(render(fr, manual([300, 340, 1], [80, 160, 0])), 7, 4);
     gl.uniform1i(L('uDefringe'), 0); gl.uniform4f(L('uFringePurple'), 0, 0, 0, 0); gl.uniform4f(L('uFringeGreen'), 0, 0, 0, 0);
     // Photo behind a cutout: a linear mask keeps the left half (x < 0.5); the backdrop, red on
     // top and green below, fills the right half the right way up.
@@ -167,6 +171,7 @@ const fs = require('fs');
     'manual purple defringe clears a fringe on an edge': gray(res.manualPurple[0]),
     'manual purple defringe keeps flat purple': same(res.manualPurple[1], res.noDefringe[1]),
     'manual green defringe leaves a purple fringe': same(res.manualGreenOnly, res.noDefringe[0]),
+    'manual green defringe clears a yellow-green fringe with the default range': !gray(res.greenFringeBefore) && gray(res.manualGreen),
     'manual defringe leaves hues outside its range': same(res.manualOutsideRange, res.noDefringe[0]),
     'backdrop keeps the subject': same(res.backdrop[0], res.base[0]),
     'backdrop fills outside the subject, top': same(res.backdrop[1], [220, 30, 30]),
