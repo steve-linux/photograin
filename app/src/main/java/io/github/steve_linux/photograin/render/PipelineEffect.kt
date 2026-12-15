@@ -46,7 +46,10 @@ private class PipelineShaderProgram(
             val p = pipeline ?: Pipeline().also { pipeline = it }
             // Media3 has bound the output texture; the pipeline's first passes bind their own.
             GLES30.glGetIntegerv(GLES30.GL_FRAMEBUFFER_BINDING, framebuffer, 0)
-            p.renderIntermediate(inputTexId, Homography(a = 1.0 / width, e = 1.0 / height), 0f, 0f, width, height, max(width, height))
+            p.renderIntermediate(
+                inputTexId, Homography(a = 1.0 / width, e = 1.0 / height), 0f, 0f, width, height, max(width, height),
+                glow = ShaderParams.glow(adjustments),
+            )
             GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, framebuffer[0])
             GLES30.glViewport(0, 0, width, height)
             p.renderColor(

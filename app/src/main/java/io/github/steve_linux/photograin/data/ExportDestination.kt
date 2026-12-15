@@ -9,6 +9,8 @@ import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.util.Log
 import androidx.annotation.RequiresApi
+import io.github.steve_linux.photograin.model.ExportTemplates
+import io.github.steve_linux.photograin.model.NameFields
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -23,6 +25,16 @@ object ExportDestination {
         SaveLocation.PICTURES -> Build.VERSION.SDK_INT >= 29
         SaveLocation.FOLDER -> settings.folder != null
         SaveLocation.ASK -> false
+    }
+
+    /**
+     * The name for an export with [options]: from its file name template when it has one that
+     * gives a usable name, otherwise as the settings' [naming] says.
+     */
+    fun fileName(original: String?, naming: FileNaming, options: ExportOptions, fields: NameFields = NameFields(original)): String {
+        val templated = options.nameTemplate.takeIf { it.isNotBlank() }
+            ?.let { ExportTemplates.fileName(it, fields.copy(original = original)) }
+        return if (templated != null) "$templated.${options.format.extension}" else fileName(original, naming, options.format, fields.now)
     }
 
     fun fileName(original: String?, naming: FileNaming, format: ExportFormat, now: Date = Date()): String {

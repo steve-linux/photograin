@@ -21,6 +21,14 @@ Editor fotografico non distruttivo per Android, libero (GPL-3.0-or-later) e pens
   Photograin; anche un LUT `.cube` importato può fare da profilo.
 - **Stili**: preset pronti (Vivace, Caldo, Freddo, Morbido, Pellicola, B/N…) e preset personali
   salvabili; importazione di LUT `.cube` (3D e 1D) applicati sulla GPU con intensità regolabile.
+- **Preset di Lightroom**: «Importa preset Lightroom» in Stili legge i file `.xmp` (Lightroom Classic
+  7.3+, Lightroom, Camera Raw) e i vecchi `.lrtemplate`, anche più di uno alla volta, con un lettore
+  scritto da zero (nessun codice Adobe). Luce, presenza, colore, mixer HSL, B/N, color grading, curve
+  (punti e parametrica), dettaglio, vignettatura e grana sono convertiti in modo approssimato; maschere,
+  profili, bilanciamento in kelvin e correzioni dell'obiettivo sono esclusi e segnalati.
+- **File XMP accanto alle foto**: in Informazioni foto, «File XMP» legge valutazione, scarto e parole
+  chiave (anche gerarchiche di Lightroom) da un `.xmp` scelto, e li salva in un `.xmp` con il nome
+  della foto, che Lightroom, darktable e digiKam leggono.
 - **Preset adattivi**: agiscono solo su ciò che l'IA trova in ogni foto — soggetto (Soggetto in risalto,
   Illumina il soggetto…), cielo (Cielo blu intenso, Cielo drammatico, Tramonto dorato), sfondo (sfocato,
   scuro, attenuato, in B/N), persone (pelle levigata, occhi luminosi, denti più bianchi… col pacchetto
@@ -33,7 +41,12 @@ Editor fotografico non distruttivo per Android, libero (GPL-3.0-or-later) e pens
 - **Modifica in serie**: scegli più foto e applica a tutte un preset o le regolazioni copiate;
   ogni foto mantiene il suo ritaglio, e puoi esportarle tutte in una cartella.
 - **Ritaglio**: proporzioni predefinite, raddrizzamento ±45° anche automatico (dalle linee della foto),
-  rotazione, specchio, prospettiva con cursori o a 4 punti (segni qualcosa di rettangolare e viene squadrato).
+  rotazione, specchio, prospettiva con cursori o a 4 punti (segni qualcosa di rettangolare e viene squadrato),
+  Upright guidato (tracci fino a 4 linee che devono diventare verticali o orizzontali) e trasformazione
+  manuale con Scala, Proporzioni e Sposta X/Y per recuperare quello che la correzione spinge fuori.
+- **Prospettiva automatica (Upright)**: "Verticali auto" rimette dritti i palazzi che pendono,
+  "Prospettiva auto" squadra anche la facciata; trova da solo le linee e i punti di fuga e piazza
+  i 4 punti della prospettiva, che puoi poi rifinire. Dettagli in [docs/UPRIGHT.md](docs/UPRIGHT.md).
 - **Ritocco**: correttivo e clona per togliere macchie, polvere e piccoli oggetti; occhi rossi con un
   tocco per pupilla (il cerchio si adatta da solo al rosso).
 - **Confronto prima/dopo**: tieni premuto sulla foto, oppure vista divisa con cursore.
@@ -57,6 +70,9 @@ Editor fotografico non distruttivo per Android, libero (GPL-3.0-or-later) e pens
 - **Ingrandimento** 2× o 4× all'esportazione, con interpolazione bicubica oppure con l'IA
   ([Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) eseguito da ncnn, sulla GPU con Vulkan
   quando c'è): il modello è incluso nell'app, nessuna connessione. Provenienza in [docs/MODELS.md](docs/MODELS.md).
+- **Preset di esportazione** salvabili (es. «Web 2048 + firma») con metadati **IPTC/XMP** (titolo,
+  didascalia, autore, copyright, parole chiave), **nitidezza in uscita** per schermo, carta opaca o lucida,
+  **firma** sulla foto e **nomi file da modello** (`{name}`, `{date}`, `{taken}`, `{seq}`…).
 - **Maschera cielo automatica con IA (beta)**: modello U²-Net-p dedicato al cielo, incluso e offline,
   con rifinitura tramite pennello/gomma, inversione e intervalli colore/luminosità. Su scene
   difficili controlla e correggi i bordi. Dettagli in [docs/SKY_SELECTION.md](docs/SKY_SELECTION.md).
@@ -74,6 +90,17 @@ Editor fotografico non distruttivo per Android, libero (GPL-3.0-or-later) e pens
   la zona come un obiettivo molto aperto, con i punti luminosi che diventano bokeh rotondi e senza aloni
   attorno alle parti nitide. "Sfoca sfondo" (tra le azioni rapide e nelle maschere) sfoca in un tocco
   tutto tranne il soggetto trovato dall'IA; su una maschera lineare dà l'effetto miniatura (tilt-shift).
+- **Sfocatura obiettivo con profondità**: «Sfocatura obiettivo» (tra le azioni rapide) e «Sfocatura con
+  profondità» (nelle maschere) stimano quanto è lontana ogni parte della foto con
+  [Depth Anything V2 Small](https://github.com/DepthAnything/Depth-Anything-V2) (Apache-2.0), eseguito
+  da ncnn sul telefono in qualche secondo, e sfocano come un obiettivo vero: nitido alla distanza di
+  messa a fuoco, sempre più sfocato davanti e dietro. Mette a fuoco da solo sul soggetto; un tocco
+  sulla foto sposta il fuoco; si regolano sfocatura, distanza di messa a fuoco, profondità di campo e
+  transizione, e il pennello corregge dove la profondità sbaglia. La maschera **Intervallo di
+  profondità** seleziona invece una fascia di distanze per qualsiasi regolazione (schiarire il primo
+  piano, togliere foschia solo allo sfondo…). Si importa dalle Impostazioni il pacchetto
+  `photograin-depth.zip` (51 MB) dalle [release](https://github.com/steve-linux/photograin/releases/tag/models-1).
+  Nessuna connessione.
 - **Maschere Persone e Paesaggio con l'IA**: con il pacchetto «Maschere IA» (23 MB, da importare
   dalle Impostazioni come IS-Net) una maschera seleziona da sola pelle del viso o del corpo, capelli,
   abiti, occhi, iride e pupilla, sopracciglia, labbra o denti, oppure acqua, vegetazione, montagne,
@@ -92,6 +119,11 @@ Editor fotografico non distruttivo per Android, libero (GPL-3.0-or-later) e pens
   scritte dipingendoci sopra; [MI-GAN](https://github.com/Picsart-AI-Research/MI-GAN), eseguito
   da ncnn sul telefono, ricostruisce lo sfondo. Le pennellate restano nella ricetta e si ricalcolano
   all'esportazione. Nessuna connessione.
+- **Rimozione distrazioni**: nel Ritocco, "Rimuovi persone" trova da sola le persone sullo sfondo
+  (con il pacchetto Maschere IA) e le toglie lasciando il soggetto; "Rimuovi polvere" corregge i
+  granelli di polvere del sensore sulle zone uniformi, "Rimuovi imperfezioni" corregge brufoli e
+  macchioline sulla pelle delle persone (con il pacchetto Maschere IA), e "Visualizza macchie"
+  mostra la foto in bianco e nero per scovare quelli rimasti. Vedi [docs/DISTRACTIONS.md](docs/DISTRACTIONS.md).
 - **Unione HDR**: dalla schermata iniziale scegli 2-9 scatti della stessa scena fatti a esposizioni
   diverse (bracketing, anche RAW); vengono allineati se fatti a mano libera, uniti con la fusione
   di esposizioni di Mertens e ripuliti dai "fantasmi" di ciò che si è mosso. Il risultato si
@@ -115,6 +147,17 @@ Editor fotografico non distruttivo per Android, libero (GPL-3.0-or-later) e pens
   foto; le scelte diventano bandierine Scelta/Scartata e gli scarti si possono spostare nel cestino
   di sistema (da Android 11). Tutto offline: occhi e volti con il pacchetto «Maschere IA», il resto
   senza modelli. Dettagli in [docs/CULLING.md](docs/CULLING.md).
+- **Mappa**: nella scheda Mappa le foto del telefono e quelle modificate compaiono dove sono state scattate
+  (dati GPS EXIF, letti sul telefono), raggruppate in marcatori con la foto più recente e il numero; un tocco
+  mostra le foto del gruppo e il luogo più vicino, un altro le apre. La mappa del mondo inclusa
+  ([Natural Earth](https://www.naturalearthdata.com), pubblico dominio) funziona offline; la mappa dettagliata
+  di OpenStreetMap è facoltativa e si attiva solo dopo un avviso su cosa riceve il server. Dettagli in
+  [docs/MAP.md](docs/MAP.md).
+- **Persone**: la scheda Persone raggruppa le foto per volto, come la vista Persone di Lightroom:
+  dai un nome a ogni persona, unisci due gruppi della stessa persona, togli una foto sbagliata con
+  «Non è questa persona». È spenta finché non la attivi e usa il pacchetto «Volti» (19 MB, YuNet e
+  SFace); i volti si analizzano sul telefono, senza rete, e quello che viene trovato resta nella
+  memoria privata dell'app, escluso da backup e trasferimenti, cancellabile da Impostazioni → Persone.
 - **Sincronizzazione senza Internet**: in Impostazioni → Sincronizzazione scegli una cartella
   (di Syncthing, o di un'app cloud come Nextcloud che la offre ad Android): modifiche, versioni,
   valutazioni, etichette, parole chiave e album ci vengono salvati e uniti con quelli di altri telefoni
@@ -175,5 +218,6 @@ compatibile con la GPL-3.0.
 libjxl (con highway, brotli e skcms), libavif e libaom sono BSD, compatibili con la GPL-3.0.
 ncnn (BSD-3-Clause) con glslang (licenze BSD/MIT/Apache-2.0), il modello Real-ESRGAN (BSD-3-Clause)
 il modello U²-Net (Apache-2.0), il modello MI-GAN (MIT) e il modello MobileSAM (Apache-2.0) sono
-compatibili con la GPL-3.0, come i pacchetti facoltativi IS-Net e SCUNet (Apache-2.0).
+compatibili con la GPL-3.0, come i pacchetti facoltativi IS-Net e SCUNet (Apache-2.0) e Volti
+(YuNet, MIT, e SFace, Apache-2.0).
 Nessuna dipendenza da Google Play Services o servizi proprietari.

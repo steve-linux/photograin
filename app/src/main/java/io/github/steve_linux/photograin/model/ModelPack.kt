@@ -61,7 +61,31 @@ data class ModelPack(
             ),
         )
 
-        val all = listOf(ISNET, DENOISE, MASKS)
+        /**
+         * Depth Anything V2 Small: how far each part of a photo is, for depth masks and the lens
+         * blur by depth.
+         */
+        val DEPTH = ModelPack(
+            id = "depth",
+            fileName = "photograin-depth.zip",
+            sha256 = "aec771af22250ddcdd9a665b490d3a7ec2b17d6e6ca23660b901017591fbbe12",
+            bytes = 50_604_952,
+            files = listOf("depth.ncnn.param", "depth.ncnn.bin"),
+        )
+
+        /**
+         * The models of the People view: YuNet finds the faces, SFace tells who they are. Used
+         * only once the user turns the People view on.
+         */
+        val FACES = ModelPack(
+            id = "faces",
+            fileName = "photograin-faces.zip",
+            sha256 = "19f153cb9a07b9c68fc8c70b47ee0c05b71c5c6f1a3a9ba30205e912065ec6de",
+            bytes = 19_427_825,
+            files = listOf("yunet.ncnn.param", "yunet.ncnn.bin", "sface.ncnn.param", "sface.ncnn.bin"),
+        )
+
+        val all = listOf(ISNET, DENOISE, MASKS, FACES, DEPTH)
 
         /** The pack whose file has checksum [sha256], or null if the file is not a known pack. */
         fun bySha256(sha256: String): ModelPack? = all.firstOrNull { it.sha256.equals(sha256, ignoreCase = true) }

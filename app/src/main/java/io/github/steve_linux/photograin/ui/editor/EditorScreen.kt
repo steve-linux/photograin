@@ -11,6 +11,7 @@ import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.foundation.layout.Box
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
@@ -21,12 +22,23 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.automirrored.outlined.Redo
 import androidx.compose.material.icons.automirrored.outlined.Undo
+import androidx.compose.material.icons.outlined.Adjust
+import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Compare
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.ContentPaste
@@ -112,7 +124,14 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
     var editTool by rememberSaveable { mutableStateOf(ToolGroup.LIGHT) }
     val edited = remember(state.edit) { EditedTools.of(state.edit) }
 
-    fun selectTool(tool: ToolGroup) {
+    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    // Folded away, only the bars stay and the photo takes the room. Tapping the open tool again
+    // folds or unfolds its panel, as in Lightroom; another tool always opens unfolded.
+    var panelOpen by rememberSaveable { mutableStateOf(true) }
+
+    fun selectTool(tool: ToolGroup, toggle: Boolean = false) {
+        val again = toggle && !showActions && tool == state.tool
+        panelOpen = if (again && !landscape) !panelOpen else true
         showActions = false
         viewModel.selectTool(tool)
         // Effects and Graphics share one mode id; each opens on a tab of its own.
@@ -128,6 +147,16 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
     var hslControl by rememberSaveable { mutableStateOf(HslControl.SATURATION) }
     var histogramOpen by rememberSaveable { mutableStateOf(false) }
     var showClipping by rememberSaveable { mutableStateOf(false) }
+    // The small histogram over the photo, in every tool; a two-finger tap on the photo shows or hides it.
+    var histogramOverlay by rememberSaveable { mutableStateOf(false) }
+    // The vectorscope beside the histogram, in the Light panel and over the photo.
+    var showVectorscope by rememberSaveable { mutableStateOf(false) }
+    // A second finger on the screen while a Light slider moves: the clipping shows on the photo meanwhile.
+    var clippingPeek by remember { mutableStateOf(false) }
+    val peekArea = remember { PeekArea() }
+    val peekInPanel: (Offset) -> Boolean = remember(peekArea) { { pos -> peekArea.contains(pos) } }
+    val setPeek: (Boolean) -> Unit = remember { { clippingPeek = it } }
+    val setClipping: (Boolean) -> Unit = remember { { showClipping = it } }
     val histogram = remember(state.image) { mutableStateOf<RgbHistogram?>(null) }
     val receiveHistogram: (RgbHistogram) -> Unit = remember(histogram) { { histogram.value = it } }
 
@@ -190,7 +219,6 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
         }
     }
 
-    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val toolbar: @Composable () -> Unit = {
         WorkspaceToolbar(
             tool = state.tool,
@@ -200,12 +228,13 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
             onActions = {
                 viewModel.setPicker(Picker.NONE)
                 showActions = !showActions
+                panelOpen = true
             },
-            onLooks = { selectTool(ToolGroup.LOOK) },
-            onCrop = { selectTool(ToolGroup.CROP) },
-            onEdit = { selectTool(editTool) },
+            onLooks = { selectTool(ToolGroup.LOOK, toggle = true) },
+            onCrop = { selectTool(ToolGroup.CROP, toggle = true) },
+            onEdit = { selectTool(editTool, toggle = state.tool in colorAndToneTools) },
             onLocal = { retouch ->
-                selectTool(ToolGroup.LOCAL)
+                selectTool(ToolGroup.LOCAL, toggle = state.retouchMode == retouch)
                 viewModel.setRetouchMode(retouch)
             },
             edited = edited,
@@ -281,6 +310,25 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                                 },
                             )
                             DropdownMenuItem(
+                                text = { Text(stringResource(R.string.histogram_show)) },
+                                leadingIcon = { Icon(Icons.Outlined.BarChart, null) },
+                                trailingIcon = { if (histogramOverlay) Icon(Icons.Outlined.Check, null) },
+                                enabled = state.image != null,
+                                onClick = { menuOpen = false; histogramOverlay = !histogramOverlay },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.vectorscope)) },
+                                leadingIcon = { Icon(Icons.Outlined.Adjust, null) },
+                                trailingIcon = { if (showVectorscope && histogramOverlay) Icon(Icons.Outlined.Check, null) },
+                                enabled = state.image != null,
+                                onClick = {
+                                    menuOpen = false
+                                    val show = !(showVectorscope && histogramOverlay)
+                                    showVectorscope = show
+                                    histogramOverlay = show || histogramOverlay
+                                },
+                            )
+                            DropdownMenuItem(
                                 text = { Text(stringResource(R.string.history_title)) },
                                 leadingIcon = { Icon(Icons.Outlined.History, null) },
                                 enabled = state.image != null,
@@ -328,19 +376,45 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
         },
     ) { padding ->
         val photo: @Composable (Modifier) -> Unit = { boxModifier ->
-            Box(boxModifier, contentAlignment = Alignment.Center) {
+            Box(boxModifier.twoFingerTap { histogramOverlay = !histogramOverlay }, contentAlignment = Alignment.Center) {
                 if (state.image == null) {
                     CircularProgressIndicator()
                 } else {
                     val bg = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) PhotoBackgroundDark else PhotoBackgroundLight
                     val previewState = if (showActions) state.copy(tool = ToolGroup.LOOK, picker = Picker.NONE) else state
                     val diagnostics = previewState.tool == ToolGroup.LIGHT && histogramOpen && !fullPhoto
+                    // In Crop the histogram moves below the photo, off the frame's handles.
+                    val overlayOnPhoto = histogramOverlay && !diagnostics && previewState.tool != ToolGroup.CROP
+                    // As in Lightroom, a tap on the photo hides the controls and another brings them
+                    // back, in the tools where a tap on the photo means nothing else.
+                    val tapShowsPhoto = previewState.picker == Picker.NONE && previewState.split == null && when (previewState.tool) {
+                        ToolGroup.CROP, ToolGroup.LOCAL -> false
+                        ToolGroup.DECOR -> previewState.effectsMode !in setOf(2, 3)
+                        else -> true
+                    }
                     PhotoView(
                         previewState, viewModel, bg,
                         hslControl = hslControl,
-                        onHistogram = receiveHistogram.takeIf { diagnostics },
-                        showClipping = diagnostics && showClipping,
+                        onHistogram = receiveHistogram.takeIf { diagnostics || histogramOverlay || clippingPeek },
+                        showClipping = clippingPeek || ((diagnostics || histogramOverlay) && showClipping),
+                        onTap = { fullPhoto = !fullPhoto }.takeIf { tapShowsPhoto },
                     )
+                    if (overlayOnPhoto) {
+                        histogram.value?.let { h ->
+                            Row(
+                                Modifier.align(Alignment.TopStart).padding(12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                HistogramGraph(
+                                    h,
+                                    Modifier.size(OVERLAY_WIDTH, OVERLAY_HEIGHT),
+                                    showClipping = showClipping,
+                                    onClippingChange = setClipping,
+                                )
+                                if (showVectorscope) VectorscopeGraph(h.vectorscope, Modifier.size(OVERLAY_HEIGHT))
+                            }
+                        }
+                    }
                     // With the bars hidden, this is the way back.
                     if (fullPhoto) {
                         FilledTonalIconButton(
@@ -353,14 +427,39 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                 }
             }
         }
-        val panels: @Composable ColumnScope.() -> Unit = {
+        // The panel row and its slim title bar stay in place; the panel under them scrolls or folds.
+        val panelTop: @Composable ColumnScope.() -> Unit = {
             if (!showActions && state.tool in colorAndToneTools) {
-                EditCategoryBar(selected = state.tool, onSelect = ::selectTool, edited = edited)
-                PanelHeader(toolLabel(state.tool), edited = state.tool in edited) {
-                    viewModel.setPicker(Picker.NONE)
-                    viewModel.resetPanel(state.tool)
+                EditCategoryBar(selected = state.tool, onSelect = { selectTool(it, toggle = true) }, edited = edited)
+                PanelBar(
+                    toolLabel(state.tool),
+                    edited = state.tool in edited,
+                    onReset = {
+                        viewModel.setPicker(Picker.NONE)
+                        viewModel.resetPanel(state.tool)
+                    },
+                    open = panelOpen.takeIf { !landscape },
+                    onOpenChange = { panelOpen = it },
+                ) {
+                    if (state.tool == ToolGroup.LIGHT) {
+                        LightPanelActions(
+                            autoLightEnabled = !state.autoAdjusting,
+                            onAutoLight = {
+                                lightCurves = false
+                                panelOpen = true
+                                viewModel.autoLight()
+                            },
+                            histogramOpen = histogramOpen,
+                            onHistogramOpen = {
+                                histogramOpen = it
+                                if (it) panelOpen = true
+                            },
+                        )
+                    }
                 }
             }
+        }
+        val panels: @Composable ColumnScope.() -> Unit = {
             if (showActions) {
                 QuickActionsBar(onAction = ::quickAction)
             } else if (state.tool == ToolGroup.LOOK && lookMode == 0) {
@@ -384,7 +483,7 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                     suggestions = state.suggestions,
                     analyzing = state.analyzing,
                     masksPack = state.masksPack,
-                    findingAreas = state.findingSubject || state.findingSky || state.findingRegions,
+                    findingAreas = state.findingSubject || state.findingSky || state.findingRegions || state.findingDepth,
                     onApplyPreset = viewModel::applyPreset,
                     onSavePreset = viewModel::savePreset,
                     onDeletePreset = viewModel::deletePreset,
@@ -395,6 +494,7 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                     onDeleteLut = viewModel::deleteLut,
                     onAmount = viewModel::setLookAmount,
                     onAmountFinished = viewModel::commit,
+                    onImportLightroom = viewModel::importLightroomPresets,
                 )
             } else if (state.tool == ToolGroup.EFFECTS) {
                 EffectsModeSelector(state.effectsMode, viewModel::setEffectsMode)
@@ -402,7 +502,8 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                     group = ToolGroup.EFFECTS,
                     parameterIds = when (state.effectsMode) {
                         4 -> Params.all.filter { it.id.startsWith("vignette") }.map { it.id }.toSet()
-                        5 -> setOf("grain", "grainSize")
+                        5 -> setOf("grain", "grainSize", "grainRoughness")
+                        6 -> setOf("glow", "glowSize", "glowThreshold")
                         else -> setOf("texture", "clarity", "dehaze")
                     },
                     adjustments = state.edit.adjustments,
@@ -442,6 +543,14 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                         size = state.spotSize,
                         canRemove = ObjectRemover.available,
                         removing = state.removing,
+                        finding = state.findingDistractions,
+                        showSpots = state.showSpots,
+                        sensitivity = state.spotSensitivity,
+                        onRemovePeople = viewModel::removePeople,
+                        onRemoveDust = viewModel::removeDust,
+                        onRemoveBlemishes = viewModel::removeBlemishes,
+                        onShowSpots = viewModel::setShowSpots,
+                        onSensitivity = viewModel::setSpotSensitivity,
                         onType = viewModel::setSpotType,
                         onSize = viewModel::setSpotSize,
                         onSpot = viewModel::setSpot,
@@ -467,6 +576,8 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                         onDuplicate = viewModel::duplicateMask,
                         onParam = viewModel::setMaskParam,
                         onResetParam = viewModel::resetMaskParam,
+                        onCurves = viewModel::setMaskCurves,
+                        onColorGrade = viewModel::setMaskColorGrade,
                         onShape = viewModel::setMaskShape,
                         onInvert = viewModel::setMaskInvert,
                         onShowMask = viewModel::setShowMask,
@@ -482,6 +593,9 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                         onClearObject = viewModel::clearObject,
                         onRemoveBackground = viewModel::removeBackground,
                         onBlurBackground = viewModel::blurBackground,
+                        onBlurByDepth = viewModel::blurByDepth,
+                        findingDepth = state.findingDepth,
+                        depthPack = state.depthPack,
                         onBackground = viewModel::setMaskBackground,
                         onBackgroundImage = viewModel::setMaskBackgroundImage,
                         importingBackdrop = state.importingBackdrop,
@@ -491,6 +605,20 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                     )
                 }
             } else if (state.tool == ToolGroup.CROP) {
+                if (histogramOverlay) {
+                    Row(
+                        Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        HistogramGraph(
+                            histogram.value,
+                            Modifier.weight(1f).height(OVERLAY_HEIGHT),
+                            showClipping = showClipping,
+                            onClippingChange = setClipping,
+                        )
+                        if (showVectorscope) VectorscopeGraph(histogram.value?.vectorscope, Modifier.size(OVERLAY_HEIGHT))
+                    }
+                }
                 CropPanel(
                     geometry = state.edit.geometry,
                     onAspect = viewModel::setAspect,
@@ -503,10 +631,18 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                     onReset = viewModel::resetGeometry,
                     quadDraft = state.quadDraft,
                     onAutoStraighten = viewModel::autoStraighten,
+                    onUpright = viewModel::autoUpright,
                     onStartQuad = viewModel::startQuad,
                     onApplyQuad = viewModel::applyQuad,
                     onCancelQuad = viewModel::cancelQuad,
                     onRemoveQuad = viewModel::removeQuad,
+                    guidesDraft = state.guidesDraft,
+                    onStartGuides = viewModel::startGuides,
+                    onApplyGuides = viewModel::applyGuides,
+                    onCancelGuides = viewModel::cancelGuides,
+                    onRemoveLastGuide = viewModel::removeLastGuide,
+                    onRemoveGuides = viewModel::removeGuides,
+                    onTransform = viewModel::setTransform,
                 )
             } else if (state.tool == ToolGroup.OPTICS) {
                 OpticsPanel(
@@ -516,6 +652,9 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                     onRemoveChromaticAberration = viewModel::setRemoveChromaticAberration,
                     onDistortion = viewModel::setLensDistortion,
                     onVignetting = viewModel::setLensVignetting,
+                    onDefringe = viewModel::setDefringe,
+                    picking = state.picker == Picker.DEFRINGE,
+                    onPicking = { viewModel.setPicker(if (it) Picker.DEFRINGE else Picker.NONE) },
                     onChangeFinished = viewModel::commit,
                 )
             } else {
@@ -531,6 +670,9 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                         onExpandedChange = { histogramOpen = it },
                         showClipping = showClipping,
                         onClippingChange = { showClipping = it },
+                        showVectorscope = showVectorscope,
+                        onVectorscopeChange = { showVectorscope = it },
+                        chips = false,
                     )
                     PanelModeSelector(
                         secondLabel = R.string.mode_curves,
@@ -631,7 +773,7 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                             } else if (state.tool == ToolGroup.DETAIL) {
                                 if (detailMode == 0) setOf("sharpness", "sharpnessRadius", "sharpnessMasking")
                                 else if (detailMode == 1) setOfNotNull("aiDenoise".takeIf { state.denoiseAvailable }, "noiseReduction")
-                                else setOf("colorNoiseReduction")
+                                else setOf("colorNoiseReduction", "moire")
                             } else null,
                             adjustments = state.edit.adjustments,
                             onChange = viewModel::setParam,
@@ -642,22 +784,43 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                 }
             }
         }
+        val peek: Modifier.() -> Modifier = {
+            onGloballyPositioned { peekArea.origin = it.positionInWindow() }
+                .secondFingerPeek(
+                    enabled = state.tool == ToolGroup.LIGHT && !lightCurves && !showActions && !fullPhoto && (landscape || panelOpen) && state.image != null,
+                    inPanel = peekInPanel,
+                    onPeek = setPeek,
+                )
+        }
         if (landscape && state.image != null && !fullPhoto) {
             // Turned sideways, as in Lightroom: the photo on the left, the tools in a column on the right.
-            Row(Modifier.fillMaxSize().padding(padding)) {
+            Row(Modifier.fillMaxSize().padding(padding).peek()) {
                 photo(Modifier.weight(1f).fillMaxHeight())
                 VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Column(Modifier.width(SIDE_PANEL_WIDTH).fillMaxHeight()) {
+                Column(Modifier.width(SIDE_PANEL_WIDTH).fillMaxHeight().onGloballyPositioned { peekArea.panel = it.boundsInWindow() }) {
+                    panelTop()
                     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) { panels() }
                     toolbar()
                 }
             }
         } else {
-            Column(Modifier.fillMaxSize().padding(padding)) {
+            Column(Modifier.fillMaxSize().padding(padding).peek()) {
                 photo(Modifier.weight(1f).fillMaxWidth())
                 if (state.image != null && !fullPhoto) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    panels()
+                    panelTop()
+                    // Lightroom keeps the photo on most of the screen: the panel takes at most this
+                    // share of it and scrolls past that, and can fold away completely.
+                    if (panelOpen) {
+                        val maxPanel = (LocalConfiguration.current.screenHeightDp * PANEL_SCREEN_SHARE).dp
+                        Column(
+                            Modifier.fillMaxWidth().heightIn(max = maxPanel)
+                                .onGloballyPositioned { peekArea.panel = it.boundsInWindow() }
+                                .verticalScroll(rememberScrollState()),
+                        ) {
+                            panels()
+                        }
+                    }
                 }
             }
         }
@@ -755,19 +918,34 @@ private fun messageText(m: Message): Int = when (m) {
     Message.LUT_MISSING -> R.string.look_lut_missing
     Message.PRESET_SAVED -> R.string.msg_preset_saved
     Message.PRESET_FAILED -> R.string.msg_preset_failed
+    Message.XMP_IMPORTED -> R.string.msg_xmp_imported
+    Message.XMP_IMPORTED_PARTIAL -> R.string.msg_xmp_imported_partial
+    Message.XMP_INVALID -> R.string.msg_xmp_invalid
     Message.MASKS_FULL -> R.string.msg_masks_full
     Message.PRESET_MASK_ADDED -> R.string.msg_preset_mask_added
     Message.AUTO_WB_UNAVAILABLE -> R.string.msg_auto_wb_unavailable
     Message.AUTO_LIGHT_UNAVAILABLE -> R.string.msg_auto_light_unavailable
     Message.HSL_COLOR_NOT_FOUND -> R.string.msg_hsl_color_not_found
     Message.HORIZON_NOT_FOUND -> R.string.msg_horizon_not_found
+    Message.GUIDES_UNUSABLE -> R.string.msg_guides_unusable
     Message.SUBJECT_FAILED -> R.string.msg_subject_failed
     Message.SKY_NOT_FOUND -> R.string.msg_sky_not_found
     Message.SKY_FAILED -> R.string.msg_sky_failed
     Message.REGION_NOT_FOUND -> R.string.msg_region_not_found
     Message.REGION_FAILED -> R.string.msg_region_failed
     Message.MASKS_PACK_MISSING -> R.string.msg_masks_pack_missing
+    Message.DEPTH_PACK_MISSING -> R.string.msg_depth_pack_missing
+    Message.DEPTH_FAILED -> R.string.msg_depth_failed
     Message.REMOVE_FAILED -> R.string.msg_remove_failed
+    Message.UPRIGHT_NOT_FOUND -> R.string.msg_upright_not_found
+    Message.UPRIGHT_TOO_STRONG -> R.string.msg_upright_too_strong
+    Message.UPRIGHT_ALREADY_STRAIGHT -> R.string.msg_upright_already_straight
+    Message.PEOPLE_NOT_FOUND -> R.string.msg_people_not_found
+    Message.DUST_NOT_FOUND -> R.string.msg_dust_not_found
+    Message.SKIN_NOT_FOUND -> R.string.msg_skin_not_found
+    Message.BLEMISHES_NOT_FOUND -> R.string.msg_blemishes_not_found
+    Message.FRINGE_NOT_FOUND -> R.string.msg_fringe_not_found
+    Message.DISTRACTIONS_FAILED -> R.string.msg_distractions_failed
     Message.DENOISE_FAILED -> R.string.msg_denoise_failed
     Message.DENOISE_MEMORY -> R.string.msg_denoise_memory
     Message.BACKDROP_FAILED -> R.string.msg_backdrop_failed
@@ -784,5 +962,20 @@ private class CreateImageDocument : ActivityResultContract<Pair<String, String>,
     override fun parseResult(resultCode: Int, intent: Intent?): Uri? = intent?.data
 }
 
+/** The most of the screen's height the open panel takes when the phone is upright. */
+private const val PANEL_SCREEN_SHARE = 0.42f
+
 /** Width of the tool column beside the photo when the phone is held sideways. */
 private val SIDE_PANEL_WIDTH = 340.dp
+
+/** Size of the histogram over the photo. */
+private val OVERLAY_WIDTH = 132.dp
+private val OVERLAY_HEIGHT = 68.dp
+
+/** Where the tool panels sit, in window coordinates, and where the touch container starts. */
+private class PeekArea {
+    var origin: Offset = Offset.Zero
+    var panel: Rect = Rect.Zero
+    fun contains(local: Offset): Boolean = panel.contains(local + origin)
+}
+

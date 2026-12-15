@@ -57,7 +57,13 @@ import io.github.steve_linux.photograin.data.LoadedImage
 import io.github.steve_linux.photograin.data.Metadata
 import io.github.steve_linux.photograin.data.MetadataEntry
 import io.github.steve_linux.photograin.data.Preferences
+import io.github.steve_linux.photograin.data.XmpSidecars
 import io.github.steve_linux.photograin.model.PhotoLibraryQuery
+import io.github.steve_linux.photograin.model.XmpSidecar
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -92,6 +98,16 @@ fun PhotoInfoDialog(image: LoadedImage, onDismiss: () -> Unit) {
                     rating = stars
                 }
                 PhotoCatalogInfo(image.uri, onKeywords = { catalogDialog = 1 }, onAlbums = { catalogDialog = 2 })
+                XmpSidecarActions(image, onRead = { sidecar ->
+                    if (sidecar.rejected) {
+                        preferences.setFlag(image.uri, PhotoLibraryQuery.Flag.REJECT)
+                        flag = PhotoLibraryQuery.Flag.REJECT
+                    }
+                    if (sidecar.rating > 0) {
+                        preferences.setRating(image.uri, sidecar.rating)
+                        rating = sidecar.rating
+                    }
+                })
                 val list = entries ?: return@Column
                 if (list.isEmpty()) {
                     Spacer(Modifier.height(12.dp))
@@ -214,6 +230,48 @@ private fun PhotoCatalogInfo(uri: Uri, onKeywords: () -> Unit, onAlbums: () -> U
         else -> FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             for (tag in content) AssistChip(onClick = {}, label = { Text(stringResource(contentLabel(tag))) })
         }
+    }
+}
+
+/**
+ * Reads the rating, rejection and keywords of a photo from an .xmp sidecar, as Lightroom,
+ * darktable or digiKam write them, or saves them to one. The person picks the file: Android
+ * gives an app no access to the files beside a photo.
+ */
+@Composable
+private fun XmpSidecarActions(image: LoadedImage, onRead: (XmpSidecar) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var status by remember(image.uri) { mutableStateOf<Int?>(null) }
+    val reader = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            val sidecar = withContext(Dispatchers.IO) { runCatching { XmpSidecars.read(context, uri) }.getOrNull() }
+            if (sidecar == null) {
+                status = R.string.xmp_sidecar_invalid
+            } else {
+                onRead(sidecar)
+                if (sidecar.keywords.isNotEmpty()) withContext(Dispatchers.IO) {
+                    CatalogStore.get(context).editKeywords(listOf(image.uri), sidecar.keywords, emptyList())
+                }
+                status = R.string.xmp_sidecar_read
+            }
+        }
+    }
+    val writer = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(XmpSidecars.MIME_TYPE)) { uri ->
+        if (uri != null) scope.launch {
+            val ok = withContext(Dispatchers.IO) { runCatching { XmpSidecars.write(context, image.uri, uri) }.isSuccess }
+            status = if (ok) R.string.xmp_sidecar_saved else R.string.xmp_sidecar_failed
+        }
+    }
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.xmp_sidecar), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+        TextButton(onClick = { reader.launch(arrayOf("*/*")) }) { Text(stringResource(R.string.xmp_sidecar_open)) }
+        TextButton(onClick = { writer.launch(XmpSidecars.fileName(image.displayName)) }) {
+            Text(stringResource(R.string.xmp_sidecar_save))
+        }
+    }
+    status?.let {
+        Text(stringResource(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

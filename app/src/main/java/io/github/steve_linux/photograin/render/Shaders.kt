@@ -135,11 +135,59 @@ void main() {
 }
 """
 
+    /**
+     * The bright parts that glow, at half size: each output texel averages a 2x2 block of the
+     * geometry texture after keeping, from each pixel, only the light above the threshold, so a
+     * small bright light still glows rather than being averaged away first. Writes linear light,
+     * or sRGB-encoded values when the target has only 8 bits ([uEncode]).
+     */
+    const val GLOW_BRIGHT = """#version 300 es
+precision highp float;
+uniform sampler2D uTex;
+uniform ivec2 uSize;
+uniform vec2 uKnee;
+uniform vec3 uLuma;
+uniform bool uEncode;
+in vec2 vCoord;
+out vec4 oColor;
+
+vec3 toLinear(vec3 c) {
+    return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
+}
+
+vec3 toSrgb(vec3 c) {
+    return mix(c * 12.92, 1.055 * pow(c, vec3(1.0/2.4)) - 0.055, step(vec3(0.0031308), c));
+}
+
+void main() {
+    ivec2 base = ivec2(floor(gl_FragCoord.xy)) * 2;
+    vec3 acc = vec3(0.0);
+    for (int i = 0; i < 4; i++) {
+        ivec2 p = min(base + ivec2(i & 1, i >> 1), uSize - 1);
+        vec4 c = texelFetch(uTex, p, 0);
+        float w = smoothstep(uKnee.x, uKnee.x + uKnee.y, dot(c.rgb, uLuma));
+        // Areas outside the photo (alpha 0) give no light.
+        acc += toLinear(clamp(c.rgb, 0.0, 1.0)) * w * c.a;
+    }
+    acc *= 0.25;
+    oColor = vec4(uEncode ? toSrgb(acc) : acc, 1.0);
+}
+"""
+
     /** All global adjustments. vCoord is the UV in the geometry texture. */
     const val COLOR = """#version 300 es
 precision highp float;
+// Mipmapped. Read it only with textureLod at gGeoLod: the filters that read it run in branches
+// that differ from pixel to pixel (a mask's sharpening or noise reduction), where texture() picks
+// a level from undefined derivatives and samples the wrong mip, leaving colored dots on edges.
 uniform sampler2D uGeo;
+// Mip level of uGeo for this pixel, set at the start of main().
+float gGeoLod = 0.0;
 uniform sampler2D uBlur;
+// The blurred bright parts (see GLOW_BRIGHT), their strength, and whether they are sRGB-encoded.
+uniform sampler2D uGlowTex;
+uniform float uGlow;
+uniform bool uGlowEncoded;
 uniform vec2 uGeoTexel;
 // Maps vCoord to the position in the whole output image (0..1): xy + vCoord * zw.
 uniform vec4 uImgMap;
@@ -178,9 +226,19 @@ uniform float uVignette;
 uniform vec4 uVignetteShape;
 uniform float uGrain;
 uniform float uGrainCell;
+// Grain roughness: weights of the 2nd and 3rd octaves, speck exponent, clumping (ShaderParams.grainShape).
+uniform vec4 uGrainShape;
 uniform bool uDefringe;
+// The automatic removal of the "Remove chromatic aberration" switch.
+uniform bool uDefringeAuto;
+// Manual removal: hue range low, high (degrees) and amount (0..1), for purple and for green.
+uniform vec4 uFringePurple;
+uniform vec4 uFringeGreen;
 uniform float uLumaNr;
 uniform float uChromaNr;
+// Color moiré removal, 0..1; uMoireOn when it or any mask's (uLocMoire) is above 0.
+uniform float uMoire;
+uniform bool uMoireOn;
 // 256x1 lookup: channel c at input i = curve_c(master(i)).
 uniform sampler2D uCurve;
 uniform float uCurvesOn;
@@ -236,10 +294,19 @@ uniform mediump sampler2DArray uBrush;
 uniform vec4 uLocA[8];
 // Temperature, tint, saturation, clarity.
 uniform vec4 uLocB[8];
-// Texture and dehaze.
-uniform vec2 uLocEffects[8];
+// Whites, blacks, vibrance, sharpness (below 0 softens).
+uniform vec4 uLocC[8];
+// Texture, dehaze, noise, and 1 when the mask's curve applies.
+uniform vec4 uLocEffects[8];
+// One 256-texel row per mask index: its curves, as uCurve (see ShaderParams.maskCurvesLut).
+uniform sampler2D uLocCurves;
 // Lens blur, 0..1, of each mask; uLensBlurOn when any is above 0.
 uniform float uLocBlur[8];
+// Color moiré removal of each mask, -1..1, added to uMoire.
+uniform float uLocMoire[8];
+// Color grading of each mask: shadows, midtones and highlights of mask i at 3i, 3i+1, 3i+2,
+// each hue (turns), intensity, luminance as uGrade in xyz; the balance is the w of 3i.
+uniform vec4 uLocGrade[24];
 uniform bool uLensBlurOn;
 // Index of the mask to tint red on screen, or -1.
 uniform int uShowMask;
@@ -389,16 +456,17 @@ vec3 applyPointColors(vec3 v, vec3 sourceHsv) {
     return clamp(c * exp2(acc.z * 0.8), 0.0, 1.0);
 }
 
-vec3 applyGrade(vec3 v) {
+// Color grading of [tones] (shadows, midtones, highlights as uGrade) with [balance].
+vec3 applyGrade(vec3 v, vec3 tones[3], float balance) {
     float luma = dot(v, LUMA);
-    float tone = luma + uGradeBalance * 0.2;
+    float tone = luma + balance * 0.2;
     float shadows = 1.0 - smoothstep(0.10, 0.50, tone);
     float highlights = smoothstep(0.50, 0.90, tone);
     vec3 weights = vec3(shadows, 1.0 - shadows - highlights, highlights);
     vec3 tint = vec3(0.0);
     float luminance = 0.0;
     for (int i = 0; i < 3; i++) {
-        vec3 settings = uGrade[i];
+        vec3 settings = tones[i];
         vec3 hue = hsvToRgb(vec3(settings.x, 1.0, 1.0));
         tint += weights[i] * settings.y * (hue - dot(hue, LUMA));
         luminance += weights[i] * settings.z;
@@ -422,17 +490,27 @@ vec3 applyCurves(vec3 v) {
         texture(uCurve, vec2(t.b, 0.5)).b);
 }
 
+// The same lookup in the row of mask [i] of uLocCurves.
+vec3 applyMaskCurves(vec3 v, int i) {
+    vec3 t = v * (255.0 / 256.0) + 0.5 / 256.0;
+    float row = (float(i) + 0.5) / 8.0;
+    return vec3(
+        texture(uLocCurves, vec2(t.r, row)).r,
+        texture(uLocCurves, vec2(t.g, row)).g,
+        texture(uLocCurves, vec2(t.b, row)).b);
+}
+
 // Edge-preserving luminance smoothing (5x5 bilateral) and chroma smoothing (5x5 Gaussian).
-vec3 denoise(vec3 s) {
+vec3 denoise(vec3 s, float lumaNr, float chromaNr) {
     float ls = dot(s, LUMA);
-    float sigmaR = 0.02 + 0.12 * uLumaNr;
+    float sigmaR = 0.02 + 0.12 * lumaNr;
     vec3 accL = vec3(0.0);
     float wL = 0.0;
     vec3 accC = vec3(0.0);
     float wC = 0.0;
     for (int y = -2; y <= 2; y++) {
         for (int x = -2; x <= 2; x++) {
-            vec3 n = texture(uGeo, vCoord + vec2(float(x), float(y)) * uGeoTexel).rgb;
+            vec3 n = textureLod(uGeo, vCoord + vec2(float(x), float(y)) * uGeoTexel, gGeoLod).rgb;
             float ln = dot(n, LUMA);
             float ws = exp(-float(x * x + y * y) / 4.5);
             float wr = exp(-(ln - ls) * (ln - ls) / (2.0 * sigmaR * sigmaR));
@@ -442,9 +520,61 @@ vec3 denoise(vec3 s) {
             wC += ws;
         }
     }
-    vec3 o = mix(s, accL / wL, uLumaNr);
+    vec3 o = mix(s, accL / wL, lumaNr);
     float lo = dot(o, LUMA);
-    return clamp(lo + mix(o - lo, accC / wC, uChromaNr), 0.0, 1.0);
+    return clamp(lo + mix(o - lo, accC / wC, chromaNr), 0.0, 1.0);
+}
+
+// Gaussian 5x5 blur scaled with the output, so a mask softens alike in preview and export.
+vec3 soften(vec3 s) {
+    vec2 r = uGeoTexel * max(1.0, 0.001 * uLongEdgePx);
+    vec3 acc = vec3(0.0);
+    float total = 0.0;
+    for (int y = -2; y <= 2; y++) {
+        for (int x = -2; x <= 2; x++) {
+            float w = exp(-float(x * x + y * y) / 4.5);
+            acc += w * textureLod(uGeo, vCoord + vec2(float(x), float(y)) * r, gGeoLod).rgb;
+            total += w;
+        }
+    }
+    return acc / total;
+}
+
+// Color moiré: fine patterns (fabrics, screens, roof tiles) beating against the sensor grid
+// leave false-color stripes and rings. The color of the neighborhood is averaged over three
+// rings of taps with the luminance kept, so the stripes go gray while the detail stays. Taps
+// read the mipmap level matching their spacing, so every stripe in between counts and the
+// filter does not alias on the pattern. A tap across a clear brightness step is skipped, so
+// real colored edges keep their color; the step is judged at the same mipmap level, where the
+// fine luminance pattern of the fabric itself has averaged out. The reach grows with [amount],
+// as ShaderParams.moireRadiusFraction.
+vec3 removeMoire(vec3 s, float amount) {
+    vec2 lo = -uImgMap.xy / uImgMap.zw + 0.5 * uGeoTexel;
+    vec2 hi = (vec2(1.0) - uImgMap.xy) / uImgMap.zw - 0.5 * uGeoTexel;
+    float ls = dot(s, LUMA);
+    float radius = max(1.5, (0.0015 + 0.0065 * amount) * uLongEdgePx);
+    float sigma = 0.03 + 0.05 * amount;
+    vec3 acc = s - ls;
+    float total = 1.0;
+    for (int ring = 1; ring <= 3; ring++) {
+        float d = radius * float(ring) / 3.0;
+        // Taps of a ring are 0.785 d apart.
+        float lod = max(0.0, log2(d * 0.785398));
+        float lc = dot(textureLod(uGeo, vCoord, lod).rgb, LUMA);
+        float ws = exp(-1.2 * float(ring * ring) / 9.0);
+        for (int k = 0; k < 8; k++) {
+            float a = (float(k) + 0.5 * float(ring - 1)) * 0.7853982;
+            vec2 uv = clamp(vCoord + vec2(cos(a), sin(a)) * d * uGeoTexel, lo, hi);
+            vec4 t = textureLod(uGeo, uv, lod);
+            if (t.a <= 0.001) continue;
+            float ln = dot(t.rgb, LUMA);
+            float dl = ln - lc;
+            float w = ws * t.a * exp(-dl * dl / (2.0 * sigma * sigma));
+            acc += w * (t.rgb - ln);
+            total += w;
+        }
+    }
+    return clamp(ls + mix(s - ls, acc / total, amount), 0.0, 1.0);
 }
 
 // Same as ShaderParams.whiteBalanceGains.
@@ -568,12 +698,12 @@ vec3 lensBlur(vec3 s, float radius) {
 }
 
 // Unsharp mask on encoded RGB. The masking slider rejects weak luminance gradients.
-vec3 sharpen(vec3 source) {
+vec3 sharpen(vec3 source, float amount) {
     vec2 radius = uGeoTexel * uSharpnessRadius;
-    vec3 left = texture(uGeo, vCoord - vec2(radius.x, 0.0)).rgb;
-    vec3 right = texture(uGeo, vCoord + vec2(radius.x, 0.0)).rgb;
-    vec3 top = texture(uGeo, vCoord - vec2(0.0, radius.y)).rgb;
-    vec3 bottom = texture(uGeo, vCoord + vec2(0.0, radius.y)).rgb;
+    vec3 left = textureLod(uGeo, vCoord - vec2(radius.x, 0.0), gGeoLod).rgb;
+    vec3 right = textureLod(uGeo, vCoord + vec2(radius.x, 0.0), gGeoLod).rgb;
+    vec3 top = textureLod(uGeo, vCoord - vec2(0.0, radius.y), gGeoLod).rgb;
+    vec3 bottom = textureLod(uGeo, vCoord + vec2(0.0, radius.y), gGeoLod).rgb;
     vec3 detail = source - 0.25 * (right + left + bottom + top);
     float weight = 1.0;
     if (uSharpnessMasking > 0.0) {
@@ -583,13 +713,13 @@ vec3 sharpen(vec3 source) {
         float cutoff = 0.10 * uSharpnessMasking;
         weight = mix(1.0, smoothstep(cutoff, 2.0 * cutoff, edge), min(1.0, 4.0 * uSharpnessMasking));
     }
-    return clamp(source + detail * uSharpness * 1.5 * weight, 0.0, 1.0);
+    return clamp(source + detail * amount * 1.5 * weight, 0.0, 1.0);
 }
 
 // Binomial 3x3 smoothing at two scales. Subtracting the two responses isolates
 // mid-frequency detail and attenuates isolated pixel noise and gradual tone changes.
 float textureSample(vec2 offset, vec2 lo, vec2 hi) {
-    return dot(texture(uGeo, clamp(vCoord + offset, lo, hi)).rgb, LUMA);
+    return dot(textureLod(uGeo, clamp(vCoord + offset, lo, hi), gGeoLod).rgb, LUMA);
 }
 
 float textureBlur(float center, vec2 radius, vec2 lo, vec2 hi, out float edge) {
@@ -640,26 +770,42 @@ vec3 applyVignette(vec3 color, vec2 pos) {
 
 // Lateral chromatic aberration leaves purple and green fringes along high-contrast edges:
 // near such an edge, those hues lose their color and keep their luminance.
+// A manual amount (Lightroom's Defringe) works within its own hue range, and a higher one also
+// reaches wider fringes and softer edges.
+float manualFringe(float h, float saturation, float contrast, vec4 c) {
+    float a = c.z;
+    if (a <= 0.0) return 0.0;
+    float band = smoothstep(c.x - 10.0, c.x, h) * (1.0 - smoothstep(c.y, c.y + 10.0, h));
+    float edge = smoothstep(mix(0.10, 0.02, a), mix(0.25, 0.08, a), contrast);
+    return min(1.0, 2.0 * a) * band * edge * smoothstep(0.04, 0.15, saturation);
+}
+
 vec3 defringe(vec3 s) {
-    vec2 r = uGeoTexel * max(1.0, 0.0008 * uLongEdgePx);
+    float manual = max(uFringePurple.z, uFringeGreen.z);
+    vec2 r = uGeoTexel * max(1.0, 0.0008 * uLongEdgePx) * (1.0 + 1.5 * manual);
     float l = dot(s, LUMA);
     float lo = l;
     float hi = l;
     for (int i = 0; i < 8; i++) {
         float a = float(i) * 0.7853982;
         vec2 o = vec2(cos(a), sin(a)) * r;
-        float n1 = dot(texture(uGeo, vCoord + o).rgb, LUMA);
-        float n2 = dot(texture(uGeo, vCoord + 2.0 * o).rgb, LUMA);
+        float n1 = dot(textureLod(uGeo, vCoord + o, gGeoLod).rgb, LUMA);
+        float n2 = dot(textureLod(uGeo, vCoord + 2.0 * o, gGeoLod).rgb, LUMA);
         lo = min(lo, min(n1, n2));
         hi = max(hi, max(n1, n2));
     }
-    float edge = smoothstep(0.12, 0.30, hi - lo);
-    if (edge <= 0.0) return s;
+    float contrast = hi - lo;
+    if (contrast < 0.02) return s;
     vec3 hsv = rgbToHsv(s);
     float h = hsv.x * 360.0;
-    float purple = smoothstep(250.0, 275.0, h) * (1.0 - smoothstep(315.0, 340.0, h));
-    float green = smoothstep(85.0, 100.0, h) * (1.0 - smoothstep(150.0, 165.0, h));
-    float fringe = max(purple, green) * smoothstep(0.08, 0.25, hsv.y) * edge;
+    float fringe = 0.0;
+    if (uDefringeAuto) {
+        float purple = smoothstep(250.0, 275.0, h) * (1.0 - smoothstep(315.0, 340.0, h));
+        float green = smoothstep(85.0, 100.0, h) * (1.0 - smoothstep(150.0, 165.0, h));
+        fringe = max(purple, green) * smoothstep(0.08, 0.25, hsv.y) * smoothstep(0.12, 0.30, contrast);
+    }
+    fringe = max(fringe, manualFringe(h, hsv.y, contrast, uFringePurple));
+    fringe = max(fringe, manualFringe(h, hsv.y, contrast, uFringeGreen));
     return mix(s, vec3(l), fringe);
 }
 
@@ -668,13 +814,26 @@ vec3 process(vec3 s, vec2 pos) {
     if (uDefringe) s = defringe(s);
     vec4 la = vec4(0.0);
     vec4 lb = vec4(0.0);
-    vec2 effects = vec2(0.0);
+    vec4 lc = vec4(0.0);
+    vec4 effects = vec4(0.0);
+    // Strength of each mask whose curve applies, kept for the curves step.
+    float curveWeight[8] = float[8](0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+    // Strength of each mask that grades colors, kept for the color grading step.
+    float gradeWeight[8] = float[8](0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+    float moire = uMoire;
     for (int i = 0; i < 8; i++) {
         if (i >= uMaskCount) break;
         float w = maskWeight(i, pos, s);
         la += w * uLocA[i];
         lb += w * uLocB[i];
-        effects += w * uLocEffects[i];
+        lc += w * uLocC[i];
+        effects += w * vec4(uLocEffects[i].xyz, 0.0);
+        if (uLocEffects[i].w > 0.5) curveWeight[i] = w;
+        vec3 gs = uLocGrade[i * 3].xyz;
+        vec3 gm = uLocGrade[i * 3 + 1].xyz;
+        vec3 gh = uLocGrade[i * 3 + 2].xyz;
+        if (gs.y != 0.0 || gs.z != 0.0 || gm.y != 0.0 || gm.z != 0.0 || gh.y != 0.0 || gh.z != 0.0) gradeWeight[i] = w;
+        moire += w * uLocMoire[i];
     }
     float textureAmount = clamp(uTextureAmount + effects.x, -1.0, 1.0);
     float dehaze = clamp(uDehaze + effects.y, -1.0, 1.0);
@@ -684,11 +843,19 @@ vec3 process(vec3 s, vec2 pos) {
 
     // Defocused areas have no detail left to clean up or bring out.
     textureDelta *= 1.0 - gDefocus;
-    if ((uLumaNr > 0.0 || uChromaNr > 0.0) && gDefocus < 1.0) {
-        s = mix(denoise(s), s, gDefocus);
+    moire = clamp(moire, 0.0, 1.0);
+    if (uMoireOn && moire > 0.0 && gDefocus < 1.0) {
+        s = mix(removeMoire(s, moire), s, gDefocus);
+    }
+    float lumaNr = clamp(uLumaNr + effects.z, 0.0, 1.0);
+    float chromaNr = clamp(uChromaNr + 0.5 * effects.z, 0.0, 1.0);
+    if ((lumaNr > 0.0 || chromaNr > 0.0) && gDefocus < 1.0) {
+        s = mix(denoise(s, lumaNr, chromaNr), s, gDefocus);
     }
 
-    if (uSharpness > 0.0 && gDefocus < 1.0) s = mix(sharpen(s), s, gDefocus);
+    float sharpness = clamp(uSharpness + lc.w, -1.0, 1.0);
+    if (sharpness > 0.0 && gDefocus < 1.0) s = mix(sharpen(s, sharpness), s, gDefocus);
+    else if (sharpness < 0.0 && gDefocus < 1.0) s = mix(s, soften(s), -sharpness * (1.0 - gDefocus));
 
     vec3 c = toLinear(s);
     vec3 bl = toLinear(texture(uBlur, vCoord).rgb);
@@ -704,6 +871,16 @@ vec3 process(vec3 s, vec2 pos) {
     vec3 wb = uMaskCount > 0 ? uWb * wbGains(lb.x, lb.y) : uWb;
     c *= wb * gain;
     bl *= wb * gain;
+
+    if (uGlow > 0.0) {
+        // Light spilling from the bright parts, brightened by the same exposure and white
+        // balance as the photo, then screened on in linear light so whites never clip harder.
+        vec3 g = texture(uGlowTex, vCoord).rgb;
+        if (uGlowEncoded) g = toLinear(g);
+        if (uRawWbOn) g = max(uRawWb * g, 0.0);
+        g = clamp(g * wb * gain * (2.0 * uGlow), 0.0, 1.0);
+        c += g * (1.0 - clamp(c, 0.0, 1.0));
+    }
 
     // Shadows and highlights driven by local (blurred) luminance to limit halos.
     float localL = toSrgb(vec3(dot(bl, LUMA))).x;
@@ -721,8 +898,8 @@ vec3 process(vec3 s, vec2 pos) {
         v = mix(v, vec3(0.85), -dehaze * 0.5);
     }
 
-    float bp = -uBlacks * 0.15;
-    float wp = 1.0 - uWhites * 0.2;
+    float bp = -(uBlacks + lc.y) * 0.15;
+    float wp = 1.0 - (uWhites + lc.x) * 0.2;
     v = clamp((v - bp) / (wp - bp), 0.0, 1.0);
 
     if (uProfileOn) {
@@ -753,9 +930,14 @@ vec3 process(vec3 s, vec2 pos) {
         v = applyCurves(clamp(v, 0.0, 1.0));
     }
 
+    for (int i = 0; i < 8; i++) {
+        if (i >= uMaskCount) break;
+        if (curveWeight[i] > 0.0) v = mix(v, applyMaskCurves(clamp(v, 0.0, 1.0), i), curveWeight[i]);
+    }
+
     float y = dot(v, LUMA);
     float sat = max(v.r, max(v.g, v.b)) - min(v.r, min(v.g, v.b));
-    v = mix(vec3(y), v, 1.0 + uVibrance * (1.0 - sat) * 1.2);
+    v = mix(vec3(y), v, 1.0 + (uVibrance + lc.z) * (1.0 - sat) * 1.2);
     v = mix(vec3(y), v, max(0.0, 1.0 + uSaturation + lb.z));
 
     if (uHslOn > 0.5) {
@@ -765,7 +947,16 @@ vec3 process(vec3 s, vec2 pos) {
     vec3 sourceHsv = uPointCount > 0 ? rgbToHsv(clamp(source, 0.0, 1.0)) : vec3(0.0);
     if (uPointCount > 0) v = applyPointColors(clamp(v, 0.0, 1.0), sourceHsv);
 
-    if (uGradeOn) v = applyGrade(clamp(v, 0.0, 1.0));
+    if (uGradeOn) v = applyGrade(clamp(v, 0.0, 1.0), uGrade, uGradeBalance);
+
+    // Each mask's grading goes over the global one, as strong as the mask.
+    for (int i = 0; i < 8; i++) {
+        if (i >= uMaskCount) break;
+        if (gradeWeight[i] > 0.0) {
+            vec3 tones[3] = vec3[3](uLocGrade[i * 3].xyz, uLocGrade[i * 3 + 1].xyz, uLocGrade[i * 3 + 2].xyz);
+            v = mix(v, applyGrade(clamp(v, 0.0, 1.0), tones, uLocGrade[i * 3].w), gradeWeight[i]);
+        }
+    }
 
     if (uLutOn > 0.5) {
         vec3 lin = clamp(v, 0.0, 1.0);
@@ -781,7 +972,13 @@ vec3 process(vec3 s, vec2 pos) {
 
     if (uGrain > 0.0) {
         vec2 q = pos * uAspect / uGrainCell;
-        float n = (valueNoise(q) + 0.5 * valueNoise(q * 2.07 + 17.0)) / 1.5 - 0.5;
+        float n = valueNoise(q) + uGrainShape.x * valueNoise(q * 2.07 + 17.0);
+        if (uGrainShape.y > 0.0) n += uGrainShape.y * valueNoise(q * 4.31 + 41.0);
+        n = n / (1.0 + uGrainShape.x + uGrainShape.y) - 0.5;
+        // Rough grain has harsher specks; smooth grain fades the weak ones.
+        if (uGrainShape.z != 1.0) n = sign(n) * 0.5 * pow(abs(2.0 * n), uGrainShape.z);
+        // Rough grain clumps: denser in some patches, thinner in others.
+        if (uGrainShape.w > 0.0) n *= mix(1.0, 0.3 + 1.4 * valueNoise(q * 0.29 + 53.0), uGrainShape.w);
         // When a grain cell is smaller than a screen pixel the preview averages it out.
         float cellPx = uGrainCell * uLongEdgePx;
         float visible = clamp(cellPx, 0.25, 1.0);
@@ -803,7 +1000,12 @@ vec3 toOutput(vec3 v) {
 }
 
 void main() {
-    vec4 src = texture(uGeo, vCoord);
+    // The level texture() would pick, worked out here where every pixel runs: a zoomed-out preview
+    // minifies, an export reads level 0.
+    vec2 texels = vCoord / uGeoTexel;
+    float footprint = max(length(dFdx(texels)), length(dFdy(texels)));
+    gGeoLod = max(0.0, log2(max(footprint, 1e-6)));
+    vec4 src = textureLod(uGeo, vCoord, gGeoLod);
     vec2 pos = uImgMap.xy + vCoord * uImgMap.zw;
     bool original = pos.x < uCompare;
     vec3 base = src.rgb;

@@ -25,7 +25,8 @@ object EditChanges {
             if (before.shapes != after.shapes) add(Area.SHAPES)
             if (before.correctLens != after.correctLens || before.lensDistortion != after.lensDistortion ||
                 before.lensVignetting != after.lensVignetting ||
-                before.removeChromaticAberration != after.removeChromaticAberration
+                before.removeChromaticAberration != after.removeChromaticAberration ||
+                before.defringe != after.defringe
             ) add(Area.OPTICS)
         }
         return Summary(Params.all.filter { it.get(a) != it.get(b) }.map { it.id }, areas)

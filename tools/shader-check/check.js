@@ -13,7 +13,7 @@ const fs = require('fs');
       return gl.getShaderParameter(sh, gl.COMPILE_STATUS) ? sh : { log: gl.getShaderInfoLog(sh) }; };
     const vs = compile(gl.VERTEX_SHADER, shaders.VERTEX);
     if (vs.log) return { VERTEX: vs.log };
-    for (const k of ['GEOMETRY', 'BLUR', 'COLOR']) {
+    for (const k of ['GEOMETRY', 'BLUR', 'COLOR', 'GLOW_BRIGHT']) {
       const fs = compile(gl.FRAGMENT_SHADER, shaders[k]);
       if (fs.log) { out[k] = fs.log; continue; }
       const p = gl.createProgram(); gl.attachShader(p, vs); gl.attachShader(p, fs); gl.linkProgram(p);
