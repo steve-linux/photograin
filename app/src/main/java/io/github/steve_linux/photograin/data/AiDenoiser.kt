@@ -16,15 +16,22 @@ import java.io.File
 import java.io.IOException
 
 /**
- * AI noise reduction: SCUNet through ncnn, on the GPU with Vulkan when there is one. The model
- * comes in a model pack (see [ModelPacks]); docs/MODELS.md says where it comes from. It works
+ * AI noise reduction: SCUNet through ncnn, on the GPU with Vulkan when there is one. The weights
+ * come in a model pack (see [ModelPacks]); the model description ships with the app, so it can
+ * change without a new pack. docs/MODELS.md says where both come from. It works
  * on the photo before every other edit, as a cleaner original; [blend] mixes it back with the
  * photo for strengths below the full one.
  */
 object AiDenoiser {
     private const val TAG = "AiDenoiser"
-    private const val PARAM = "scunet.ncnn.param"
     private const val MODEL = "scunet.ncnn.bin"
+
+    /**
+     * The model description, with the attention as ncnn's SDPA layer, which runs on the GPU. It
+     * reads the weights of the pack as they are: the pack's own description, with MatMul layers
+     * that ncnn runs only on the CPU, is no longer used.
+     */
+    private const val PARAM_ASSET = "models/scunet.ncnn.param"
 
     /**
      * Free memory the model needs to run on the CPU: about 0.45 GB for a tile in fp32 on the PC,
@@ -52,16 +59,15 @@ object AiDenoiser {
     /** Loads the model once; later calls reuse it until the pack is removed. */
     @Synchronized
     private fun handle(context: Context): Long {
-        val param = ModelPacks.file(context, ModelPack.DENOISE, PARAM)
         val model = ModelPacks.file(context, ModelPack.DENOISE, MODEL)
-        if (param == null || model == null) {
+        if (model == null) {
             if (handle != 0L) nativeFree(handle)
             handle = 0L
             throw IOException("The AI noise reduction pack is not installed")
         }
         if (handle != 0L) return handle
         if (!loaded) throw IOException("AI noise reduction is not available on this device")
-        handle = nativeLoadFile(param.path, model.path, true)
+        handle = nativeLoadFile(bundledParam(context).path, model.path, true)
         Log.i(TAG, if (nativeUsesGpu(handle)) "Running on the GPU" else "Running on the CPU")
         return handle
     }
@@ -105,6 +111,18 @@ object AiDenoiser {
         val out = denoised.copy(denoised.config!!, true)
         nativeBlend(original, denoised, out, amount.coerceIn(0f, 1f))
         return out
+    }
+
+    /** The bundled model description as a file, for ncnn to read; rewritten when it changes. */
+    private fun bundledParam(context: Context): File {
+        val bytes = context.assets.open(PARAM_ASSET).use { it.readBytes() }
+        val file = File(context.noBackupFilesDir, "scunet.ncnn.param")
+        if (!file.isFile || !file.readBytes().contentEquals(bytes)) {
+            val temp = File(file.path + ".tmp")
+            temp.writeBytes(bytes)
+            if (!temp.renameTo(file)) throw IOException("Cannot write the AI noise reduction model")
+        }
+        return file
     }
 
     /** Whether the system has [bytes] of memory free, without running low. */

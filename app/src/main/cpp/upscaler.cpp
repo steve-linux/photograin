@@ -40,6 +40,10 @@ bool Upscaler::load(const std::string& param, std::vector<unsigned char> model, 
     gpu_ = false;
 #endif
     net_->opt.use_vulkan_compute = gpu_;
+    // ncnn's subgroup shaders compute wrong values on some GPUs: on a Galaxy A52s (Adreno 642L)
+    // SCUNet came out with lost colours and a grid pattern, on the GPU only. Without them it is
+    // right there and costs about a third more time.
+    net_->opt.use_subgroup_ops = false;
     net_->opt.use_fp16_packed = true;
     net_->opt.use_fp16_storage = true;
     // Half-precision math roughly doubles GPU speed; the result stays within a level or two of fp32.
