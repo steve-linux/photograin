@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.items
@@ -68,6 +67,7 @@ import io.github.steve_linux.photograin.model.EditState
 import io.github.steve_linux.photograin.ui.home.EditedThumbnails
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import io.github.steve_linux.photograin.ui.components.HintedLazyRow
 
 /** The label of a version: its name, or "Version 2". */
 @Composable
@@ -149,7 +149,7 @@ fun VersionsDialog(
                 }
             }
             val controls: @Composable () -> Unit = {
-                LazyRow(
+                HintedLazyRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                 ) {

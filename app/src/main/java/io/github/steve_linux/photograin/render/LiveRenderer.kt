@@ -154,9 +154,12 @@ internal class LiveRenderer(
         // 2. The photo pipeline, as for a picture of this size.
         val w = size.width
         val h = size.height
-        p.renderIntermediate(target.texture, Homography(a = 1.0 / w, e = 1.0 / h), 0f, 0f, w, h, max(w, h))
         val look = look
         val adjustments = if (showOriginal) Adjustments() else look.adjustments
+        p.renderIntermediate(
+            target.texture, Homography(a = 1.0 / w, e = 1.0 / h), 0f, 0f, w, h, max(w, h),
+            glow = ShaderParams.glow(adjustments),
+        )
 
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
         GLES30.glViewport(0, 0, surfaceWidth, surfaceHeight)
