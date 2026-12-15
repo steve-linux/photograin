@@ -14,7 +14,6 @@ object TiffWriter {
     /** One IFD entry. [data] holds the values little-endian; [sub] is the IFD a pointer tag leads to. */
     internal class Entry(val tag: Int, val type: Int, val count: Int, val data: ByteArray, val sub: List<Entry>? = null)
 
-    private const val BYTE = 1
     private const val SHORT = 3
     private const val LONG = 4
     private const val ASCII = 2
