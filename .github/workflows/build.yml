@@ -22,6 +22,10 @@ jobs:
         run: |
           g++ -O2 -Wall -std=c++17 -pthread -Iapp/src/main/cpp tools/hdr/hdr_test.cpp app/src/main/cpp/hdr_merge.cpp -o hdr_test
           ./hdr_test
+      - name: Panorama host test
+        run: |
+          g++ -O2 -Wall -std=c++17 -pthread -Iapp/src/main/cpp tools/pano/pano_test.cpp app/src/main/cpp/pano_stitch.cpp -o pano_test
+          ./pano_test
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

@@ -56,6 +56,19 @@ class Preferences(private val context: Context) {
 
     private fun flagKey(uri: Uri): String = "flag_" + RecipeStore.keyOf(uri.toString())
 
+    /** The color label, kept by its XMP name and shared by all versions of the photo, like the rating. */
+    fun label(uri: Uri): PhotoLibraryQuery.ColorLabel =
+        PhotoLibraryQuery.ColorLabel.fromXmp(prefs.getString(labelKey(uri), null))
+
+    fun setLabel(uri: Uri, label: PhotoLibraryQuery.ColorLabel) {
+        val key = labelKey(uri)
+        prefs.edit().apply {
+            if (label.xmpName == null) remove(key) else putString(key, label.xmpName)
+        }.apply()
+    }
+
+    private fun labelKey(uri: Uri): String = "label_" + RecipeStore.keyOf(uri.toString())
+
     var copiedAdjustments: CopiedAdjustments?
         get() = prefs.getString(KEY_COPIED, null)?.let {
             CopiedAdjustments.decode(json, it)
