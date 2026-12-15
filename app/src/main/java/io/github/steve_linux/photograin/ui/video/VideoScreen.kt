@@ -291,7 +291,7 @@ private fun VideoWorkspace(viewModel: VideoViewModel, onClose: () -> Unit) {
             // As in the photo editor, the video always keeps at least half of the screen: the
             // controls under it get only what is left.
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                val controlsMax = (maxHeight - photoMinHeight()).coerceAtLeast(0.dp)
+                val controlsMax = (maxHeight - photoMinHeight(margin = 0.dp)).coerceAtLeast(0.dp)
                 Column(Modifier.fillMaxSize()) {
                     // Preview: a tap plays or pauses, holding shows the original.
                     Box(

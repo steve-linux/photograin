@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.steve_linux.photograin.ui.editor
 
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.BoxWithConstraints
 import android.content.Context
@@ -826,7 +828,9 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
             BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
                 // The photo always keeps at least half of the screen: the tools under it get only
                 // what is left, and their panel scrolls inside that or folds away completely.
-                val toolsMax = (maxHeight - photoMinHeight()).coerceAtLeast(0.dp)
+                // Crop leaves a wider margin around the picture for its handles: see PhotoView.
+                val photoMargin = if (state.tool == ToolGroup.CROP) 28.dp else 8.dp
+                val toolsMax = (maxHeight - photoMinHeight(photoMargin)).coerceAtLeast(0.dp)
                 Column(Modifier.fillMaxSize().peek()) {
                     photo(Modifier.weight(1f).fillMaxWidth())
                     if (state.image != null && !fullPhoto) {
@@ -990,11 +994,20 @@ private class CreateImageDocument : ActivityResultContract<Pair<String, String>,
 }
 
 /** The least share of the screen's height the photo or video keeps while editing, upright. */
-private const val PHOTO_MIN_SCREEN_SHARE = 0.5f
+private const val PHOTO_MIN_SCREEN_SHARE = 0.52f
 
-/** Height the photo (or video) keeps at least, upright: half of the screen, whatever the panel. */
+/**
+ * Height the photo (or video) area keeps at least, upright: half of the whole screen, status and
+ * navigation bars included, whatever the panel, plus the [margin] the view leaves around the
+ * picture on each side, so the picture itself, not just its area, gets half the screen.
+ */
 @Composable
-internal fun photoMinHeight(): Dp = (LocalConfiguration.current.screenHeightDp * PHOTO_MIN_SCREEN_SHARE).dp
+internal fun photoMinHeight(margin: Dp = 8.dp): Dp {
+    // The window's full height: Configuration.screenHeightDp leaves the system bars out, and
+    // half of that came to only about 45% of the real screen.
+    val screen = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+    return screen * PHOTO_MIN_SCREEN_SHARE + margin * 2
+}
 
 /** Width of the tool column beside the photo when the phone is held sideways. */
 private val SIDE_PANEL_WIDTH = 340.dp
