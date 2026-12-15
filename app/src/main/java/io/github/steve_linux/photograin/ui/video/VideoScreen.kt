@@ -2,7 +2,8 @@
 package io.github.steve_linux.photograin.ui.video
 
 import io.github.steve_linux.photograin.ui.editor.CompactSlider
-import io.github.steve_linux.photograin.ui.editor.PANEL_SCREEN_SHARE
+import io.github.steve_linux.photograin.ui.editor.photoMinHeight
+import io.github.steve_linux.photograin.ui.editor.PanelArea
 import io.github.steve_linux.photograin.ui.editor.CompactRangeSlider
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -16,9 +17,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -287,91 +288,98 @@ private fun VideoWorkspace(viewModel: VideoViewModel, onClose: () -> Unit) {
                 }
             }
 
-            // Preview: a tap plays or pauses, holding shows the original.
-            Box(
-                Modifier.weight(1f).fillMaxWidth().pointerInput(Unit) {
-                    detectTapGestures(
-                        onTap = { togglePlayRef.value() },
-                        onLongPress = { holding = true },
-                        onPress = {
-                            tryAwaitRelease()
-                            holding = false
+            // As in the photo editor, the video always keeps at least half of the screen: the
+            // controls under it get only what is left.
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                val controlsMax = (maxHeight - photoMinHeight()).coerceAtLeast(0.dp)
+                Column(Modifier.fillMaxSize()) {
+                    // Preview: a tap plays or pauses, holding shows the original.
+                    Box(
+                        Modifier.weight(1f).fillMaxWidth().pointerInput(Unit) {
+                            detectTapGestures(
+                                onTap = { togglePlayRef.value() },
+                                onLongPress = { holding = true },
+                                onPress = {
+                                    tryAwaitRelease()
+                                    holding = false
+                                },
+                            )
                         },
-                    )
-                },
-                contentAlignment = Alignment.Center,
-            ) {
-                LiveView(
-                    renderer = renderer,
-                    look = LiveLook(VideoAdjustments.sanitize(state.edit.adjustments), state.lut),
-                    showOriginal = holding,
-                    modifier = Modifier.fillMaxSize(),
-                )
-                if (state.loading) CircularProgressIndicator()
-                if (!playing && !state.loading && !holding && state.durationMs > 0) {
-                    Icon(
-                        Icons.Outlined.PlayArrow,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(64.dp).background(Color.Black.copy(alpha = 0.4f), CircleShape).padding(8.dp),
-                    )
-                }
-                if (holding) {
-                    Text(
-                        stringResource(R.string.video_original),
-                        style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier.align(Alignment.TopCenter).padding(8.dp)
-                            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.7f)).padding(horizontal = 8.dp, vertical = 2.dp),
-                    )
-                }
-            }
-
-            // Transport: play/pause and the playhead within the whole video.
-            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                FilledTonalIconButton(onClick = ::togglePlay, enabled = state.durationMs > 0) {
-                    Icon(
-                        if (playing) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
-                        contentDescription = stringResource(if (playing) R.string.video_pause else R.string.video_play),
-                    )
-                }
-                CompactSlider(
-                    value = position.toFloat().coerceIn(0f, state.durationMs.toFloat().coerceAtLeast(1f)),
-                    onValueChange = { player.seekTo(it.toLong()); position = it.toLong() },
-                    valueRange = 0f..state.durationMs.toFloat().coerceAtLeast(1f),
-                    enabled = state.durationMs > 0,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    VideoTrim.format(position) + " / " + VideoTrim.format(state.durationMs),
-                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                    modifier = Modifier.padding(horizontal = 8.dp),
-                )
-            }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-            // The open tool's panel: at most the same share of the screen as in the photo editor,
-            // scrolling past that, so the video keeps most of the screen.
-            val maxPanel = (LocalConfiguration.current.screenHeightDp * PANEL_SCREEN_SHARE).dp
-            Box(Modifier.fillMaxWidth().heightIn(max = maxPanel)) {
-                ToolPanel(viewModel, state, player::seekTo, onPlayKept = ::playKept, onExport = ::startExport, canExport = canExport)
-            }
-
-            // Tools.
-            Row(
-                Modifier.fillMaxWidth().horizontalScrollWithHint(rememberScrollState()).padding(horizontal = 8.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                for (tool in VideoTool.entries) {
-                    val edited = when (tool) {
-                        VideoTool.LOOK -> state.edit.adjustments.look.isActive
-                        VideoTool.TRIM -> state.edit.startMs > 0 || state.edit.endMs != null || state.edit.removeAudio
-                        else -> tool.group()?.let { groupEdited(it, state.edit.adjustments) } ?: false
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        LiveView(
+                            renderer = renderer,
+                            look = LiveLook(VideoAdjustments.sanitize(state.edit.adjustments), state.lut),
+                            showOriginal = holding,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        if (state.loading) CircularProgressIndicator()
+                        if (!playing && !state.loading && !holding && state.durationMs > 0) {
+                            Icon(
+                                Icons.Outlined.PlayArrow,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(64.dp).background(Color.Black.copy(alpha = 0.4f), CircleShape).padding(8.dp),
+                            )
+                        }
+                        if (holding) {
+                            Text(
+                                stringResource(R.string.video_original),
+                                style = MaterialTheme.typography.labelMedium,
+                                modifier = Modifier.align(Alignment.TopCenter).padding(8.dp)
+                                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.7f)).padding(horizontal = 8.dp, vertical = 2.dp),
+                            )
+                        }
                     }
-                    FilterChip(
-                        selected = state.tool == tool,
-                        onClick = { viewModel.selectTool(tool) },
-                        label = { Text(stringResource(tool.label()) + if (edited) " •" else "") },
-                    )
+
+                    Column(Modifier.fillMaxWidth().heightIn(max = controlsMax)) {
+                        // Transport: play/pause and the playhead within the whole video.
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            FilledTonalIconButton(onClick = ::togglePlay, enabled = state.durationMs > 0) {
+                                Icon(
+                                    if (playing) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
+                                    contentDescription = stringResource(if (playing) R.string.video_pause else R.string.video_play),
+                                )
+                            }
+                            CompactSlider(
+                                value = position.toFloat().coerceIn(0f, state.durationMs.toFloat().coerceAtLeast(1f)),
+                                onValueChange = { player.seekTo(it.toLong()); position = it.toLong() },
+                                valueRange = 0f..state.durationMs.toFloat().coerceAtLeast(1f),
+                                enabled = state.durationMs > 0,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                VideoTrim.format(position) + " / " + VideoTrim.format(state.durationMs),
+                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                modifier = Modifier.padding(horizontal = 8.dp),
+                            )
+                        }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                        // The open tool's panel gets what is left and scrolls inside it.
+                        PanelArea(Modifier.fillMaxWidth().weight(1f, fill = false)) {
+                            ToolPanel(viewModel, state, player::seekTo, onPlayKept = ::playKept, onExport = ::startExport, canExport = canExport)
+                        }
+
+                        // Tools.
+                        Row(
+                            Modifier.fillMaxWidth().horizontalScrollWithHint(rememberScrollState()).padding(horizontal = 8.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            for (tool in VideoTool.entries) {
+                                val edited = when (tool) {
+                                    VideoTool.LOOK -> state.edit.adjustments.look.isActive
+                                    VideoTool.TRIM -> state.edit.startMs > 0 || state.edit.endMs != null || state.edit.removeAudio
+                                    else -> tool.group()?.let { groupEdited(it, state.edit.adjustments) } ?: false
+                                }
+                                FilterChip(
+                                    selected = state.tool == tool,
+                                    onClick = { viewModel.selectTool(tool) },
+                                    label = { Text(stringResource(tool.label()) + if (edited) " •" else "") },
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }

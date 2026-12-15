@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.steve_linux.photograin.ui.editor
 
-import android.content.res.Configuration
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.runtime.compositionLocalOf
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -68,7 +69,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -109,13 +109,11 @@ fun AdjustmentPanel(
     /** Controls shown above the sliders, scrolling with them. */
     header: (@Composable () -> Unit)? = null,
 ) {
-    // Upright, about four rows show and the rest scroll, so the photo keeps most of the screen.
-    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     key(group, parameterIds) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .heightIn(max = if (landscape) 320.dp else ADJUSTMENT_PANEL_HEIGHT)
+                .panelHeight()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 4.dp),
         ) {
@@ -434,8 +432,24 @@ private fun SliderThumb(held: Boolean, alpha: Float) {
 
 /** Height of one slider row: name, track and value share it, as in Lightroom. */
 internal val SLIDER_ROW_HEIGHT = 40.dp
-/** About four and a half slider rows: the half row says there is more below. */
-internal val ADJUSTMENT_PANEL_HEIGHT = 184.dp
+/**
+ * Height the open tool panel has under the photo (or beside it, sideways). The editor provides
+ * it from the space actually left, so every panel scrolls in one area that fills that space,
+ * instead of each panel having its own fixed height and a scroll inside another scroll.
+ */
+internal val LocalPanelMaxHeight = compositionLocalOf { 300.dp }
+
+/** Caps a panel's scrolling area at the space the editor left for it: see [LocalPanelMaxHeight]. */
+@Composable
+internal fun Modifier.panelHeight(): Modifier = heightIn(max = LocalPanelMaxHeight.current)
+
+/** Gives the panels inside [content] all the height this area has: see [LocalPanelMaxHeight]. */
+@Composable
+internal fun PanelArea(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    BoxWithConstraints(modifier) {
+        CompositionLocalProvider(LocalPanelMaxHeight provides maxHeight, content = content)
+    }
+}
 private val SLIDER_LABEL_WIDTH = 104.dp
 private val SLIDER_VALUE_WIDTH = 52.dp
 
@@ -509,7 +523,7 @@ fun CropPanel(
     Column(
         Modifier
             .fillMaxWidth()
-            .heightIn(max = 300.dp)
+            .panelHeight()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 4.dp),
     ) {

@@ -5,7 +5,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
@@ -191,7 +190,7 @@ private fun ParametricEditor(
     onChangeFinished: () -> Unit,
 ) {
     val parametric = curves.parametric
-    Column(Modifier.fillMaxWidth().heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
+    Column(Modifier.fillMaxWidth().panelHeight().verticalScroll(rememberScrollState())) {
         Canvas(
             Modifier
                 .align(Alignment.CenterHorizontally)
