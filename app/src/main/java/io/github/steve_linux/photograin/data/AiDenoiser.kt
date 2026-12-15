@@ -11,6 +11,7 @@ import io.github.steve_linux.photograin.model.ModelPack
 import java.io.IOException
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
  * AI noise reduction: SCUNet through ncnn, on the GPU with Vulkan when there is one. The model
@@ -28,6 +29,9 @@ object AiDenoiser {
      * with room to spare. With less the system would kill the app, so the work is refused.
      */
     private const val MEMORY = 600L shl 20
+
+    /** Long edge of the editor's denoised preview, see [denoisePreview]. */
+    const val PREVIEW_LONG_EDGE = 1280
 
     /** Tells how many of the model's tiles are done; returning false stops the work. */
     fun interface Progress {
@@ -98,6 +102,27 @@ object AiDenoiser {
             if (source !== input) source.recycle()
         }
         return out
+    }
+
+    /**
+     * [preview] without its noise, for the editor: worked out at [PREVIEW_LONG_EDGE] pixels on
+     * the long side and enlarged back to the preview's size. A 2560-pixel preview takes 35 of the
+     * model's tiles instead of 130, about 4 minutes instead of 16 on a mid-range phone's GPU, for a
+     * softer look when zoomed in; the export still works on every pixel of the original.
+     */
+    fun denoisePreview(context: Context, preview: Bitmap, progress: Progress = Progress { _, _ -> true }): Bitmap? {
+        val long = max(preview.width, preview.height)
+        if (long <= PREVIEW_LONG_EDGE) return denoise(context, preview, progress)
+        val scale = PREVIEW_LONG_EDGE.toFloat() / long
+        val small = Bitmap.createScaledBitmap(
+            preview, max(1, (preview.width * scale).roundToInt()), max(1, (preview.height * scale).roundToInt()), true,
+        )
+        val clean = try {
+            denoise(context, small, progress)
+        } finally {
+            if (small !== preview) small.recycle()
+        } ?: return null
+        return Bitmap.createScaledBitmap(clean, preview.width, preview.height, true).also { if (it !== clean) clean.recycle() }
     }
 
     /**

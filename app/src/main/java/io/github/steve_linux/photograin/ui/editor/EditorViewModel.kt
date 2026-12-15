@@ -1716,8 +1716,9 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * Keeps [EditorUiState.denoisedPreview] in step with the AI noise reduction. The model runs
-     * once per preview, the first time the strength is above 0, and is not stopped by the slider
-     * moving; a new strength only blends the result with the preview again.
+     * once per preview, on a smaller copy of it (AiDenoiser.denoisePreview), the first time the
+     * strength is above 0, and is not stopped by the slider moving; a new strength only blends
+     * the result with the preview again.
      */
     private fun watchDenoise() {
         val app = getApplication<Application>()
@@ -1744,7 +1745,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                     val full = try {
                         withContext(Dispatchers.Default) {
                             val job = coroutineContext[Job]
-                            AiDenoiser.denoise(app, preview) { done, total ->
+                            AiDenoiser.denoisePreview(app, preview) { done, total ->
                                 _state.update { it.copy(denoiseProgress = done / total.toFloat()) }
                                 job?.isActive != false
                             }
