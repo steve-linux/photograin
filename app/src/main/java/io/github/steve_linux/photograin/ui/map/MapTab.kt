@@ -4,6 +4,7 @@ package io.github.steve_linux.photograin.ui.map
 import android.Manifest
 import android.net.Uri
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -66,14 +67,14 @@ import io.github.steve_linux.photograin.data.MapLayer
 import io.github.steve_linux.photograin.data.MapPreferences
 import io.github.steve_linux.photograin.data.OsmTiles
 import io.github.steve_linux.photograin.data.PhotoLocations
-import io.github.steve_linux.photograin.model.Mercator
 import io.github.steve_linux.photograin.model.MapViewport
+import io.github.steve_linux.photograin.model.Mercator
 import io.github.steve_linux.photograin.model.PhotoCluster
 import io.github.steve_linux.photograin.model.PlacedPhoto
+import io.github.steve_linux.photograin.ui.components.HintedLazyRow
 import io.github.steve_linux.photograin.ui.home.DeviceThumbnail
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import io.github.steve_linux.photograin.ui.components.HintedLazyRow
 
 /**
  * The photos on a map, by where they were taken (EXIF GPS), as Lightroom's Map view: the
@@ -228,6 +229,8 @@ internal fun MapTab(modifier: Modifier, recents: List<Uri>, onOpen: (Uri) -> Uni
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
             Attribution(layer, Modifier.align(Alignment.Start).padding(start = 8.dp, bottom = 4.dp))
             selected?.let { cluster ->
+                // Back closes the list first, as it would a sheet, instead of leaving the app.
+                BackHandler { selectedUris = emptyList() }
                 SelectionPanel(
                     cluster = cluster,
                     onOpen = { onOpen(Uri.parse(it)) },

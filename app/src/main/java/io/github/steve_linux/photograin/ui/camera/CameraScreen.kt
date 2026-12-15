@@ -81,6 +81,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -99,15 +102,15 @@ import io.github.steve_linux.photograin.model.PxSize
 import io.github.steve_linux.photograin.render.LiveLook
 import io.github.steve_linux.photograin.render.LiveRenderer
 import io.github.steve_linux.photograin.render.RgbHistogram
+import io.github.steve_linux.photograin.ui.components.horizontalScrollWithHint
 import io.github.steve_linux.photograin.ui.editor.HistogramGraph
 import io.github.steve_linux.photograin.ui.editor.presetLabel
 import io.github.steve_linux.photograin.ui.live.LiveView
+import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import kotlin.math.min
-import kotlin.math.roundToInt
-import io.github.steve_linux.photograin.ui.components.horizontalScrollWithHint
 
 /** The controls row under the viewfinder; the manual ones only where the phone allows them. */
 private enum class CameraControl { EV, WB, ISO, SHUTTER, FOCUS }
@@ -439,10 +442,17 @@ private fun CameraContent(onClose: () -> Unit, onOpenPhoto: (Uri) -> Unit) {
                     }
                 }
             }
+            // Drawn without an icon, so the screen reader needs its name here.
+            val takePhoto = stringResource(R.string.camera_take_photo)
             Box(
                 Modifier.size(76.dp).border(4.dp, Color.White, CircleShape).padding(8.dp)
                     .background(if (state.capturing) Color.Gray else Color.White, CircleShape)
-                    .clickable(enabled = state.ready && !state.capturing) { controller.takePhoto(look) },
+                    .clickable(
+                        enabled = state.ready && !state.capturing,
+                        onClickLabel = stringResource(R.string.camera_take_photo),
+                        role = Role.Button,
+                    ) { controller.takePhoto(look) }
+                    .semantics { contentDescription = takePhoto },
             )
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                 if (state.canSwitch) {

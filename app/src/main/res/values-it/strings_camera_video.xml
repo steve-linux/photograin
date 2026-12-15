@@ -17,6 +17,7 @@
     <string name="camera_ev">Esposizione</string>
     <string name="camera_wb">Bilanciamento del bianco</string>
     <string name="camera_iso">ISO</string>
+    <string name="camera_take_photo">Scatta la foto</string>
     <string name="camera_shutter">Tempo</string>
     <string name="camera_focus">Messa a fuoco</string>
     <string name="camera_wb_daylight">Luce diurna</string>
