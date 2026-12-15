@@ -167,7 +167,7 @@ object Exporter {
                 canvas.drawColor(Color.WHITE)
             }
             try {
-                val margin = ShaderParams.tileMarginPx(out.longEdge, edit.masks)
+                val margin = ShaderParams.tileMarginPx(out.longEdge, edit.masks, edit.adjustments)
                 val maxTex = pipeline.maxTextureSize
                 // Decoding at a lower sample size is enough when the export itself is downscaled.
                 var sample = 1
@@ -231,6 +231,7 @@ object Exporter {
                         sourceTexture, toUv, gx.toFloat(), gy.toFloat(), gw, gh, out.longEdge,
                         cubicSize = textureSize.takeIf { cubic },
                         lens = lens,
+                        glow = ShaderParams.glow(edit.adjustments),
                         sourceRect = if (lens == null) Pipeline.UNIT_RECT else floatArrayOf(
                             region.left.toFloat() / source.width, region.top.toFloat() / source.height,
                             (coveredW / source.width).toFloat(), (coveredH / source.height).toFloat(),
@@ -265,6 +266,7 @@ object Exporter {
                         subjects = subjects,
                         lens = lens,
                         removeFringes = edit.removeChromaticAberration,
+                        defringe = edit.defringe,
                     )
 
                     pixels.clear()

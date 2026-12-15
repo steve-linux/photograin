@@ -6,6 +6,8 @@ import android.net.Uri
 import androidx.annotation.StringRes
 import androidx.exifinterface.media.ExifInterface
 import io.github.steve_linux.photograin.R
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -103,6 +105,13 @@ object Metadata {
         }
         return out
     }
+
+    /** When the photo at [uri] was taken, from its EXIF data; null if it does not say. */
+    fun takenDate(context: Context, uri: Uri): Date? = runCatching {
+        val exif = context.contentResolver.openInputStream(uri)?.use { ExifInterface(it) } ?: return null
+        val text = exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL) ?: exif.getAttribute(ExifInterface.TAG_DATETIME)
+        text?.let { SimpleDateFormat("yyyy:MM:dd HH:mm:ss", Locale.US).parse(it.trim()) }
+    }.getOrNull()
 
     /** "2023:06:19 19:29:16" as "2023-06-19 19:29". */
     private fun formatDate(exif: String): String =

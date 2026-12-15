@@ -102,6 +102,15 @@ object SceneParsing {
         return chance(logits, n * n, PEOPLE_CLASSES, intArrayOf(k))
     }
 
+    /**
+     * The chance, 0..255, that each pixel of the people model's output [logits] belongs to a
+     * person at all: any of its classes but the background (class 0).
+     */
+    fun personChance(logits: FloatArray, n: Int = PEOPLE_SIZE): ByteArray {
+        require(logits.size == n * n * PEOPLE_CLASSES) { "Expected ${n * n * PEOPLE_CLASSES} values, got ${logits.size}" }
+        return chance(logits, n * n, PEOPLE_CLASSES, IntArray(PEOPLE_CLASSES - 1) { it + 1 })
+    }
+
     /** The chance, 0..255, of [region] for each pixel of the scene model's output [logits], channels last. */
     fun landscapeChance(logits: FloatArray, region: SceneRegion, n: Int = LANDSCAPE_OUT): ByteArray {
         require(!region.people)

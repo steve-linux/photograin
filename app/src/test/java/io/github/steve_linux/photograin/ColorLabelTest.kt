@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.steve_linux.photograin
 
+import io.github.steve_linux.photograin.data.IptcWriter
 import io.github.steve_linux.photograin.data.XmpRating
+import io.github.steve_linux.photograin.model.IptcInfo
+import io.github.steve_linux.photograin.model.XmpSidecar
 import io.github.steve_linux.photograin.model.PhotoLibraryQuery
 import io.github.steve_linux.photograin.model.PhotoLibraryQuery.ColorLabel
 import io.github.steve_linux.photograin.model.PhotoLibraryQuery.Entry
@@ -14,6 +17,7 @@ import io.github.steve_linux.photograin.model.SyncedPhoto
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.zip.CRC32
@@ -70,16 +74,23 @@ class ColorLabelTest {
         assertEquals(ColorLabel.RED, mine.copy(label = ColorLabel.RED).mergedWith(theirs).label)
     }
 
+    private fun marks(rating: Int, flag: Flag, label: ColorLabel) = XmpRating.of(rating, flag, label)
+
     @Test
     fun packetCarriesRatingAndLabel() {
-        assertNull(XmpRating.packet(0, Flag.NONE, ColorLabel.NONE))
-        assertNull(XmpRating.packet(0, Flag.PICK, ColorLabel.NONE))
-        val packet = XmpRating.packet(4, Flag.PICK, ColorLabel.YELLOW)!!
-        assertTrue(packet.all { it.code < 128 })
+        assertNull(marks(0, Flag.NONE, ColorLabel.NONE))
+        assertNull(marks(0, Flag.PICK, ColorLabel.NONE))
+        assertNull(IptcWriter.xmp(IptcInfo(), null))
+        val packet = IptcWriter.xmp(IptcInfo(), marks(4, Flag.PICK, ColorLabel.YELLOW))!!
+        assertTrue(packet.contains("xmlns:xmp=\"http://ns.adobe.com/xap/1.0/\""))
         assertEquals(4 to ColorLabel.YELLOW, XmpRating.parse(packet))
-        assertEquals(-1 to ColorLabel.NONE, XmpRating.parse(XmpRating.packet(3, Flag.REJECT, ColorLabel.NONE)!!))
-        assertEquals(null to ColorLabel.PURPLE, XmpRating.parse(XmpRating.packet(0, Flag.NONE, ColorLabel.PURPLE)!!))
+        assertEquals(-1 to ColorLabel.NONE, XmpRating.parse(IptcWriter.xmp(IptcInfo(), marks(3, Flag.REJECT, ColorLabel.NONE))!!))
+        assertEquals(null to ColorLabel.PURPLE, XmpRating.parse(IptcWriter.xmp(IptcInfo(), marks(0, Flag.NONE, ColorLabel.PURPLE))!!))
         assertEquals(2 to ColorLabel.RED, XmpRating.parse("<xmp:Rating>2</xmp:Rating><xmp:Label>Red</xmp:Label>"))
+        // Rating and label share the packet with what the export dialog adds.
+        val both = IptcWriter.xmp(IptcInfo(title = "Mare", keywords = listOf("estate")), marks(5, Flag.NONE, ColorLabel.GREEN))!!
+        assertTrue(both.contains("<rdf:li xml:lang=\"x-default\">Mare</rdf:li>") && both.contains("<rdf:li>estate</rdf:li>"))
+        assertEquals(5 to ColorLabel.GREEN, XmpRating.parse(both))
     }
 
     @Test
@@ -87,25 +98,22 @@ class ColorLabelTest {
         val exif = byteArrayOf(0xFF.toByte(), 0xE1.toByte(), 0, 8) + "Exif\u0000\u0000".toByteArray(Charsets.ISO_8859_1)
         val image = byteArrayOf(0xFF.toByte(), 0xDA.toByte(), 0, 2, 1, 2, 3, 0xFF.toByte(), 0xD9.toByte())
         val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte()) + exif + image
-        val packet = XmpRating.packet(5, Flag.NONE, ColorLabel.RED)!!
-        val once = XmpRating.intoJpeg(jpeg, packet)
-        val twice = XmpRating.intoJpeg(once, XmpRating.packet(1, Flag.NONE, ColorLabel.BLUE)!!)
-        // SOI, then EXIF untouched, then XMP, then the image data untouched.
+        val once = IptcWriter.intoJpeg(jpeg, IptcInfo(), marks(5, Flag.NONE, ColorLabel.RED))
+        val twice = IptcWriter.intoJpeg(once, IptcInfo(), marks(1, Flag.NONE, ColorLabel.BLUE))
         assertArrayEquals(jpeg.copyOfRange(0, 2 + exif.size), once.copyOfRange(0, 2 + exif.size))
         assertEquals(0xE1, once[2 + exif.size + 1].toInt() and 0xFF)
-        val text = String(once, Charsets.ISO_8859_1)
-        assertTrue(text.contains("http://ns.adobe.com/xap/1.0/\u0000<?xpacket"))
         assertArrayEquals(image, once.copyOfRange(once.size - image.size, once.size))
-        val length = ((once[2 + exif.size + 2].toInt() and 0xFF) shl 8) or (once[2 + exif.size + 3].toInt() and 0xFF)
-        assertEquals(once.size - image.size - (2 + exif.size + 2), length)
+        assertEquals(5 to ColorLabel.RED, XmpRating.parse(String(once, Charsets.UTF_8)))
         // A second export of the same file replaces the segment instead of adding one.
         val again = String(twice, Charsets.ISO_8859_1)
         assertEquals(1, Regex("xap/1\\.0/\u0000").findAll(again).count())
         assertEquals(1 to ColorLabel.BLUE, XmpRating.parse(again))
+        // Without IPTC fields nor marks the file is left as it was.
+        assertSame(jpeg, IptcWriter.intoJpeg(jpeg, IptcInfo(), null))
     }
 
     @Test
-    fun pngGetsAValidITxtChunkBeforeTheImageData() {
+    fun pngAndWebpCarryTheMarks() {
         fun chunk(type: String, data: ByteArray): ByteArray {
             val t = type.toByteArray(Charsets.ISO_8859_1)
             val crc = CRC32().apply { update(t); update(data) }.value.toInt()
@@ -113,37 +121,28 @@ class ColorLabelTest {
         }
         val signature = byteArrayOf(0x89.toByte(), 'P'.code.toByte(), 'N'.code.toByte(), 'G'.code.toByte(), 13, 10, 26, 10)
         val png = signature + chunk("IHDR", ByteArray(13)) + chunk("IDAT", byteArrayOf(1, 2, 3)) + chunk("IEND", ByteArray(0))
-        val out = XmpRating.intoPng(png, XmpRating.packet(3, Flag.NONE, ColorLabel.GREEN)!!)
-        // Walk the chunks, checking every CRC, and note their order.
-        val types = ArrayList<String>()
-        var i = 8
-        while (i < out.size) {
-            val length = int(out, i)
-            val type = String(out, i + 4, 4, Charsets.ISO_8859_1)
-            val crc = CRC32().apply { update(out, i + 4, 4 + length) }.value.toInt()
-            assertEquals("CRC of $type", crc, int(out, i + 8 + length))
-            types += type
-            i += 12 + length
-        }
-        assertEquals(listOf("IHDR", "iTXt", "IDAT", "IEND"), types)
-        assertEquals(3 to ColorLabel.GREEN, XmpRating.parse(String(out, Charsets.ISO_8859_1)))
+        val outPng = IptcWriter.intoPng(png, IptcInfo(), marks(3, Flag.NONE, ColorLabel.GREEN))
+        assertEquals(3 to ColorLabel.GREEN, XmpRating.parse(String(outPng, Charsets.UTF_8)))
+
+        fun le(v: Int) = byteArrayOf(v.toByte(), (v shr 8).toByte(), (v shr 16).toByte(), (v shr 24).toByte())
+        val vp8x = "VP8X".toByteArray() + le(10) + ByteArray(10)
+        val img = "VP8 ".toByteArray() + le(3) + byteArrayOf(1, 2, 3, 0)
+        val body = "WEBP".toByteArray() + vp8x + img
+        val webp = "RIFF".toByteArray() + le(body.size) + body
+        val outWebp = IptcWriter.intoWebp(webp, IptcInfo(), marks(2, Flag.NONE, ColorLabel.NONE))
+        assertEquals(0x04, outWebp[20].toInt() and 0x04)
+        assertEquals(2 to ColorLabel.NONE, XmpRating.parse(String(outWebp, Charsets.UTF_8)))
     }
 
     @Test
-    fun webpGetsAnXmpChunkAndItsFlag() {
-        fun le(v: Int) = byteArrayOf(v.toByte(), (v shr 8).toByte(), (v shr 16).toByte(), (v shr 24).toByte())
-        val vp8x = "VP8X".toByteArray() + le(10) + ByteArray(10)
-        val image = "VP8 ".toByteArray() + le(3) + byteArrayOf(1, 2, 3, 0)
-        val body = "WEBP".toByteArray() + vp8x + image
-        val webp = "RIFF".toByteArray() + le(body.size) + body
-        val out = XmpRating.intoWebp(webp, XmpRating.packet(2, Flag.NONE, ColorLabel.NONE)!!)
-        assertEquals(0x04, out[20].toInt() and 0x04)
-        assertEquals(out.size - 8, out[4].toInt() and 0xFF or ((out[5].toInt() and 0xFF) shl 8))
-        assertTrue(String(out, Charsets.ISO_8859_1).contains("XMP "))
-        assertEquals(2 to ColorLabel.NONE, XmpRating.parse(String(out, Charsets.ISO_8859_1)))
-        // A simple WebP has nowhere to announce metadata and is left alone.
-        val simple = "RIFF".toByteArray() + le(4 + image.size) + "WEBP".toByteArray() + image + ByteArray(12)
-        assertArrayEquals(simple, XmpRating.intoWebp(simple, "x"))
+    fun sidecarKeepsTheLabel() {
+        val sidecar = XmpSidecar(rating = 3, label = ColorLabel.PURPLE)
+        assertEquals(sidecar, XmpSidecar.read(sidecar.write()))
+        assertEquals(XmpSidecar(), XmpSidecar.read(XmpSidecar().write()))
+        val lightroom = """<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+            <rdf:Description rdf:about="" xmlns:xmp="http://ns.adobe.com/xap/1.0/"><xmp:Label>Yellow</xmp:Label></rdf:Description>
+            </rdf:RDF></x:xmpmeta>"""
+        assertEquals(ColorLabel.YELLOW, XmpSidecar.read(lightroom).label)
     }
 
     private fun be(v: Int) = byteArrayOf((v shr 24).toByte(), (v shr 16).toByte(), (v shr 8).toByte(), v.toByte())

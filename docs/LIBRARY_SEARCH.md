@@ -34,9 +34,11 @@ the star, flag, edit-status and text filters, and Reset filters clears it too. L
 through the sync folder with the rest of the photo's catalog data.
 
 Exports write the rating and label as XMP (`xmp:Rating`, `xmp:Label` with Lightroom's
-English names "Red", "Yellow", "Green", "Blue", "Purple"), where Lightroom, Bridge,
-darktable and digiKam read them: an APP1 XMP segment in JPEG, an iTXt `XML:com.adobe.xmp`
-chunk in PNG, an `XMP ` chunk in WebP and tag 700 in TIFF. A rejected photo is written as
-rating -1, the Bridge and darktable convention; picks have no standard XMP property. The
-export dialog's "Rating and label" chip leaves them out. AVIF and JPEG XL exports do not
-carry XMP yet: their native encoders take EXIF only.
+English names "Red", "Yellow", "Green", "Blue", "Purple"), in the same packet as the export
+dialog's title, caption and keywords, where Lightroom, Bridge, darktable and digiKam read
+them: an APP1 XMP segment in JPEG, an iTXt `XML:com.adobe.xmp` chunk in PNG, an `XMP ` chunk
+in WebP and tag 700 in TIFF. A rejected photo is written as rating -1, the Bridge and
+darktable convention; picks have no standard XMP property. The export dialog's "Rating and
+label" chip leaves them out. AVIF and JPEG XL exports do not carry XMP yet: their native
+encoders take EXIF only. XMP sidecars saved from the photo information dialog carry the label
+too, and reading one (from Lightroom, for example) sets the photo's label.

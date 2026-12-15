@@ -23,7 +23,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -74,7 +73,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
@@ -101,6 +99,7 @@ import io.github.steve_linux.photograin.model.PxSize
 import io.github.steve_linux.photograin.render.LiveLook
 import io.github.steve_linux.photograin.render.LiveRenderer
 import io.github.steve_linux.photograin.render.RgbHistogram
+import io.github.steve_linux.photograin.ui.editor.HistogramGraph
 import io.github.steve_linux.photograin.ui.editor.presetLabel
 import io.github.steve_linux.photograin.ui.live.LiveView
 import kotlinx.coroutines.Dispatchers
@@ -108,6 +107,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlin.math.min
 import kotlin.math.roundToInt
+import io.github.steve_linux.photograin.ui.components.horizontalScrollWithHint
 
 /** The controls row under the viewfinder; the manual ones only where the phone allows them. */
 private enum class CameraControl { EV, WB, ISO, SHUTTER, FOCUS }
@@ -391,7 +391,7 @@ private fun CameraContent(onClose: () -> Unit, onOpenPhoto: (Uri) -> Unit) {
         val shown = if (control in controls) control else CameraControl.EV
         ControlSlider(shown, state, controller)
         Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
+            Modifier.fillMaxWidth().horizontalScrollWithHint(rememberScrollState()).padding(horizontal = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             for (c in controls) {
@@ -408,7 +408,7 @@ private fun CameraContent(onClose: () -> Unit, onOpenPhoto: (Uri) -> Unit) {
 
         // Presets, shown live in the viewfinder and saved with each photo as its edit.
         Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp),
+            Modifier.fillMaxWidth().horizontalScrollWithHint(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             for (p in presets) {
@@ -500,7 +500,7 @@ private fun ControlSlider(control: CameraControl, state: CameraUiState, controll
                 ValueLabel(String.format(java.util.Locale.ROOT, "%+.1f", state.evIndex * state.evStep))
             }
             CameraControl.WB -> Row(
-                Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                Modifier.weight(1f).horizontalScrollWithHint(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 for (wb in CameraWhiteBalance.entries) {
@@ -584,30 +584,10 @@ private fun CameraChip(selected: Boolean, label: String, onClick: () -> Unit) {
     )
 }
 
-/** A small RGB histogram, drawn as three translucent areas. */
+/** A small RGB histogram, drawn as in the editor. */
 @Composable
 private fun MiniHistogram(histogram: RgbHistogram, modifier: Modifier) {
-    Canvas(modifier.background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(6.dp))) {
-        val channels = listOf(
-            histogram.red to Color(0xFFFF5252),
-            histogram.green to Color(0xFF69F0AE),
-            histogram.blue to Color(0xFF448AFF),
-        )
-        // Scale to the tallest bin away from the ends, so clipped pixels do not flatten the rest.
-        val peak = channels.maxOf { (bins, _) -> (2..253).maxOf { bins[it] } }.coerceAtLeast(1)
-        for ((bins, color) in channels) {
-            val path = Path()
-            path.moveTo(0f, size.height)
-            for (i in 0 until 256) {
-                val x = i / 255f * size.width
-                val y = size.height - (bins[i].toFloat() / peak).coerceAtMost(1f) * size.height
-                path.lineTo(x, y)
-            }
-            path.lineTo(size.width, size.height)
-            path.close()
-            drawPath(path, color.copy(alpha = 0.45f))
-        }
-    }
+    HistogramGraph(histogram, modifier)
 }
 
 private fun CameraControl.label(): Int = when (this) {

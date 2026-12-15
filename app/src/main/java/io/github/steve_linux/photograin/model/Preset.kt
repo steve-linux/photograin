@@ -28,13 +28,14 @@ data class Preset(
     /** What the masks of this preset change, from its first one. */
     val target: PresetTarget? get() = masks.firstOrNull()?.let { PresetTarget.of(it.mask) }
 
-    /** The preset's adjustments, keeping [current]'s noise reduction and sharpening, which depend on the photo. */
+    /** The preset's adjustments, keeping [current]'s noise reduction, moiré removal and sharpening, which depend on the photo. */
     fun applyTo(current: Adjustments): Adjustments = if (!global) current else adjustments.copy(
         sharpness = current.sharpness,
         sharpnessRadius = current.sharpnessRadius,
         sharpnessMasking = current.sharpnessMasking,
         noiseReduction = current.noiseReduction,
         colorNoiseReduction = current.colorNoiseReduction,
+        moire = current.moire,
         aiDenoise = current.aiDenoise,
         // A RAW white balance belongs to the light the photo was taken in.
         rawWhiteBalance = current.rawWhiteBalance,
@@ -141,7 +142,7 @@ data class Preset(
 
         private fun adapts(mask: Mask) = when (mask.type) {
             MaskType.SUBJECT -> mask.points.isEmpty()
-            MaskType.SKY, MaskType.PEOPLE, MaskType.LANDSCAPE, MaskType.FULL -> true
+            MaskType.SKY, MaskType.PEOPLE, MaskType.LANDSCAPE, MaskType.FULL, MaskType.DEPTH -> true
             MaskType.LINEAR, MaskType.RADIAL, MaskType.BRUSH -> false
         }
 

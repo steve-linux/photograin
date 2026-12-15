@@ -11,6 +11,7 @@ import io.github.steve_linux.photograin.data.ExportDestination
 import io.github.steve_linux.photograin.data.ExportFormat
 import io.github.steve_linux.photograin.data.ExportWriter
 import io.github.steve_linux.photograin.data.FileNaming
+import io.github.steve_linux.photograin.model.OutputSharpening
 import io.github.steve_linux.photograin.data.HdrInput
 import io.github.steve_linux.photograin.data.HdrMerger
 import io.github.steve_linux.photograin.data.HdrOutput
@@ -162,6 +163,9 @@ class HdrViewModel(app: Application) : AndroidViewModel(app) {
                 quality = 97,
                 maxLongEdge = null,
                 colorProfile = output.profile,
+                // A starting point for editing: no output sharpening or signature yet.
+                sharpening = OutputSharpening(),
+                signature = null,
             )
             ExportWriter.write(app, output.bitmap, output.reference, target, options)
             ExportDestination.finish(app, target)

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.steve_linux.photograin.ui.editor
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoFixHigh
 import androidx.compose.material.icons.outlined.BlurOn
+import androidx.compose.material.icons.outlined.CenterFocusStrong
 import androidx.compose.material.icons.outlined.ContentCut
 import androidx.compose.material.icons.outlined.HighQuality
 import androidx.compose.material3.Card
@@ -34,6 +34,7 @@ import io.github.steve_linux.photograin.R
 import io.github.steve_linux.photograin.data.AiUpscaler
 import io.github.steve_linux.photograin.data.ObjectRemover
 import io.github.steve_linux.photograin.data.SubjectSegmenter
+import io.github.steve_linux.photograin.ui.components.horizontalScrollWithHint
 
 /**
  * The AI tools, one tap away: elsewhere they sit deep in Retouch or in the export dialog,
@@ -42,13 +43,14 @@ import io.github.steve_linux.photograin.data.SubjectSegmenter
 enum class QuickAction(val label: Int, val icon: ImageVector) {
     REMOVE_BACKGROUND(R.string.quick_remove_background, Icons.Outlined.ContentCut),
     BLUR_BACKGROUND(R.string.quick_blur_background, Icons.Outlined.BlurOn),
+    LENS_BLUR(R.string.quick_lens_blur, Icons.Outlined.CenterFocusStrong),
     REMOVE_OBJECT(R.string.quick_remove_object, Icons.Outlined.AutoFixHigh),
     ENHANCE(R.string.quick_enhance, Icons.Outlined.HighQuality),
     ;
 
     val available: Boolean
         get() = when (this) {
-            REMOVE_BACKGROUND, BLUR_BACKGROUND -> SubjectSegmenter.available
+            REMOVE_BACKGROUND, BLUR_BACKGROUND, LENS_BLUR -> SubjectSegmenter.available
             REMOVE_OBJECT -> ObjectRemover.available
             ENHANCE -> AiUpscaler.available
         }
@@ -64,7 +66,7 @@ fun QuickActionsBar(onAction: (QuickAction) -> Unit, modifier: Modifier = Modifi
     val actions = QuickAction.availableEntries()
     if (actions.isEmpty()) return
     Row(
-        modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp),
+        modifier.fillMaxWidth().horizontalScrollWithHint(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         for (action in actions) {
