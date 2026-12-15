@@ -4,6 +4,7 @@
 #include <algorithm>
 
 #include "net.h"
+#include "ncnn_cpu.h"
 #include "run_memory.h"
 #if NCNN_VULKAN
 #include "gpu.h"
@@ -45,6 +46,7 @@ bool Upscaler::load(const std::string& param, std::vector<unsigned char> model, 
     net_->opt.use_fp16_storage = true;
     // Half-precision math roughly doubles GPU speed; the result stays within a level or two of fp32.
     net_->opt.use_fp16_arithmetic = gpu_;
+    useSafeCpuKernels(*net_);
     if (net_->load_param_mem(param.c_str()) != 0) {
         *error = "Cannot read the model description";
         return false;

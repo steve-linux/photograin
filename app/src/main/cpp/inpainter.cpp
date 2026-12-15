@@ -5,6 +5,7 @@
 #include <cmath>
 
 #include "net.h"
+#include "ncnn_cpu.h"
 #include "run_memory.h"
 
 namespace photograin {
@@ -23,6 +24,7 @@ bool Inpainter::load(const std::string& param, std::vector<unsigned char> model,
     net_->opt.use_fp16_storage = false;
     net_->opt.use_fp16_arithmetic = false;
     net_->opt.use_bf16_storage = false;
+    useSafeCpuKernels(*net_);
     if (net_->load_param_mem(param.c_str()) != 0) {
         *error = "Cannot read the model description";
         return false;

@@ -5,6 +5,7 @@
 #include <cstring>
 
 #include "net.h"
+#include "ncnn_cpu.h"
 #include "run_memory.h"
 #include "safe_interp.h"
 
@@ -31,6 +32,7 @@ bool SceneModel::loadFiles(const std::string& paramPath, const std::string& mode
     net_->opt.use_fp16_storage = false;
     net_->opt.use_fp16_arithmetic = false;
     net_->opt.use_bf16_storage = false;
+    useSafeCpuKernels(*net_);
     SafeInterp::install(*net_);
     if (net_->load_param(paramPath.c_str()) != 0) {
         *error = "Cannot read the model description";

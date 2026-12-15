@@ -5,6 +5,7 @@
 #include <cmath>
 
 #include "net.h"
+#include "ncnn_cpu.h"
 #include "run_memory.h"
 
 namespace photograin {
@@ -31,6 +32,7 @@ void Segmenter::configure() {
     net_->opt.use_fp16_storage = false;
     net_->opt.use_fp16_arithmetic = false;
     net_->opt.use_bf16_storage = false;
+    useSafeCpuKernels(*net_);
     if (size_ >= 1024) {
         // At 1024 pixels the faster convolutions' work buffers take gigabytes (IS-Net peaks at
         // 2.3 GB with them, 1.1 GB without), enough to get the app killed; without them it

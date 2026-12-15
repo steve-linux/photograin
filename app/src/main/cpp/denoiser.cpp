@@ -4,6 +4,7 @@
 #include <algorithm>
 
 #include "net.h"
+#include "ncnn_cpu.h"
 #include "run_memory.h"
 #if NCNN_VULKAN
 #include "gpu.h"
@@ -67,6 +68,7 @@ bool Denoiser::loadFiles(const std::string& paramPath, const std::string& modelP
     net_->opt.use_fp16_packed = true;
     net_->opt.use_fp16_storage = true;
     net_->opt.use_fp16_arithmetic = false;
+    useSafeCpuKernels(*net_);
     if (net_->load_param(paramPath.c_str()) != 0) {
         *error = "Cannot read the model description";
         return false;

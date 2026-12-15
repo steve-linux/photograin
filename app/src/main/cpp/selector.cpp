@@ -6,6 +6,7 @@
 #include <cstring>
 
 #include "net.h"
+#include "ncnn_cpu.h"
 #include "run_memory.h"
 
 namespace photograin {
@@ -26,6 +27,7 @@ std::unique_ptr<ncnn::Net> newNet() {
     net->opt.use_fp16_storage = false;
     net->opt.use_fp16_arithmetic = false;
     net->opt.use_bf16_storage = false;
+    useSafeCpuKernels(*net);
     return net;
 }
 

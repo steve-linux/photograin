@@ -16,6 +16,8 @@ foreach(opt BUILD_TOOLS BUILD_EXAMPLES BUILD_BENCHMARK BUILD_TESTS INSTALL_SDK C
     set(NCNN_\${opt} OFF CACHE BOOL "" FORCE)
 endforeach()
 set(NCNN_SIMPLEOMP ON CACHE BOOL "" FORCE)
+# ncnn links "pthread", which Android has inside libc, as the app does.
+add_library(pthread INTERFACE)
 add_subdirectory($PWD/app/src/main/cpp/ncnn ncnn EXCLUDE_FROM_ALL)
 add_executable(thread_probe $PWD/tools/sky/thread_probe.cpp)
 target_link_libraries(thread_probe ncnn)
