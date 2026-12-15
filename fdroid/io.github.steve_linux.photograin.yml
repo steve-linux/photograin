@@ -87,7 +87,6 @@ Builds:
       - app/src/main/cpp/libjxl/third_party/brotli/java
       - app/src/main/cpp/libjxl/third_party/brotli/js
       - app/src/main/cpp/libjxl/third_party/brotli/tests/testdata
-      - app/src/main/cpp/llama.cpp/docs/development/llama-star/idea-arch.key
     ndk: 27.0.12077973
 
 AutoUpdateMode: Version
