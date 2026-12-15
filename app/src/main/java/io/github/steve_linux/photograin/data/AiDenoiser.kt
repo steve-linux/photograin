@@ -63,6 +63,13 @@ object AiDenoiser {
         return handle
     }
 
+    /** Frees the model: it loads again the next time it is needed (see [AiModels]). */
+    @Synchronized
+    fun free() {
+        if (handle != 0L) nativeFree(handle)
+        handle = 0L
+    }
+
     /**
      * [input] (ARGB_8888 or RGBA_F16) without its noise, as a new bitmap of the same size,
      * format and color space, or null when [progress] stopped the work. Blocking: call from a

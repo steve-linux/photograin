@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.steve_linux.photograin.data.AiModels
 import io.github.steve_linux.photograin.data.Preferences
 import io.github.steve_linux.photograin.data.Sync
 import androidx.lifecycle.lifecycleScope
@@ -50,6 +51,13 @@ class MainActivity : ComponentActivity() {
     private val hdr: HdrViewModel by viewModels()
     private val panorama: PanoramaViewModel by viewModels()
     private val video: VideoViewModel by viewModels()
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        // Low on memory, or in the background where Android closes the largest apps first.
+        @Suppress("DEPRECATION")
+        if (level >= TRIM_MEMORY_RUNNING_LOW) AiModels.freeInBackground()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()

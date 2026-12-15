@@ -4,6 +4,7 @@
 #include <algorithm>
 
 #include "net.h"
+#include "run_memory.h"
 #if NCNN_VULKAN
 #include "gpu.h"
 #endif
@@ -60,6 +61,8 @@ bool Upscaler::run(const uint8_t* rgba, int w, int h, int stride, uint8_t* out, 
         *error = "Model not loaded";
         return false;
     }
+    // Shared by the tiles and given back after the last one.
+    RunMemory memory(*net_);
     std::vector<uint8_t> tileOut;
     for (int ty = 0; ty < h; ty += kTile) {
         for (int tx = 0; tx < w; tx += kTile) {
@@ -74,6 +77,7 @@ bool Upscaler::run(const uint8_t* rgba, int w, int h, int stride, uint8_t* out, 
                                                   x1 - x0, y1 - y0, stride);
             scale(in, 1 / 255.f);
             ncnn::Extractor ex = net_->create_extractor();
+            memory.attach(ex);
             ex.input("in0", in);
             ncnn::Mat result;
             if (ex.extract("out0", result) != 0) {

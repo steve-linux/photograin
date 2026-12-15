@@ -5,6 +5,7 @@
 #include <cmath>
 
 #include "net.h"
+#include "run_memory.h"
 
 namespace photograin {
 
@@ -49,7 +50,9 @@ bool Inpainter::run(const uint8_t* rgba, const uint8_t* mask, uint8_t* out, std:
         for (int i = 0; i < n; i++) p[i] = mask[i] ? 0.f : rgba[i * 4 + c] / 127.5f - 1.f;
     }
 
+    RunMemory memory(*net_);
     ncnn::Extractor ex = net_->create_extractor();
+    memory.attach(ex);
     ex.input("in0", in);
     ncnn::Mat result;
     if (ex.extract("out0", result) != 0 || result.w != kSize || result.h != kSize || result.c != 3) {

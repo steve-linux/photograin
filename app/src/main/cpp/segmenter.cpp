@@ -5,6 +5,7 @@
 #include <cmath>
 
 #include "net.h"
+#include "run_memory.h"
 
 namespace photograin {
 
@@ -85,7 +86,9 @@ bool Segmenter::run(const uint8_t* rgba, int w, int h, int stride, uint8_t* out,
         for (int i = 0; i < size_ * size_; i++) p[i] = p[i] * a + b;
     }
 
+    RunMemory memory(*net_);
     ncnn::Extractor ex = net_->create_extractor();
+    memory.attach(ex);
     ex.input("in0", in);
     ncnn::Mat result;
     if (ex.extract("out0", result) != 0 || result.w != size_ || result.h != size_ || result.c != 1) {

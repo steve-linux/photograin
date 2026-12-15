@@ -4,6 +4,7 @@
 #include <algorithm>
 
 #include "net.h"
+#include "run_memory.h"
 #if NCNN_VULKAN
 #include "gpu.h"
 #endif
@@ -91,6 +92,8 @@ bool Denoiser::run(const float* rgb, int w, int h, float* out, const std::functi
     // The result is built up apart from the input, which may be the same buffer.
     std::vector<float> sum(pixels * 3, 0.f);
     std::vector<float> weights(pixels, 0.f);
+    // Shared by the tiles, which all need the same blobs, and given back after the last one.
+    RunMemory memory(*net_);
     ncnn::Mat in(kTile, kTile, 3);
     int done = 0;
     if (!progress(done, total)) return false;
@@ -109,6 +112,7 @@ bool Denoiser::run(const float* rgb, int w, int h, float* out, const std::functi
                 }
             }
             ncnn::Extractor ex = net_->create_extractor();
+            memory.attach(ex);
             ex.input("in0", in);
             ncnn::Mat result;
             if (ex.extract("out0", result) != 0 || result.w != kTile || result.h != kTile || result.c != 3) {
