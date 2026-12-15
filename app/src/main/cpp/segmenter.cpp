@@ -5,6 +5,8 @@
 #include <cmath>
 
 #include "net.h"
+#include "ncnn_cpu.h"
+#include "run_memory.h"
 
 namespace photograin {
 
@@ -30,6 +32,7 @@ void Segmenter::configure() {
     net_->opt.use_fp16_storage = false;
     net_->opt.use_fp16_arithmetic = false;
     net_->opt.use_bf16_storage = false;
+    useSafeCpuKernels(*net_);
     if (size_ >= 1024) {
         // At 1024 pixels the faster convolutions' work buffers take gigabytes (IS-Net peaks at
         // 2.3 GB with them, 1.1 GB without), enough to get the app killed; without them it
@@ -85,7 +88,9 @@ bool Segmenter::run(const uint8_t* rgba, int w, int h, int stride, uint8_t* out,
         for (int i = 0; i < size_ * size_; i++) p[i] = p[i] * a + b;
     }
 
+    RunMemory memory(*net_);
     ncnn::Extractor ex = net_->create_extractor();
+    memory.attach(ex);
     ex.input("in0", in);
     ncnn::Mat result;
     if (ex.extract("out0", result) != 0 || result.w != size_ || result.h != size_ || result.c != 1) {
