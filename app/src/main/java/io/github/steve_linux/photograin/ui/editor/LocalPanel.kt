@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -156,7 +155,7 @@ fun LocalPanel(
         mutableStateOf(masks.getOrNull(selected ?: -1)?.let { if (it.onlyBlurs && !it.isDepthBlur) 3 else 0 } ?: 0)
     }
     val activeSection = if (selected == null) 0 else section
-    Column(Modifier.fillMaxWidth().heightIn(max = 300.dp)) {
+    Column(Modifier.fillMaxWidth().panelHeight()) {
         if (selected != null) {
             WorkspaceModeTabs(
                 listOf(R.string.panel_selection, R.string.tool_light, R.string.tool_color, R.string.tool_effects, R.string.mode_curves),

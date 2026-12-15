@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.steve_linux.photograin.ui.editor
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
@@ -68,9 +72,21 @@ fun CurvesPanel(curves: Curves, onChange: (Curves) -> Unit, onChangeFinished: ()
     val lineColor = channelColor(channel, MaterialTheme.colorScheme.onSurface)
     val gridColor = MaterialTheme.colorScheme.outlineVariant
 
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+    // The graph fits in the space the editor left for the panel, under whatever sits above it
+    // (histogram, mode tabs) and this panel's channel row, so it shows whole without scrolling.
+    val density = LocalDensity.current
+    var top by remember { mutableIntStateOf(0) }
+    var chipsHeight by remember { mutableIntStateOf(0) }
+    val graphSide = (LocalPanelMaxHeight.current - with(density) { (top + chipsHeight).toDp() } - 12.dp)
+        .coerceIn(CURVE_MIN_SIDE, CURVE_MAX_SIDE)
+    Column(
+        Modifier.fillMaxWidth()
+            .onGloballyPositioned { top = it.positionInParent().y.roundToInt().coerceAtLeast(0) }
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+    ) {
         Row(
-            Modifier.fillMaxWidth().horizontalScrollWithHint(rememberScrollState()),
+            Modifier.fillMaxWidth().onSizeChanged { chipsHeight = it.height }
+                .horizontalScrollWithHint(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -99,9 +115,7 @@ fun CurvesPanel(curves: Curves, onChange: (Curves) -> Unit, onChangeFinished: ()
             Canvas(
                 Modifier
                     .align(Alignment.CenterHorizontally)
-                    .widthIn(max = 240.dp)
-                    .fillMaxWidth()
-                    .aspectRatio(1f)
+                    .size(graphSide)
                     .padding(8.dp)
                     .pointerInput(Unit) {
                         detectTapGestures(onDoubleTap = { p ->
@@ -191,7 +205,7 @@ private fun ParametricEditor(
     onChangeFinished: () -> Unit,
 ) {
     val parametric = curves.parametric
-    Column(Modifier.fillMaxWidth().heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
+    Column(Modifier.fillMaxWidth().panelHeight().verticalScroll(rememberScrollState())) {
         Canvas(
             Modifier
                 .align(Alignment.CenterHorizontally)
@@ -262,3 +276,7 @@ private fun channelLabel(c: CurveChannel) = when (c) {
     CurveChannel.GREEN -> R.string.channel_green
     CurveChannel.BLUE -> R.string.channel_blue
 }
+
+/** The point curve's graph: as large as the panel allows, between these. */
+private val CURVE_MIN_SIDE = 120.dp
+private val CURVE_MAX_SIDE = 240.dp

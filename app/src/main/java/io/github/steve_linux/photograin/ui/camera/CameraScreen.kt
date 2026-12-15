@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.steve_linux.photograin.ui.camera
 
+import io.github.steve_linux.photograin.ui.editor.CompactSlider
 import android.Manifest
 import android.app.Activity
 import android.content.Context
@@ -11,11 +12,14 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.view.HapticFeedbackConstants
 import android.view.OrientationEventListener
 import android.view.Surface
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -56,7 +60,6 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -75,6 +78,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -314,6 +318,17 @@ private fun CameraContent(onClose: () -> Unit, onOpenPhoto: (Uri) -> Unit) {
                 look = LiveLook(look, lut),
                 modifier = Modifier.fillMaxSize(),
             )
+            // Shutter feedback without a sound: the frame blinks dark and the phone ticks.
+            val blink = remember { Animatable(0f) }
+            LaunchedEffect(state.shots) {
+                if (state.shots == 0) return@LaunchedEffect
+                view.performHapticFeedback(HapticFeedbackConstants.CONFIRM.takeIf { Build.VERSION.SDK_INT >= 30 } ?: HapticFeedbackConstants.VIRTUAL_KEY)
+                blink.snapTo(0.85f)
+                blink.animateTo(0f, tween(durationMillis = 220))
+            }
+            if (blink.value > 0f) {
+                Box(Modifier.fillMaxSize().graphicsLayer { alpha = blink.value }.background(Color.Black))
+            }
             // Taps focus and meter where they land; pinching zooms.
             Box(
                 Modifier.fillMaxSize().pointerInput(frameW, frameH) {
@@ -500,7 +515,7 @@ private fun ControlSlider(control: CameraControl, state: CameraUiState, controll
         when (control) {
             CameraControl.EV -> {
                 val range = state.evRange
-                Slider(
+                CompactSlider(
                     value = state.evIndex.toFloat(),
                     onValueChange = { controller.setExposureCompensation(it.roundToInt()) },
                     valueRange = range.first.toFloat()..range.last.toFloat().coerceAtLeast(range.first + 1f),
@@ -523,7 +538,7 @@ private fun ControlSlider(control: CameraControl, state: CameraUiState, controll
                 val range = state.isoRange ?: return@Row
                 val current = manual.iso ?: state.liveIso ?: range.first
                 AutoChip(manual.iso == null) { controller.setManual(manual.copy(iso = null)) }
-                Slider(
+                CompactSlider(
                     value = ManualCamera.toSlider(current.toDouble(), range.first.toDouble(), range.last.toDouble()),
                     onValueChange = {
                         val iso = ManualCamera.fromSlider(it, range.first.toDouble(), range.last.toDouble())
@@ -537,7 +552,7 @@ private fun ControlSlider(control: CameraControl, state: CameraUiState, controll
                 val range = state.exposureRange ?: return@Row
                 val current = manual.exposureNs ?: state.liveExposureNs ?: 16_666_666L
                 AutoChip(manual.exposureNs == null) { controller.setManual(manual.copy(exposureNs = null)) }
-                Slider(
+                CompactSlider(
                     value = ManualCamera.toSlider(current.toDouble(), range.first.toDouble(), range.last.toDouble()),
                     onValueChange = {
                         val ns = ManualCamera.fromSlider(it, range.first.toDouble(), range.last.toDouble())
@@ -552,7 +567,7 @@ private fun ControlSlider(control: CameraControl, state: CameraUiState, controll
                 val current = manual.focusDiopters ?: state.liveFocus ?: 0f
                 AutoChip(manual.focusDiopters == null) { controller.setManual(manual.copy(focusDiopters = null)) }
                 // Left is infinity, right is the closest focus, as on a lens barrel read from behind.
-                Slider(
+                CompactSlider(
                     value = (current / closest).coerceIn(0f, 1f),
                     onValueChange = { controller.setManual(manual.copy(focusDiopters = it * closest)) },
                     modifier = Modifier.weight(1f),
