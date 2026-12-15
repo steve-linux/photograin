@@ -87,15 +87,7 @@ Builds:
       - app/src/main/cpp/libjxl/third_party/brotli/java
       - app/src/main/cpp/libjxl/third_party/brotli/js
       - app/src/main/cpp/libjxl/third_party/brotli/tests/testdata
-      - app/src/main/cpp/llama.cpp/docs
-      - app/src/main/cpp/llama.cpp/examples
-      - app/src/main/cpp/llama.cpp/media
-      - app/src/main/cpp/llama.cpp/models
-      - app/src/main/cpp/llama.cpp/ui
-      - app/src/main/cpp/llama.cpp/tools/mtmd/test-1.jpeg
-      - app/src/main/cpp/llama.cpp/tools/mtmd/test-2.mp3
-      - app/src/main/cpp/llama.cpp/tools/mtmd/test-3.mp4
-      - app/src/main/cpp/llama.cpp/tools/mtmd/tests
+      - app/src/main/cpp/llama.cpp/docs/development/llama-star/idea-arch.key
     ndk: 27.0.12077973
 
 AutoUpdateMode: Version
