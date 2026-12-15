@@ -120,6 +120,8 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
     var showHistory by rememberSaveable { mutableStateOf(false) }
     var showVersions by rememberSaveable { mutableStateOf(false) }
     var showActions by rememberSaveable { mutableStateOf(false) }
+    // In the assistant: 0 its advice, 1 the AI tools.
+    var assistantMode by rememberSaveable { mutableStateOf(0) }
     var showReset by rememberSaveable { mutableStateOf(false) }
     var editTool by rememberSaveable { mutableStateOf(ToolGroup.LIGHT) }
     val edited = remember(state.edit) { EditedTools.of(state.edit) }
@@ -165,6 +167,7 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
 
     BackHandler(onBack = onClose)
     BackHandler(enabled = showActions) { showActions = false }
+    LaunchedEffect(showActions) { viewModel.setAssistantOpen(showActions) }
     BackHandler(enabled = fullPhoto) { fullPhoto = false }
 
     val createDocument = rememberLauncherForActivityResult(CreateImageDocument()) { uri ->
@@ -224,7 +227,7 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
             tool = state.tool,
             retouch = state.retouchMode,
             actions = showActions,
-            hasActions = QuickAction.availableEntries().isNotEmpty(),
+            hasActions = true,
             onActions = {
                 viewModel.setPicker(Picker.NONE)
                 showActions = !showActions
@@ -461,7 +464,23 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
         }
         val panels: @Composable ColumnScope.() -> Unit = {
             if (showActions) {
-                QuickActionsBar(onAction = ::quickAction)
+                val aiTools = QuickAction.availableEntries().isNotEmpty()
+                if (aiTools) {
+                    WorkspaceModeTabs(listOf(R.string.assistant_advice, R.string.quick_title), assistantMode) { assistantMode = it }
+                }
+                if (aiTools && assistantMode == 1) {
+                    QuickActionsBar(onAction = ::quickAction)
+                } else {
+                    AssistantPanel(
+                        facts = state.facts,
+                        edit = state.edit,
+                        dismissed = state.dismissedAdvice,
+                        denoiseAvailable = state.denoiseAvailable,
+                        busy = state.autoAdjusting,
+                        onFollow = viewModel::followAdvice,
+                        onDismiss = viewModel::dismissAdvice,
+                    )
+                }
             } else if (state.tool == ToolGroup.LOOK && lookMode == 0) {
                 WorkspaceModeTabs(listOf(R.string.profile_title, R.string.tool_look), lookMode) { lookMode = it }
                 ProfilePanel(

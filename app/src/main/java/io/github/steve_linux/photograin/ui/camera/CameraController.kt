@@ -8,6 +8,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageFormat
+import android.graphics.Rect
 import android.graphics.SurfaceTexture
 import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraCharacteristics
@@ -44,6 +45,7 @@ import io.github.steve_linux.photograin.model.Adjustments
 import io.github.steve_linux.photograin.model.CameraFlash
 import io.github.steve_linux.photograin.model.CameraWhiteBalance
 import io.github.steve_linux.photograin.model.EditState
+import io.github.steve_linux.photograin.model.FaceBox
 import io.github.steve_linux.photograin.model.ManualCamera
 import io.github.steve_linux.photograin.model.ManualSettings
 import io.github.steve_linux.photograin.render.LiveRenderer
@@ -60,6 +62,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.math.roundToInt
 
 /** What the camera can do and what it is doing, for the screen. */
 data class CameraUiState(
@@ -87,6 +90,8 @@ data class CameraUiState(
     val liveIso: Int? = null,
     val liveExposureNs: Long? = null,
     val liveFocus: Float? = null,
+    /** Faces the camera finds in the frame, for the assistant; empty where it cannot look. */
+    val faces: List<FaceBox> = emptyList(),
     val capturing: Boolean = false,
     /** The last photo taken (the DNG when shooting RAW), and a small picture of it. */
     val lastPhoto: Uri? = null,
@@ -117,6 +122,9 @@ internal class CameraController(
     private val frameCount = AtomicInteger()
     private val sound = MediaActionSound()
     private var targetRotation = Surface.ROTATION_0
+    /** The camera's own face detection, or OFF where it has none; see [faceMode]. */
+    @Volatile private var faceMode = CameraMetadata.STATISTICS_FACE_DETECT_MODE_OFF
+    @Volatile private var activeArray: Rect? = null
 
     /** Starts the camera for [lifecycleOwner]; it stops and resumes with it. */
     fun start(lifecycleOwner: LifecycleOwner) {
@@ -173,7 +181,8 @@ internal class CameraController(
                 val iso = result.get(CaptureResult.SENSOR_SENSITIVITY)
                 val time = result.get(CaptureResult.SENSOR_EXPOSURE_TIME)
                 val focus = result.get(CaptureResult.LENS_FOCUS_DISTANCE)
-                _state.update { it.copy(liveIso = iso, liveExposureNs = time, liveFocus = focus) }
+                val faces = facesOf(result)
+                _state.update { it.copy(liveIso = iso, liveExposureNs = time, liveFocus = focus, faces = faces) }
             }
         })
         val newPreview = previewBuilder.build()
@@ -209,6 +218,15 @@ internal class CameraController(
         val isoRange: Range<Int>? = c2.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE)
         val timeRange: Range<Long>? = c2.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE)
         val minFocus = c2.getCameraCharacteristic(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE) ?: 0f
+        val faceModes = c2.getCameraCharacteristic(CameraCharacteristics.STATISTICS_INFO_AVAILABLE_FACE_DETECT_MODES) ?: IntArray(0)
+        faceMode = if (CameraMetadata.STATISTICS_FACE_DETECT_MODE_SIMPLE in faceModes) {
+            CameraMetadata.STATISTICS_FACE_DETECT_MODE_SIMPLE
+        } else if (CameraMetadata.STATISTICS_FACE_DETECT_MODE_FULL in faceModes) {
+            CameraMetadata.STATISTICS_FACE_DETECT_MODE_FULL
+        } else {
+            CameraMetadata.STATISTICS_FACE_DETECT_MODE_OFF
+        }
+        activeArray = c2.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE)
         val exposure = bound.cameraInfo.exposureState
         val zoom = bound.cameraInfo.zoomState.value
         _state.update {
@@ -286,6 +304,29 @@ internal class CameraController(
         camera?.cameraControl?.setZoomRatio(r)
     }
 
+    /** Moves the exposure compensation by [stops] (about one stop each), for the assistant's hints. */
+    fun stepExposure(stops: Int) {
+        val step = _state.value.evStep
+        if (step <= 0f) return
+        setExposureCompensation(_state.value.evIndex + stops * maxOf(1, (1f / step).roundToInt()))
+    }
+
+    /** The faces in [result], as fractions of the sensor's frame. */
+    private fun facesOf(result: TotalCaptureResult): List<FaceBox> {
+        if (faceMode == CameraMetadata.STATISTICS_FACE_DETECT_MODE_OFF) return emptyList()
+        val array = activeArray ?: return emptyList()
+        if (array.width() <= 0 || array.height() <= 0) return emptyList()
+        val faces = runCatching { result.get(CaptureResult.STATISTICS_FACES) }.getOrNull() ?: return emptyList()
+        return faces.filter { it.score >= 50 }.map { f ->
+            val b = f.bounds
+            FaceBox(
+                x = (b.exactCenterX() - array.left) / array.width(),
+                y = (b.exactCenterY() - array.top) / array.height(),
+                size = b.width().toFloat() / array.width(),
+            )
+        }
+    }
+
     fun setExposureCompensation(index: Int) {
         val i = index.coerceIn(_state.value.evRange)
         _state.update { it.copy(evIndex = i) }
@@ -334,6 +375,10 @@ internal class CameraController(
         }
         if (m.whiteBalance != CameraWhiteBalance.AUTO) {
             builder.setCaptureRequestOption(CaptureRequest.CONTROL_AWB_MODE, awbMode(m.whiteBalance))
+        }
+        // Faces for the assistant: the camera's own detector costs nothing extra.
+        if (faceMode != CameraMetadata.STATISTICS_FACE_DETECT_MODE_OFF) {
+            builder.setCaptureRequestOption(CaptureRequest.STATISTICS_FACE_DETECT_MODE, faceMode)
         }
         Camera2CameraControl.from(cam.cameraControl).setCaptureRequestOptions(builder.build())
     }
