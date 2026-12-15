@@ -174,7 +174,7 @@ class BatchViewModel(app: Application) : AndroidViewModel(app) {
             original.close()
             throw e
         }
-        val (source, render) = Exporter.prepare(app, original, base, edit, options)
+        val (source, render) = Exporter.prepare(app, original, base, edit, options, uri)
         val backdrop = Backdrops.forEdit(app, edit)
         val bitmap = try {
             source.use {

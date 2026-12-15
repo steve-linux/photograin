@@ -4,13 +4,16 @@ package io.github.steve_linux.photograin.data
 import android.app.ActivityManager
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
 import android.util.Log
 import io.github.steve_linux.photograin.model.ColorProfile
 import io.github.steve_linux.photograin.model.ModelPack
+import java.io.File
 import java.io.IOException
-import kotlin.math.max
-import kotlin.math.min
 
 /**
  * AI noise reduction: SCUNet through ncnn, on the GPU with Vulkan when there is one. The model
@@ -121,45 +124,112 @@ object AiDenoiser {
 }
 
 /**
- * [base] with its noise removed by [AiDenoiser] at strength [amount]: each region is decoded
- * with some context around it, so the model sees across its edges, and cut out of the result.
+ * [base] with its noise removed by [AiDenoiser] at strength [amount]. The photo is worked out in
+ * [DenoiseBlocks] blocks, each once, whatever the regions asked for, and kept on disk: in
+ * [cache] (see [DenoiseCache]) when there is one, so later exports of the same photo reuse them,
+ * otherwise in a folder of their own for this export only.
  */
 class AiDenoiseSource(
     private val context: Context,
     private val base: RegionSource,
     private val amount: Float,
+    private val cache: File? = null,
 ) : RegionSource {
     override val width get() = base.width
     override val height get() = base.height
     override val profile get() = base.profile
     override val rawColor get() = base.rawColor
 
+    private val folder: File = cache ?: File(context.cacheDir, "ai-denoise/export-${System.nanoTime()}").apply { mkdirs() }
+
+    /** The last blocks used, by sample size and position: neighbouring regions share them. */
+    private val recent = LinkedHashMap<Triple<Int, Int, Int>, Bitmap>()
+
     override fun decode(rect: Rect, sampleSize: Int): Bitmap {
-        // The context is counted in decoded pixels, whatever the sample size.
-        val margin = CONTEXT * sampleSize
-        val left = max(0, rect.left - margin).let { it - it % sampleSize }
-        val top = max(0, rect.top - margin).let { it - it % sampleSize }
-        val right = min(base.width, rect.right + margin)
-        val bottom = min(base.height, rect.bottom + margin)
-        val original = base.decode(Rect(left, top, right, bottom), sampleSize)
-        val result = try {
-            val denoised = AiDenoiser.denoise(context, original) ?: throw IOException("AI noise reduction stopped")
-            if (amount >= 1f) denoised else AiDenoiser.blend(original, denoised, amount).also { denoised.recycle() }
+        val original = base.decode(rect, sampleSize)
+        val out = try {
+            denoised(rect, sampleSize, original)
+        } catch (e: Throwable) {
+            original.recycle()
+            throw e
+        }
+        if (amount >= 1f) {
+            original.recycle()
+            return out
+        }
+        return try {
+            AiDenoiser.blend(original, out, amount)
+        } finally {
+            original.recycle()
+            out.recycle()
+        }
+    }
+
+    /** The denoised pixels of [rect], the same size, format and color space as [original]. */
+    private fun denoised(rect: Rect, sampleSize: Int, original: Bitmap): Bitmap {
+        val decodedW = (width + sampleSize - 1) / sampleSize
+        val decodedH = (height + sampleSize - 1) / sampleSize
+        val ox = rect.left / sampleSize
+        val oy = rect.top / sampleSize
+        val out = Bitmap.createBitmap(original.width, original.height, original.config!!, original.hasAlpha(), original.colorSpace!!)
+        val canvas = Canvas(out)
+        val paint = Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC) }
+        for (by in DenoiseBlocks.covering(oy, oy + out.height, decodedH)) {
+            for (bx in DenoiseBlocks.covering(ox, ox + out.width, decodedW)) {
+                val block = block(bx, by, sampleSize, decodedW, decodedH, original)
+                val x = DenoiseBlocks.span(bx, decodedW).first - ox
+                val y = DenoiseBlocks.span(by, decodedH).first - oy
+                canvas.drawBitmap(block, x.toFloat(), y.toFloat(), paint)
+            }
+        }
+        return out
+    }
+
+    /** Block [bx], [by] without its noise: from memory, from the cache or worked out now. */
+    private fun block(bx: Int, by: Int, sampleSize: Int, decodedW: Int, decodedH: Int, like: Bitmap): Bitmap {
+        val key = Triple(sampleSize, bx, by)
+        recent.remove(key)?.let { recent[key] = it; return it }
+        val file = DenoiseCache.blockFile(folder, sampleSize, bx, by)
+        val stored = DenoiseCache.read(file, like.colorSpace!!)?.takeIf { it.config == like.config }
+        val block = stored ?: compute(bx, by, sampleSize, decodedW, decodedH).also { DenoiseCache.write(file, it) }
+        recent[key] = block
+        // A 2048 px block in half floats takes 32 MB, and the model needs more while it runs:
+        // the others are read back from disk, which takes a fraction of a second.
+        while (recent.size > RECENT) recent.remove(recent.keys.first())?.recycle()
+        return block
+    }
+
+    private fun compute(bx: Int, by: Int, sampleSize: Int, decodedW: Int, decodedH: Int): Bitmap {
+        val xs = DenoiseBlocks.withContext(bx, decodedW)
+        val ys = DenoiseBlocks.withContext(by, decodedH)
+        val region = Rect(
+            xs.first * sampleSize, ys.first * sampleSize,
+            minOf(width, (xs.last + 1) * sampleSize), minOf(height, (ys.last + 1) * sampleSize),
+        )
+        val original = base.decode(region, sampleSize)
+        val denoised = try {
+            AiDenoiser.denoise(context, original) ?: throw IOException("AI noise reduction stopped")
         } finally {
             original.recycle()
         }
-        // Cut rect out of the larger region, at the scale it was decoded at.
-        val cx = ((rect.left - left) / sampleSize).coerceIn(0, result.width - 1)
-        val cy = ((rect.top - top) / sampleSize).coerceIn(0, result.height - 1)
-        val cw = min(max(1, (rect.width() + sampleSize - 1) / sampleSize), result.width - cx)
-        val ch = min(max(1, (rect.height() + sampleSize - 1) / sampleSize), result.height - cy)
-        return Bitmap.createBitmap(result, cx, cy, cw, ch).also { if (it !== result) result.recycle() }
+        // The block itself, without its context.
+        val span = DenoiseBlocks.span(bx, decodedW)
+        val rows = DenoiseBlocks.span(by, decodedH)
+        val cx = (span.first - xs.first).coerceIn(0, denoised.width - 1)
+        val cy = (rows.first - ys.first).coerceIn(0, denoised.height - 1)
+        val cw = minOf(span.last + 1 - span.first, denoised.width - cx)
+        val ch = minOf(rows.last + 1 - rows.first, denoised.height - cy)
+        return Bitmap.createBitmap(denoised, cx, cy, cw, ch).also { if (it !== denoised) denoised.recycle() }
     }
 
-    override fun close() = base.close()
+    override fun close() {
+        recent.values.forEach(Bitmap::recycle)
+        recent.clear()
+        if (cache == null) folder.deleteRecursively()
+        base.close()
+    }
 
     private companion object {
-        /** Decoded pixels of context on each side: more than the model's blend between tiles. */
-        const val CONTEXT = 48
+        const val RECENT = 2
     }
 }

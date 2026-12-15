@@ -2511,7 +2511,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                         original.close()
                         throw e
                     }
-                    val (source, render) = Exporter.prepare(app, original, image.base, edit, options)
+                    val (source, render) = Exporter.prepare(app, original, image.base, edit, options, image.uri)
                     val backdrop = Backdrops.forEdit(app, edit)
                     val bitmap = try {
                         source.use {
