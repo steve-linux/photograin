@@ -43,6 +43,16 @@ object ObjectSelector {
         return handle
     }
 
+    /** Frees the model: it loads again the next time it is needed (see [AiModels]). */
+    @Synchronized
+    fun free() {
+        if (handle != 0L) nativeFree(handle)
+        handle = 0L
+        // The image read by the model went with it.
+        encoded.clear()
+        encodedBase = null
+    }
+
     /**
      * The object of [image], the whole source as stored and shown with orientation [base], at
      * [points] (see Mask.points). The model reads [image] only if it is not the one it read
@@ -85,5 +95,6 @@ object ObjectSelector {
     ): Long
 
     @JvmStatic private external fun nativeEncode(handle: Long, image: Bitmap)
+    @JvmStatic private external fun nativeFree(handle: Long)
     @JvmStatic private external fun nativeSelect(handle: Long, coords: FloatArray, labels: IntArray): FloatArray?
 }

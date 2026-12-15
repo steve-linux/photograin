@@ -5,6 +5,8 @@
 #include <cstring>
 
 #include "net.h"
+#include "ncnn_cpu.h"
+#include "run_memory.h"
 #include "safe_interp.h"
 
 namespace photograin {
@@ -30,6 +32,7 @@ bool SceneModel::loadFiles(const std::string& paramPath, const std::string& mode
     net_->opt.use_fp16_storage = false;
     net_->opt.use_fp16_arithmetic = false;
     net_->opt.use_bf16_storage = false;
+    useSafeCpuKernels(*net_);
     SafeInterp::install(*net_);
     if (net_->load_param(paramPath.c_str()) != 0) {
         *error = "Cannot read the model description";
@@ -55,7 +58,9 @@ bool SceneModel::run(const uint8_t* rgba, int w, int h, int stride, std::vector<
         const float b = -mean_[c] / deviation_[c];
         for (int i = 0; i < size_ * size_; i++) p[i] = p[i] * a + b;
     }
+    RunMemory memory(*net_);
     ncnn::Extractor ex = net_->create_extractor();
+    memory.attach(ex);
     ex.input("in0", in);
     out->assign(outputs_, {});
     for (int k = 0; k < outputs_; k++) {

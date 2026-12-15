@@ -6,6 +6,8 @@
 #include <cstring>
 
 #include "net.h"
+#include "ncnn_cpu.h"
+#include "run_memory.h"
 
 namespace photograin {
 
@@ -25,6 +27,7 @@ std::unique_ptr<ncnn::Net> newNet() {
     net->opt.use_fp16_storage = false;
     net->opt.use_fp16_arithmetic = false;
     net->opt.use_bf16_storage = false;
+    useSafeCpuKernels(*net);
     return net;
 }
 
@@ -104,7 +107,9 @@ bool Selector::encode(const uint8_t* rgba, int w, int h, int stride, std::string
             for (int x = 0; x < w; x++) p[y * kSize + x] = (row[x * 4 + c] - kMean[c]) / kStd[c];
         }
     }
+    RunMemory memory(*encoder_);
     ncnn::Extractor ex = encoder_->create_extractor();
+    memory.attach(ex);
     ex.input("in0", in);
     ncnn::Mat out;
     if (ex.extract("out0", out) != 0 || out.w != kGrid || out.h != kGrid || out.c != kEmbed) {
@@ -140,7 +145,9 @@ bool Selector::select(const float* coords, const int* labels, int n, float* out,
     }
     std::copy_n(embeddings_.data() + 4 * kEmbed, kEmbed, static_cast<float*>(tokens.row(n)));
 
+    RunMemory memory(*decoder_);
     ncnn::Extractor ex = decoder_->create_extractor();
+    memory.attach(ex);
     ex.input("in0", embedding_);
     ex.input("in1", tokens);
     ex.input("in2", densePe_);
