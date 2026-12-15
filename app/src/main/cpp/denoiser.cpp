@@ -60,6 +60,10 @@ bool Denoiser::loadFiles(const std::string& paramPath, const std::string& modelP
     gpu_ = false;
 #endif
     net_->opt.use_vulkan_compute = gpu_;
+    // ncnn's subgroup shaders compute wrong values on some GPUs: on a Galaxy A52s (Adreno 642L)
+    // SCUNet came out with lost colours and a grid pattern, on the GPU only. Without them it is
+    // right there and costs about a third more time.
+    net_->opt.use_subgroup_ops = false;
     // Activations stay within a few hundred, so half-precision storage is safe and halves the
     // memory; the math stays in fp32, which keeps LayerNorm's sums of squares from overflowing
     // (within 0.2 levels of 255 of the CPU in fp32, against 2.5 with fp16 math).

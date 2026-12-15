@@ -282,7 +282,10 @@ Verifiche sul PC:
 Costo: circa 160 miliardi di operazioni per tassello, cioè circa 2,5 milioni per pixel. Sul PC (4
 thread, CPU) un tassello richiede circa 1,6 secondi; su un telefono con Vulkan ci si aspetta da
 qualche secondo a circa un minuto per l'anteprima (2560 pixel sul lato lungo) e qualche minuto per una
-foto da 12 megapixel sulla sola CPU. Memoria: circa 0,45 GB sul PC per un tassello in fp32; senza GPU
+foto da 12 megapixel sulla sola CPU. Misurato su un Galaxy A52s (Adreno 642L) con Vulkan: 8,9 s per
+tassello con l'attenzione in `MatMul`, 7,8 s con `SDPA`; le istruzioni subgroup di ncnn, che su quella
+GPU davano colori persi e una trama a griglia, sono spente (`use_subgroup_ops = false`, anche per
+Real-ESRGAN). Memoria: circa 0,45 GB sul PC per un tassello in fp32; senza GPU
 l'app richiede 600 MB liberi, altrimenti avvisa invece di farsi chiudere dal sistema.
 
 ## Cielo IA (beta)
