@@ -20,12 +20,15 @@ object TiffWriter {
     private const val RATIONAL = 5
     private const val UNDEFINED = 7
 
+    private const val BYTE = 1
+    private const val TAG_XMP = 700
+    private const val TAG_IPTC = 33723
     private const val TAG_EXIF_IFD = 34665
     private const val TAG_GPS_IFD = 34853
     private const val TAG_LIGHT_SOURCE = 37384
 
-    /** Tags of the main IFD taken from the EXIF block: who and what made the photo, and when. */
-    private val MAIN_TAGS = setOf(271, 272, 306, 315, 33432)
+    /** Tags of the main IFD taken from the EXIF block: what it shows, who and what made it, and when. */
+    private val MAIN_TAGS = setOf(270, 271, 272, 306, 315, 33432)
 
     /** EXIF IFD tags that describe the old file rather than the photo: sizes, interop, maker notes. */
     private val SKIPPED_EXIF_TAGS = setOf(37500, 40962, 40963, 40965)
@@ -43,6 +46,9 @@ object TiffWriter {
         icc: ByteArray?,
         exif: ByteArray?,
         software: String,
+        /** An XMP packet (tag 700) and IPTC-IIM datasets (tag 33723), see IptcWriter. */
+        xmp: ByteArray? = null,
+        iptc: ByteArray? = null,
         row: (y: Int, samples: ShortArray) -> Unit,
     ) {
         require(width > 0 && height > 0)
@@ -101,6 +107,8 @@ object TiffWriter {
             entries += ascii(305, software)
             entries += shorts(317, 2)
             if (icc != null) entries += Entry(34675, UNDEFINED, icc.size, icc)
+            if (xmp != null) entries += Entry(TAG_XMP, BYTE, xmp.size, xmp)
+            if (iptc != null) entries += Entry(TAG_IPTC, UNDEFINED, iptc.size, iptc)
             exif?.let { runCatching { exifEntries(it) }.getOrNull() }?.let { entries += it }
 
             val start = raf.filePointer
@@ -119,7 +127,7 @@ object TiffWriter {
     }
 
     /**
-     * The main IFD's maker, model, date, artist and copyright plus the EXIF and GPS IFDs of a
+     * The main IFD's description, maker, model, date, artist and copyright plus the EXIF and GPS IFDs of a
      * TIFF-form EXIF block, values converted to little-endian.
      */
     internal fun exifEntries(block: ByteArray): List<Entry> {

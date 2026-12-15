@@ -8,11 +8,17 @@ import android.net.Uri
 import android.os.Build
 import androidx.exifinterface.media.ExifInterface
 import io.github.steve_linux.photograin.model.ColorProfile
+import io.github.steve_linux.photograin.model.IptcInfo
+import io.github.steve_linux.photograin.model.OutputSharpening
+import io.github.steve_linux.photograin.model.Signature
+import io.github.steve_linux.photograin.render.ExportFinishing
+import kotlinx.serialization.Serializable
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.Date
 import java.util.zip.Inflater
 
 enum class ExportFormat(
@@ -35,6 +41,7 @@ enum class ExportFormat(
     TIFF("image/tiff", "tif", "TIFF 16 bit", lossy = false, deep = true),
 }
 
+@Serializable
 data class ExportOptions(
     val format: ExportFormat = ExportFormat.JPEG,
     val quality: Int = 92,
@@ -57,6 +64,14 @@ data class ExportOptions(
      * screens and carries a gain map for HDR ones. Needs Android 14; elsewhere it is the SDR JPEG.
      */
     val ultraHdr: Boolean = true,
+    /** Title, caption, author, copyright and keywords written as IPTC, XMP and EXIF. */
+    val iptc: IptcInfo = IptcInfo(),
+    /** Sharpening for the screen or for paper, applied at the final size. */
+    val sharpening: OutputSharpening = OutputSharpening(),
+    /** A signature or watermark drawn on the photo; null draws none. */
+    val signature: Signature? = null,
+    /** File name template such as "{name}_web" (see ExportTemplates); blank follows the settings. */
+    val nameTemplate: String = "",
 ) {
     /**
      * Whether an HDR edit gets its gain map: JPEG only, and not in Adobe RGB, which Ultra HDR
@@ -77,13 +92,24 @@ data class ExportOptions(
 
 /** Encodes a rendered bitmap, carries over useful metadata and writes it to a user-chosen document. */
 object ExportWriter {
-    fun write(context: Context, bitmap: Bitmap, original: Uri, destination: Uri, options: ExportOptions) {
+    fun write(context: Context, bitmap: Bitmap, original: Uri, destination: Uri, options: ExportOptions, now: Date = Date()) {
+        val iptc = options.iptc.expanded(now)
+        // Sharpening and the signature are drawn into the bitmap itself (into a copy if it is immutable).
+        val finished = ExportFinishing.apply(bitmap, options, iptc, now)
+        try {
+            encode(context, finished, original, destination, options, iptc)
+        } finally {
+            if (finished !== bitmap) finished.recycle()
+        }
+    }
+
+    private fun encode(context: Context, bitmap: Bitmap, original: Uri, destination: Uri, options: ExportOptions, iptc: IptcInfo) {
         if (options.format == ExportFormat.TIFF) {
-            writeTiff(context, bitmap, original, destination, options)
+            writeTiff(context, bitmap, original, destination, options, iptc)
             return
         }
         if (options.format == ExportFormat.AVIF || options.format == ExportFormat.JXL) {
-            val exif = runCatching { exifPayload(context, original, options) }.getOrNull()
+            val exif = runCatching { exifPayload(context, original, options, iptc) }.getOrNull()
             // AVIF names sRGB and Display P3 with CICP codes; Adobe RGB needs its ICC profile.
             val icc = if (options.format == ExportFormat.AVIF && options.colorProfile == ColorProfile.ADOBE_RGB) {
                 iccProfile(ColorSpaces.of(options.colorProfile))
@@ -101,20 +127,40 @@ object ExportWriter {
             tmp.outputStream().use { out ->
                 check(bitmap.compress(compressFormat(options.format), options.quality, out)) { "Encoding failed" }
             }
-            runCatching { copyMetadata(context, original, tmp, options) }
+            runCatching { copyMetadata(context, original, tmp, options, iptc) }
+            // XMP and IPTC-IIM go in after ExifInterface, which would not keep them.
+            val tagged = if (iptc.isEmpty) null else runCatching {
+                val bytes = tmp.readBytes()
+                when (options.format) {
+                    ExportFormat.JPEG -> IptcWriter.intoJpeg(bytes, iptc)
+                    ExportFormat.PNG -> IptcWriter.intoPng(bytes, iptc)
+                    ExportFormat.WEBP -> IptcWriter.intoWebp(bytes, iptc)
+                    else -> bytes
+                }
+            }.getOrNull()
             val out = context.contentResolver.openOutputStream(destination, "wt")
                 ?: throw IOException("Cannot write $destination")
-            out.use { stream -> tmp.inputStream().use { it.copyTo(stream) } }
+            out.use { stream ->
+                if (tagged != null) stream.write(tagged) else tmp.inputStream().use { it.copyTo(stream) }
+            }
         } finally {
             tmp.delete()
         }
     }
 
-    private fun copyMetadata(context: Context, original: Uri, file: File, options: ExportOptions) {
-        val source = context.contentResolver.openInputStream(original)?.use { ExifInterface(it) } ?: return
+    private fun copyMetadata(context: Context, original: Uri, file: File, options: ExportOptions, iptc: IptcInfo) {
+        val source = runCatching { context.contentResolver.openInputStream(original)?.use { ExifInterface(it) } }.getOrNull()
         val target = ExifInterface(file)
-        val tags = options.keptGroups.flatMap { it.tags }
-        for (tag in tags) source.getAttribute(tag)?.let { target.setAttribute(tag, it) }
+        if (source != null) {
+            val tags = options.keptGroups.flatMap { it.tags }
+            for (tag in tags) source.getAttribute(tag)?.let { target.setAttribute(tag, it) }
+        }
+        // What the user typed for this export wins over the camera's own author fields.
+        if (iptc.creator.isNotBlank()) target.setAttribute(ExifInterface.TAG_ARTIST, iptc.creator)
+        if (iptc.copyright.isNotBlank()) target.setAttribute(ExifInterface.TAG_COPYRIGHT, iptc.copyright)
+        (iptc.caption.ifBlank { iptc.title }).takeIf { it.isNotBlank() }?.let {
+            target.setAttribute(ExifInterface.TAG_IMAGE_DESCRIPTION, it)
+        }
         target.setAttribute(ExifInterface.TAG_SOFTWARE, "Photograin")
         // EXIF can only name sRGB; anything else is "uncalibrated" and described by the embedded ICC profile.
         target.setAttribute(
@@ -131,8 +177,10 @@ object ExportWriter {
      * Writes [bitmap] as a 16-bit TIFF. A half-float bitmap keeps the precision of the render;
      * an 8-bit one (no half-float rendering on this GPU) is widened.
      */
-    private fun writeTiff(context: Context, bitmap: Bitmap, original: Uri, destination: Uri, options: ExportOptions) {
-        val exif = runCatching { exifPayload(context, original, options) }.getOrNull()
+    private fun writeTiff(context: Context, bitmap: Bitmap, original: Uri, destination: Uri, options: ExportOptions, iptc: IptcInfo) {
+        val exif = runCatching { exifPayload(context, original, options, iptc) }.getOrNull()
+        val xmp = IptcWriter.xmp(iptc)?.toByteArray(Charsets.UTF_8)
+        val iim = IptcWriter.iim(iptc)
         val icc = bitmap.colorSpace?.let(::iccProfile)
         val w = bitmap.width
         val deep = bitmap.config == Bitmap.Config.RGBA_F16
@@ -144,7 +192,7 @@ object ExportWriter {
         var halves = buffer.asShortBuffer()
         val tmp = File.createTempFile("export", ".tif", context.cacheDir)
         try {
-            TiffWriter.write(tmp, w, bitmap.height, icc, exif, "Photograin") { y, samples ->
+            TiffWriter.write(tmp, w, bitmap.height, icc, exif, "Photograin", xmp, iim) { y, samples ->
                 if (bandTop < 0 || y >= bandTop + bandRows) {
                     bandTop = y
                     bandRows = minOf(band, bitmap.height - y)
@@ -181,13 +229,13 @@ object ExportWriter {
      * The EXIF block (TIFF form) the export would carry. ExifInterface cannot write AVIF or JPEG XL,
      * so the tags are written into a 1x1 JPEG and its APP1 segment is lifted out.
      */
-    private fun exifPayload(context: Context, original: Uri, options: ExportOptions): ByteArray? {
+    private fun exifPayload(context: Context, original: Uri, options: ExportOptions, iptc: IptcInfo): ByteArray? {
         val tmp = File.createTempFile("exif", ".jpg", context.cacheDir)
         try {
             val pixel = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
             tmp.outputStream().use { pixel.compress(Bitmap.CompressFormat.JPEG, 50, it) }
             pixel.recycle()
-            copyMetadata(context, original, tmp, options)
+            copyMetadata(context, original, tmp, options, iptc)
             return jpegExif(tmp.readBytes())
         } finally {
             tmp.delete()

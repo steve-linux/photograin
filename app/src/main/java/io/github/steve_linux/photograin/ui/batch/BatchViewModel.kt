@@ -8,6 +8,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.steve_linux.photograin.data.Backdrops
 import io.github.steve_linux.photograin.data.ExportDestination
+import io.github.steve_linux.photograin.data.Metadata
+import io.github.steve_linux.photograin.model.NameFields
 import io.github.steve_linux.photograin.data.ExportOptions
 import io.github.steve_linux.photograin.data.ExportWriter
 import io.github.steve_linux.photograin.data.ImageLoader
@@ -115,10 +117,10 @@ class BatchViewModel(app: Application) : AndroidViewModel(app) {
             var ok = 0
             var failed = 0
             try {
-                for (item in _state.value.items) {
+                for ((index, item) in _state.value.items.withIndex()) {
                     ensureActive()
                     setStatus(item.uri, ItemStatus.WORKING)
-                    val success = process(item.uri, source, options, folder)
+                    val success = process(item.uri, source, options, folder, index + 1)
                     if (success) ok++ else failed++
                     setStatus(item.uri, if (success) ItemStatus.DONE else ItemStatus.FAILED)
                 }
@@ -136,7 +138,7 @@ class BatchViewModel(app: Application) : AndroidViewModel(app) {
         s.copy(items = s.items.map { if (it.uri == uri) it.copy(status = status) else it })
     }
 
-    private fun process(uri: Uri, source: BatchSource, options: ExportOptions?, folder: Uri?): Boolean {
+    private fun process(uri: Uri, source: BatchSource, options: ExportOptions?, folder: Uri?, sequence: Int): Boolean {
         return try {
             val before = recipes.load(uri) ?: EditState()
             // An adaptive preset's masks find the subject, sky... of each photo again on export.
@@ -146,7 +148,7 @@ class BatchViewModel(app: Application) : AndroidViewModel(app) {
             val edit = source.applyTo(before, label)
             recipes.save(uri, edit)
             prefs.addRecent(uri)
-            if (options != null) export(uri, edit, options, folder)
+            if (options != null) export(uri, edit, options, folder, sequence)
             true
         } catch (e: OutOfMemoryError) {
             Log.w(TAG, "Out of memory on $uri", e)
@@ -159,7 +161,7 @@ class BatchViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun export(uri: Uri, edit: EditState, options: ExportOptions, folder: Uri?) {
+    private fun export(uri: Uri, edit: EditState, options: ExportOptions, folder: Uri?, sequence: Int) {
         val app = getApplication<Application>()
         val base = ImageLoader.baseOrientation(app, uri)
         val lut = edit.adjustments.look.lutId?.let { library.loadLut(it) }
@@ -189,7 +191,16 @@ class BatchViewModel(app: Application) : AndroidViewModel(app) {
         }
         try {
             val current = settings.value
-            val name = ExportDestination.fileName(ImageLoader.queryName(app, uri), current.naming, options.format)
+            val originalName = ImageLoader.queryName(app, uri)
+            val fields = NameFields(
+                originalName,
+                taken = Metadata.takenDate(app, uri),
+                sequence = sequence,
+                title = options.iptc.title,
+                width = bitmap.width,
+                height = bitmap.height,
+            )
+            val name = ExportDestination.fileName(originalName, current.naming, options, fields)
             // Taken names get " (1)" and so on from the provider.
             val target = (if (folder != null) {
                 ExportDestination.createInTree(app, folder, name, options.format)

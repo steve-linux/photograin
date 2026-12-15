@@ -2,7 +2,6 @@
 package io.github.steve_linux.photograin.ui.editor
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,6 +22,7 @@ import io.github.steve_linux.photograin.data.LutEntry
 import io.github.steve_linux.photograin.model.Profile
 import io.github.steve_linux.photograin.model.Profiles
 import kotlin.math.roundToInt
+import io.github.steve_linux.photograin.ui.components.horizontalScrollWithHint
 
 /**
  * Lightroom's profile browser in short: basic and creative profiles, the imported .cube
@@ -105,7 +105,7 @@ private fun GroupTitle(@StringRes text: Int) {
 @Composable
 private fun ChipRow(content: @Composable () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        Modifier.fillMaxWidth().horizontalScrollWithHint(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) { content() }
 }

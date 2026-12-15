@@ -115,7 +115,8 @@ set(NCNN_LAYERS Input Convolution PReLU PixelShuffle Interp BinaryOp Split Pooli
                 ConvolutionDepthWise Deconvolution DeconvolutionDepthWise MemoryData
                 Packing Cast Padding Crop Flatten Reshape Gemm InnerProduct ReLU Clip Sigmoid Swish HardSwish
                 HardSigmoid Mish ELU Eltwise Concat
-                GELU LayerNorm MatMul Permute Slice Softmax Squeeze)
+                GELU LayerNorm MatMul Permute Slice Softmax Squeeze
+                MultiHeadAttention)  # Depth Anything V2 (depth pack)
 file(STRINGS ncnn/src/CMakeLists.txt NCNN_LAYER_LINES REGEX "^ncnn_add_layer\\(")
 foreach(line ${NCNN_LAYER_LINES})
     string(REGEX REPLACE "^ncnn_add_layer\\(([A-Za-z0-9_]+).*" "\\1" layer "${line}")

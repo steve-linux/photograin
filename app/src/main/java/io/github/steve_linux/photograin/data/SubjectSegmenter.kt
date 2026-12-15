@@ -93,15 +93,16 @@ object SubjectSegmenter {
 
     /**
      * What the subject masks of [edit] cover in [source], or null without any: the main
-     * subject, the objects their points select (see ObjectSelector), the sky, and the parts of
-     * people and landscape (see SceneSegmenter). The photo is decoded
+     * subject, the objects their points select (see ObjectSelector), the sky, the parts of
+     * people and landscape (see SceneSegmenter) and the depth (see DepthEstimator). The photo is decoded
      * at about the size of a mask's grid, so it works on photos of any size.
      */
     fun forEdit(context: Context, source: RegionSource, base: BaseOrientation, edit: EditState): Subjects? {
         val points = edit.masks.filter { it.enabled }.flatMap { it.mask.selections() }.filter { it.type == MaskType.SUBJECT }.map { it.points }
         val needsSky = edit.masks.filter { it.enabled }.any { it.mask.selections().any { m -> m.type == MaskType.SKY } }
         val regions = SceneSegmenter.regionsOf(edit)
-        if (points.isEmpty() && !needsSky && regions.isEmpty()) return null
+        val needsDepth = DepthEstimator.needed(edit)
+        if (points.isEmpty() && !needsSky && regions.isEmpty() && !needsDepth) return null
         var sample = 1
         while (max(source.width, source.height) / (sample * 2) >= BrushRaster.LONG_EDGE * 2) sample *= 2
         val bitmap = source.decode(Rect(0, 0, source.width, source.height), sample)
@@ -115,6 +116,12 @@ object SubjectSegmenter {
                     SceneSegmenter.segment(context, bitmap, base, regions)
                 } catch (_: SceneSegmenter.MissingPack) {
                     emptyMap()
+                },
+                // Without the depth pack, depth masks keep only their strokes too.
+                depth = if (!needsDepth) null else try {
+                    DepthEstimator.estimate(context, bitmap, base)
+                } catch (_: DepthEstimator.MissingPack) {
+                    null
                 },
             )
         } finally {

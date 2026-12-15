@@ -36,6 +36,11 @@ data class Adjustments(
     val vignette: Float = 0f,
     val grain: Float = 0f,
     val grainSize: Float = 0.35f,
+    /**
+     * How irregular the grain is (0..1): low is even and soft, high is clumped and harsh like
+     * a pushed film. 0.5 is the grain of the versions before this slider.
+     */
+    val grainRoughness: Float = 0.5f,
     // Advanced tone and color
     val curves: Curves = Curves(),
     val hsl: Hsl = Hsl(),
@@ -65,6 +70,17 @@ data class Adjustments(
     val hdrHeadroom: Float = Hdr.DEFAULT_HEADROOM,
     /** How much the brightest SDR areas are lifted into the HDR range (0..1), for photos with no light above white. */
     val hdrHighlights: Float = Hdr.DEFAULT_HIGHLIGHTS,
+    /**
+     * Strength of the color moiré removal (0..1): the false-color stripes that fine patterns,
+     * such as fabrics or screens, leave on the sensor lose their color, luminance kept.
+     */
+    val moire: Float = 0f,
+    /** Strength of the glow (0..1): a soft halo of light spreading from the bright parts. */
+    val glow: Float = 0f,
+    /** How far the glow spreads (0..1), from a tight halo to a wide, dreamy bloom. */
+    val glowSize: Float = 0.5f,
+    /** From which brightness the photo glows (0..1): 0 every tone, 1 only the near-white ones. */
+    val glowThreshold: Float = 0.6f,
 )
 
 /** An imported .cube LUT applied after the other color adjustments, blended by [amount]. */
@@ -123,6 +139,7 @@ object Params {
         ParamSpec("aiDenoise", ToolGroup.DETAIL, 0f, 1f, { it.aiDenoise }, { a, v -> a.copy(aiDenoise = v) }),
         ParamSpec("noiseReduction", ToolGroup.DETAIL, 0f, 1f, { it.noiseReduction }, { a, v -> a.copy(noiseReduction = v) }),
         ParamSpec("colorNoiseReduction", ToolGroup.DETAIL, 0f, 1f, { it.colorNoiseReduction }, { a, v -> a.copy(colorNoiseReduction = v) }),
+        ParamSpec("moire", ToolGroup.DETAIL, 0f, 1f, { it.moire }, { a, v -> a.copy(moire = v) }),
         ParamSpec("vignette", ToolGroup.EFFECTS, -1f, 1f, { it.vignette }, { a, v -> a.copy(vignette = v) }),
         ParamSpec("vignetteMidpoint", ToolGroup.EFFECTS, 0f, 1f,
             { it.vignetteMidpoint }, { a, v -> a.copy(vignetteMidpoint = v) }),
@@ -132,8 +149,14 @@ object Params {
             { it.vignetteRoundness }, { a, v -> a.copy(vignetteRoundness = v) }),
         ParamSpec("vignetteHighlights", ToolGroup.EFFECTS, 0f, 1f,
             { it.vignetteHighlights }, { a, v -> a.copy(vignetteHighlights = v) }),
+        ParamSpec("glow", ToolGroup.EFFECTS, 0f, 1f, { it.glow }, { a, v -> a.copy(glow = v) }),
+        ParamSpec("glowSize", ToolGroup.EFFECTS, 0f, 1f, { it.glowSize }, { a, v -> a.copy(glowSize = v) }),
+        ParamSpec("glowThreshold", ToolGroup.EFFECTS, 0f, 1f,
+            { it.glowThreshold }, { a, v -> a.copy(glowThreshold = v) }),
         ParamSpec("grain", ToolGroup.EFFECTS, 0f, 1f, { it.grain }, { a, v -> a.copy(grain = v) }),
         ParamSpec("grainSize", ToolGroup.EFFECTS, 0f, 1f, { it.grainSize }, { a, v -> a.copy(grainSize = v) }),
+        ParamSpec("grainRoughness", ToolGroup.EFFECTS, 0f, 1f,
+            { it.grainRoughness }, { a, v -> a.copy(grainRoughness = v) }),
     )
 
     fun forGroup(group: ToolGroup) = all.filter { it.group == group }

@@ -35,9 +35,23 @@ import io.github.steve_linux.photograin.model.GradeTone
 import io.github.steve_linux.photograin.model.TonalRange
 import kotlin.math.roundToInt
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ColorGradePanel(grade: ColorGrade, onChange: (ColorGrade) -> Unit, onCommit: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().heightIn(max = 280.dp).verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+    ) {
+        ColorGradeControls(grade, onChange, onCommit)
+    }
+}
+
+/**
+ * The tonal range picker, hue, intensity, luminance and balance sliders of [grade], without
+ * scrolling of their own: the global Color tool and each mask's Color tab share them.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ColorGradeControls(grade: ColorGrade, onChange: (ColorGrade) -> Unit, onCommit: () -> Unit) {
     var range by rememberSaveable { mutableStateOf(TonalRange.SHADOWS) }
     val tone = grade[range]
 
@@ -45,10 +59,7 @@ internal fun ColorGradePanel(grade: ColorGrade, onChange: (ColorGrade) -> Unit, 
         onChange(grade.withTone(range, next))
     }
 
-    Column(
-        Modifier.fillMaxWidth().heightIn(max = 280.dp).verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 4.dp),
-    ) {
+    Column(Modifier.fillMaxWidth()) {
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             TonalRange.entries.forEachIndexed { i, item ->
                 val label = when (item) {

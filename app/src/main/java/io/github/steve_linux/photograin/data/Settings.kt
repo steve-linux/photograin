@@ -51,7 +51,10 @@ class SettingsStore private constructor(context: Context) {
             saveLocation = enumOf(prefs.getString(KEY_LOCATION, null), d.saveLocation),
             folder = prefs.getString(KEY_FOLDER, null)?.let(Uri::parse),
             naming = enumOf(prefs.getString(KEY_NAMING, null), d.naming),
-            export = ExportOptions(
+            export = prefs.getString(KEY_EXPORT_JSON, null)?.let { text ->
+                runCatching { ExportPresets.json.decodeFromString(ExportOptions.serializer(), text) }.getOrNull()
+                    ?.let { it.copy(quality = it.quality.coerceIn(50, 100), upscale = 1, aiUpscale = false) }
+            } ?: ExportOptions(
                 format = enumOf(prefs.getString(KEY_FORMAT, null), d.export.format),
                 quality = prefs.getInt(KEY_QUALITY, d.export.quality).coerceIn(50, 100),
                 maxLongEdge = prefs.getInt(KEY_MAX_EDGE, 0).takeIf { it > 0 },
@@ -60,7 +63,6 @@ class SettingsStore private constructor(context: Context) {
                 keepMetadata = prefs.getBoolean(KEY_METADATA, d.export.keepMetadata),
                 dropped = prefs.getStringSet(KEY_DROPPED, null).orEmpty()
                     .mapNotNull { name -> MetadataGroup.entries.firstOrNull { it.name == name } }.toSet(),
-                ultraHdr = prefs.getBoolean(KEY_ULTRA_HDR, d.export.ultraHdr),
             ),
             theme = enumOf(prefs.getString(KEY_THEME, null), d.theme),
         )
@@ -78,7 +80,8 @@ class SettingsStore private constructor(context: Context) {
             .putString(KEY_PROFILE, s.export.colorProfile.name)
             .putBoolean(KEY_METADATA, s.export.keepMetadata)
             .putStringSet(KEY_DROPPED, s.export.dropped.map { it.name }.toSet())
-            .putBoolean(KEY_ULTRA_HDR, s.export.ultraHdr)
+            // All of the export defaults, IPTC, sharpening and signature included; the keys above stay for older versions.
+            .putString(KEY_EXPORT_JSON, ExportPresets.json.encodeToString(ExportOptions.serializer(), s.export))
             .putString(KEY_THEME, s.theme.name)
             .apply()
     }
@@ -94,8 +97,8 @@ class SettingsStore private constructor(context: Context) {
         private const val KEY_PROFILE = "export_color_profile"
         private const val KEY_METADATA = "export_keep_metadata"
         private const val KEY_DROPPED = "export_dropped_metadata"
-        private const val KEY_ULTRA_HDR = "export_ultra_hdr"
         private const val KEY_THEME = "theme"
+        private const val KEY_EXPORT_JSON = "export_options"
 
         @Volatile private var instance: SettingsStore? = null
 
