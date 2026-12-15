@@ -217,6 +217,7 @@
     <string name="metadata_settings">Shot settings</string>
     <string name="metadata_author">Author</string>
     <string name="metadata_location">Location</string>
+    <string name="metadata_rating">Rating and label</string>
     <string name="metadata_taken">Taken</string>
     <string name="metadata_camera_model">Model</string>
     <string name="metadata_lens">Lens</string>
@@ -696,6 +697,32 @@
     <string name="hdr_failed">Could not merge the photos</string>
     <string name="guide_hdr_title">Merge HDR</string>
     <string name="guide_hdr_body">For scenes too contrasty for one shot, such as a window from inside or a sunset, take the same photo darker and brighter (exposure bracketing, often called AEB or HDR in the camera), then tap {icon} on the home screen and pick the shots. Photograin lines them up, keeps the best exposed part of each and opens the result in the editor. JPEG and RAW shots both work.</string>
+    <string name="home_panorama">Merge panorama</string>
+    <string name="pano_title">Panorama (%1$d)</string>
+    <string name="pano_hint">Shots taken by turning on the spot, each overlapping the next by about a third, become one wide photo. One row or several, up to a full circle.</string>
+    <string name="pano_preview">Panorama preview</string>
+    <string name="pano_spherical">Spherical</string>
+    <string name="pano_cylindrical">Cylindrical</string>
+    <string name="pano_perspective">Perspective</string>
+    <string name="pano_spherical_body">Fits the widest views, up to a full circle and several rows; straight lines may bend.</string>
+    <string name="pano_cylindrical_body">Keeps vertical lines straight: best for one row of shots, such as a landscape or a skyline.</string>
+    <string name="pano_perspective_body">Keeps every straight line straight, like one big photo: good for buildings and interiors; the edges stretch, and views wider than about 150 degrees do not fit.</string>
+    <string name="pano_crop">Crop automatically</string>
+    <string name="pano_crop_body">Cuts the uneven edges to the largest rectangle the shots cover. Off, the gaps are filled with the nearby colors.</string>
+    <string name="pano_stitch">Merge</string>
+    <string name="pano_size">%1$d shots, %2$.1f MP, saved as JPEG and opened in the editor</string>
+    <string name="pano_size_reduced">%1$d shots, %2$.1f MP: smaller than full size because memory is short. Closing other apps allows more.</string>
+    <string name="pano_left_out">%1$d shots overlap none of the others and are left out.</string>
+    <string name="pano_stage_align">Finding where the shots overlap…</string>
+    <string name="pano_stage_blend">Blending…</string>
+    <string name="pano_too_few">Pick at least %1$d overlapping shots.</string>
+    <string name="pano_too_many">Pick at most %1$d shots.</string>
+    <string name="pano_different_shapes">These photos have different shapes (portrait and landscape, or cropped): pick shots taken one after another with the same camera.</string>
+    <string name="pano_no_overlap">The shots do not overlap enough to be joined. Take them turning on the spot, each overlapping the next by about a third.</string>
+    <string name="pano_out_of_memory">Not enough memory for these shots. Try fewer shots or close other apps.</string>
+    <string name="pano_failed">Could not merge the shots</string>
+    <string name="guide_pano_title">Merge panorama</string>
+    <string name="guide_pano_body">For views too wide for one shot, take several photos turning on the spot (not walking), each overlapping the next by about a third, then tap {icon} on the home screen, Merge panorama, and pick them. Photograin finds where they overlap, evens out their exposure and blends the seams. Choose Spherical for very wide views or several rows, Cylindrical for one row, Perspective to keep straight lines straight. Everything happens on the phone.</string>
     <!-- Point Color -->
     <string name="panel_point_color">Point color</string>
     <string name="point_color_pick">Pick color</string>
@@ -731,6 +758,19 @@
     <string name="photo_flag">Flag</string>
     <string name="photo_flag_pick">Picked</string>
     <string name="photo_flag_reject">Rejected</string>
+    <string name="photo_label">Color label</string>
+    <string name="photo_label_none">No label</string>
+    <string name="photo_label_red">Red</string>
+    <string name="photo_label_yellow">Yellow</string>
+    <string name="photo_label_green">Green</string>
+    <string name="photo_label_blue">Blue</string>
+    <string name="photo_label_purple">Purple</string>
+    <string name="library_label_all">All labels</string>
+    <string name="library_label_none">No label</string>
+    <plurals name="library_label_count">
+        <item quantity="one">%d label</item>
+        <item quantity="other">%d labels</item>
+    </plurals>
     <string name="library_flag_all">All flags</string>
     <string name="library_flag_picked">Picked</string>
     <string name="library_flag_unflagged">Unflagged</string>
@@ -923,6 +963,24 @@
     <string name="msg_preset_mask_added">Mask added: fine-tune it in Retouch</string>
     <string name="mask_save_preset">Save as adaptive preset</string>
     <string name="mask_save_preset_hint">Only AI masks (subject, sky, people, landscape) and tone or color ranges adapt to other photos; brush strokes are not kept.</string>
+    <!-- HDR editing and Ultra HDR export -->
+    <string name="hdr_edit_title">HDR</string>
+    <string name="hdr_edit_preview">Show in HDR</string>
+    <string name="hdr_edit_hint_off">Edit in HDR: light pushed above white is kept instead of clipping, and the photo is saved as Ultra HDR.</string>
+    <string name="hdr_edit_hint_preview">Exposure, highlights, whites and masks now reach above white. The photo is shown in HDR a moment after you stop moving a slider. With Clipping in the histogram, yellow to orange marks the HDR range and red its limit.</string>
+    <string name="hdr_edit_hint_sdr_preview">You are seeing the SDR version, the one shown on screens without HDR.</string>
+    <string name="hdr_edit_hint_sdr_screen">This screen cannot show HDR, so you see the SDR version. The Ultra HDR file keeps the HDR light for screens that can show it.</string>
+    <string name="hdr_edit_hint_old_android">HDR preview and Ultra HDR saving need Android 14. Here you see and save the SDR version, with highlights that roll off instead of clipping.</string>
+    <string name="param_hdr_headroom">HDR range</string>
+    <string name="param_hdr_highlights">HDR highlights</string>
+    <string name="help_param_hdr_headroom">How far above SDR white the photo may go, in stops. Phones with HDR screens show about 1 to 3 stops; more is kept for brighter screens.</string>
+    <string name="help_param_hdr_highlights">Lifts the brightest parts of the photo into the HDR range: skies, lights, reflections. Useful for photos that have no light above white of their own.</string>
+    <string name="export_ultra_hdr">Ultra HDR</string>
+    <string name="export_ultra_hdr_hint">JPEG with a gain map: it looks as before on ordinary screens and brighter on HDR ones.</string>
+    <string name="export_ultra_hdr_off">The photo is saved in SDR only.</string>
+    <string name="export_ultra_hdr_unsupported">Saving Ultra HDR needs Android 14: the SDR version is saved.</string>
+    <string name="export_ultra_hdr_adobe">Ultra HDR works in sRGB and Display P3: in Adobe RGB the SDR version is saved.</string>
+    <string name="export_ultra_hdr_jpeg_only">Photos edited in HDR are saved in HDR only as JPEG (Ultra HDR); this format gets the SDR version.</string>
     <!-- Map tab -->
     <string name="home_tab_map">Map</string>
     <string name="map_access_photos">Allow access to your photos to see where they were taken.</string>

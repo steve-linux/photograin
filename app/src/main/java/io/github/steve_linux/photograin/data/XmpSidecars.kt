@@ -34,13 +34,14 @@ object XmpSidecars {
         return XmpSidecar.read(bytes.decodeToString())
     }
 
-    /** Saves the rating, rejection and keywords Photograin keeps for [photo] to the sidecar at [target]. */
+    /** Saves the rating, rejection, color label and keywords Photograin keeps for [photo] to the sidecar at [target]. */
     fun write(context: Context, photo: Uri, target: Uri) {
         val prefs = Preferences(context)
         val sidecar = XmpSidecar(
             rating = prefs.rating(photo),
             rejected = prefs.flag(photo) == PhotoLibraryQuery.Flag.REJECT,
             keywords = CatalogStore.get(context).keywords(photo),
+            label = prefs.label(photo),
         )
         context.contentResolver.openOutputStream(target, "wt")?.use { it.write(sidecar.write().encodeToByteArray()) }
             ?: throw IOException("Cannot write $target")

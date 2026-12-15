@@ -17,9 +17,12 @@ object IptcWriter {
     /** Largest XMP packet a single JPEG segment holds. */
     private const val MAX_JPEG_XMP = 65502 - 29
 
-    /** An XMP packet with the non-empty fields of [info]; null when there is nothing to write. */
-    fun xmp(info: IptcInfo): String? {
-        if (info.isEmpty) return null
+    /**
+     * An XMP packet with the non-empty fields of [info] and the photo's rating and color label
+     * ([marks]); null when there is nothing to write.
+     */
+    fun xmp(info: IptcInfo, marks: XmpRating? = null): String? {
+        if (info.isEmpty && marks == null) return null
         val sb = StringBuilder()
         sb.append("<?xpacket begin=\"\uFEFF\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n")
         sb.append("<x:xmpmeta xmlns:x=\"adobe:ns:meta/\" x:xmptk=\"Photograin\">\n")
@@ -28,6 +31,7 @@ object IptcWriter {
         sb.append("    xmlns:dc=\"http://purl.org/dc/elements/1.1/\"\n")
         sb.append("    xmlns:photoshop=\"http://ns.adobe.com/photoshop/1.0/\"\n")
         sb.append("    xmlns:xmpRights=\"http://ns.adobe.com/xap/1.0/rights/\"")
+        if (marks != null) sb.append("\n    xmlns:xmp=\"").append(XmpRating.NAMESPACE).append('"').append(marks.attributes("    "))
         if (info.copyright.isNotBlank()) sb.append("\n    xmpRights:Marked=\"True\"")
         if (info.title.isNotBlank()) sb.append("\n    photoshop:Headline=\"").append(escape(info.title)).append('"')
         sb.append(">\n")
@@ -95,8 +99,8 @@ object IptcWriter {
     }
 
     /** [jpeg] with XMP and IPTC-IIM segments for [info] after its leading APP segments. */
-    fun intoJpeg(jpeg: ByteArray, info: IptcInfo): ByteArray {
-        val xmp = xmp(info)?.toByteArray(Charsets.UTF_8)?.takeIf { it.size <= MAX_JPEG_XMP }
+    fun intoJpeg(jpeg: ByteArray, info: IptcInfo, marks: XmpRating? = null): ByteArray {
+        val xmp = xmp(info, marks)?.toByteArray(Charsets.UTF_8)?.takeIf { it.size <= MAX_JPEG_XMP }
         val iim = iim(info)
         if (xmp == null && iim == null) return jpeg
         require(jpeg.size >= 4 && jpeg[0] == 0xFF.toByte() && jpeg[1] == 0xD8.toByte()) { "Not a JPEG" }
@@ -125,8 +129,8 @@ object IptcWriter {
     }
 
     /** [png] with an iTXt chunk holding the XMP packet for [info], before its image data. */
-    fun intoPng(png: ByteArray, info: IptcInfo): ByteArray {
-        val xmp = xmp(info) ?: return png
+    fun intoPng(png: ByteArray, info: IptcInfo, marks: XmpRating? = null): ByteArray {
+        val xmp = xmp(info, marks) ?: return png
         val data = ByteArrayOutputStream().apply {
             write("XML:com.adobe.xmp".toByteArray(Charsets.ISO_8859_1))
             // Null separator, uncompressed, compression method, empty language and translated keyword.
@@ -156,8 +160,8 @@ object IptcWriter {
      * [webp] with an "XMP " chunk for [info]. Only the extended (VP8X) layout can carry metadata;
      * ExifInterface writes that layout whenever it stores EXIF, so a plain file is left unchanged.
      */
-    fun intoWebp(webp: ByteArray, info: IptcInfo): ByteArray {
-        val xmp = xmp(info)?.toByteArray(Charsets.UTF_8) ?: return webp
+    fun intoWebp(webp: ByteArray, info: IptcInfo, marks: XmpRating? = null): ByteArray {
+        val xmp = xmp(info, marks)?.toByteArray(Charsets.UTF_8) ?: return webp
         if (webp.size < 30 || String(webp, 0, 4, Charsets.ISO_8859_1) != "RIFF" ||
             String(webp, 8, 4, Charsets.ISO_8859_1) != "WEBP" || String(webp, 12, 4, Charsets.ISO_8859_1) != "VP8X"
         ) {

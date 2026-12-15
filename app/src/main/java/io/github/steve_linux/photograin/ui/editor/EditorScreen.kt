@@ -147,6 +147,8 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
     var hslControl by rememberSaveable { mutableStateOf(HslControl.SATURATION) }
     var histogramOpen by rememberSaveable { mutableStateOf(false) }
     var showClipping by rememberSaveable { mutableStateOf(false) }
+    // Off shows the SDR version of an HDR edit on an HDR screen, as Lightroom's "Preview for SDR display".
+    var hdrPreview by rememberSaveable { mutableStateOf(true) }
     // The small histogram over the photo, in every tool; a two-finger tap on the photo shows or hides it.
     var histogramOverlay by rememberSaveable { mutableStateOf(false) }
     // The vectorscope beside the histogram, in the Light panel and over the photo.
@@ -398,6 +400,7 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                         onHistogram = receiveHistogram.takeIf { diagnostics || histogramOverlay || clippingPeek },
                         showClipping = clippingPeek || ((diagnostics || histogramOverlay) && showClipping),
                         onTap = { fullPhoto = !fullPhoto }.takeIf { tapShowsPhoto },
+                        hdrPreview = hdrPreview,
                     )
                     if (overlayOnPhoto) {
                         histogram.value?.let { h ->
@@ -779,6 +782,18 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                             onChange = viewModel::setParam,
                             onChangeFinished = viewModel::commit,
                             onReset = viewModel::resetParam,
+                            header = if (state.tool == ToolGroup.LIGHT) {
+                                {
+                                    HdrControls(
+                                        on = state.edit.adjustments.hdr,
+                                        onChange = viewModel::setHdr,
+                                        preview = hdrPreview,
+                                        onPreview = { hdrPreview = it },
+                                    )
+                                }
+                            } else {
+                                null
+                            },
                         )
                     }
                 }
@@ -881,6 +896,7 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
         ExportDialog(
             initial = lastExport ?: settings.export,
             sizeFor = viewModel::exportSize,
+            hdr = state.edit.adjustments.hdr,
             onDismiss = { showExport = false },
             onExport = { options ->
                 showExport = false
