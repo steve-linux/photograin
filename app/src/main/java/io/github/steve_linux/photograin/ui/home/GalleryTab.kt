@@ -74,6 +74,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.steve_linux.photograin.R
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.BurstMode
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.PhotoAlbum
 import androidx.compose.material.icons.outlined.Search
@@ -86,6 +87,7 @@ import io.github.steve_linux.photograin.data.ContentIndexer
 import io.github.steve_linux.photograin.ui.catalog.AlbumPickerDialog
 import io.github.steve_linux.photograin.ui.catalog.KeywordsDialog
 import io.github.steve_linux.photograin.ui.catalog.rememberContentTerms
+import io.github.steve_linux.photograin.ui.culling.CullingScreen
 import io.github.steve_linux.photograin.data.DevicePhotos
 import io.github.steve_linux.photograin.data.GallerySearch
 import io.github.steve_linux.photograin.data.FaceStore
@@ -201,6 +203,21 @@ internal fun GalleryTab(
     val searchRunning = words.isNotEmpty() && (!current || searchProgress.running)
     val days = remember(searchProgress, album) { Gallery.days(searchProgress.found, album?.takeIf { it in albums }, ZoneId.systemDefault()) }
     var dialog by remember { mutableStateOf<GalleryDialog?>(null) }
+    // The photos assisted culling looks at: the selected ones, or those the Gallery shows.
+    var culling by remember { mutableStateOf<List<DevicePhoto>?>(null) }
+    culling?.let { list ->
+        CullingScreen(
+            photos = list,
+            onOpen = { uri ->
+                culling = null
+                onOpen(uri)
+            },
+            onDismiss = {
+                culling = null
+                refresh++
+            },
+        )
+    }
     val analyzing by ContentIndexer.progress.collectAsStateWithLifecycle()
     val canAnalyze = remember(analyzing) { ContentIndexer.isAvailable(context) }
     val today = remember { LocalDate.now() }
@@ -290,6 +307,14 @@ internal fun GalleryTab(
                     }) { Text(stringResource(R.string.gallery_analyze)) }
                 }
             }
+            IconButton(onClick = {
+                val chosen = selection.toSet()
+                val shown = days.flatMap { it.photos }
+                culling = (if (chosen.isEmpty()) shown else shown.filter { it.uri in chosen }).take(CULLING_MAX)
+                selection.clear()
+            }, enabled = days.isNotEmpty()) {
+                Icon(Icons.Outlined.BurstMode, stringResource(R.string.culling_title))
+            }
             if (!searching) {
                 IconButton(onClick = { searching = true }) { Icon(Icons.Outlined.Search, stringResource(R.string.gallery_search)) }
             }
@@ -369,6 +394,9 @@ internal fun GalleryTab(
 }
 
 private enum class GalleryDialog { ALBUM, KEYWORDS }
+
+/** Assisted culling looks at most at this many photos, the newest: a few minutes of measuring the first time. */
+private const val CULLING_MAX = 1500
 
 /** How long the typing has to pause before a search starts. */
 private const val SEARCH_PAUSE_MS = 150L
