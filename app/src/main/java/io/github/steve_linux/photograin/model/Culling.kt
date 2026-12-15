@@ -53,7 +53,7 @@ data class CullGroup(val verdicts: List<CullVerdict>, val duplicates: Boolean) {
  */
 object Culling {
     /** Bumped when the measures change, so older analyses are made again. */
-    const val VERSION = 1
+    const val VERSION = 2
 
     /** Side of the grayscale picture the perceptual hash is taken from. */
     const val HASH_SIDE = 32
@@ -75,8 +75,11 @@ object Culling {
     /** A photo this much less sharp than the sharpest of its group is called blurry. */
     const val BLURRY = 0.6f
 
-    /** Mean color channels further apart than this keep photos apart. */
-    const val COLOR_TOLERANCE = 0.12f
+    /**
+     * Mean chromaticities (each channel's share of the three) further apart than this keep
+     * photos apart. Shares, not levels: a copy one stop brighter or darker keeps its shares.
+     */
+    const val COLOR_TOLERANCE = 0.04f
 
     // ---- Measures ----
 
@@ -122,12 +125,13 @@ object Culling {
     /**
      * The perceptual hash of [gray] ([w] x [h]): the 8 x 8 lowest frequencies of the discrete
      * cosine transform of a 32 x 32 picture, each bit saying whether one is above their median.
-     * Robust to resizing, recompression and small exposure changes; a different framing or
-     * subject changes many bits.
+     * The small picture is first replaced by the ranks of its values, so any change of
+     * exposure, contrast or tone curve that keeps darker parts darker leaves the hash as it was.
+     * Robust to resizing and recompression too; a different framing or subject changes many bits.
      */
     fun perceptualHash(gray: FloatArray, w: Int, h: Int): Long {
         val n = HASH_SIDE
-        val small = shrink(gray, w, h, n)
+        val small = ranks(shrink(gray, w, h, n))
         val k = 8
         // Separable DCT-II: rows, then columns, only the first k frequencies of each.
         val basis = Array(k) { u -> FloatArray(n) { x -> cos((2 * x + 1) * u * PI / (2 * n)).toFloat() } }
@@ -148,6 +152,22 @@ object Culling {
         var hash = 0L
         for (i in 0 until k * k) if (coefficients[i] > median) hash = hash or (1L shl i)
         return hash
+    }
+
+    /** Each of [values] replaced by its rank, 0..1; equal values (clipped areas) share their mean rank. */
+    fun ranks(values: FloatArray): FloatArray {
+        val order = values.indices.sortedBy { values[it] }
+        val out = FloatArray(values.size)
+        val last = (values.size - 1).coerceAtLeast(1).toFloat()
+        var i = 0
+        while (i < order.size) {
+            var j = i
+            while (j + 1 < order.size && values[order[j + 1]] == values[order[i]]) j++
+            val rank = (i + j) / 2f / last
+            for (k in i..j) out[order[k]] = rank
+            i = j + 1
+        }
+        return out
     }
 
     fun distance(a: Long, b: Long): Int = java.lang.Long.bitCount(a xor b)
@@ -244,8 +264,18 @@ object Culling {
 
     // ---- Grouping and ranking ----
 
-    private fun colorClose(a: ShotAnalysis, b: ShotAnalysis): Boolean =
-        a.color.size == b.color.size && a.color.indices.all { abs(a.color[it] - b.color[it]) <= COLOR_TOLERANCE }
+    /** Each channel's share of [color]; null when the photo is too dark to tell its color. */
+    fun chromaticity(color: List<Float>): List<Float>? {
+        val sum = color.sum()
+        return if (sum < 0.03f) null else color.map { it / sum }
+    }
+
+    fun colorClose(a: ShotAnalysis, b: ShotAnalysis): Boolean {
+        if (a.color.size != b.color.size) return false
+        val ca = chromaticity(a.color) ?: return true
+        val cb = chromaticity(b.color) ?: return true
+        return ca.indices.all { abs(ca[it] - cb[it]) <= COLOR_TOLERANCE }
+    }
 
     /**
      * The groups of [shots] that look alike, each ranked, newest group first. Copies are found

@@ -9,6 +9,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.pow
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 class CullingTest {
@@ -59,6 +61,77 @@ class CullingTest {
         assertTrue(Culling.distance(hash, shifted) <= 10)
         assertTrue(Culling.distance(hash, softer) <= 6)
         assertTrue(Culling.distance(hash, other) > 18)
+    }
+
+    /** A colored photo: a warm subject on a blue sky gradient with some texture, as ARGB. */
+    private fun colorPhoto(w: Int, h: Int, seed: Int) = IntArray(w * h) { i ->
+        val x = i % w
+        val y = i / w
+        val cx = 80 + 50 * seed
+        val cy = 60 + 25 * seed
+        val inSubject = (x - cx) * (x - cx) + (y - cy) * (y - cy) < 45 * 45
+        val sky = 200f - 0.5f * y + 20f * sin(x / 39f) + 10f * sin(y / 11f + x / 13f)
+        val r = (if (inSubject) 150f else sky * 0.6f).coerceIn(0f, 255f).toInt()
+        val g = (if (inSubject) 90f else sky * 0.8f).coerceIn(0f, 255f).toInt()
+        val b = (if (inSubject) 60f else sky).coerceIn(0f, 255f).toInt()
+        (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+    }
+
+    /** [pixels] made [stops] brighter (or darker) in linear light, then clipped, as a camera or editor would. */
+    private fun exposed(pixels: IntArray, stops: Float): IntArray {
+        val gain = 2f.pow(stops)
+        fun linear(v: Int) = (v / 255f).let { if (it <= 0.04045f) it / 12.92f else ((it + 0.055f) / 1.055f).pow(2.4f) }
+        fun encoded(l: Float): Int {
+            val c = l.coerceIn(0f, 1f)
+            val v = if (c <= 0.0031308f) c * 12.92f else 1.055f * c.pow(1 / 2.4f) - 0.055f
+            return (v * 255f).roundToInt().coerceIn(0, 255)
+        }
+        return IntArray(pixels.size) {
+            val c = pixels[it]
+            (0xFF shl 24) or (encoded(linear(c shr 16 and 0xFF) * gain) shl 16) or
+                (encoded(linear(c shr 8 and 0xFF) * gain) shl 8) or encoded(linear(c and 0xFF) * gain)
+        }
+    }
+
+    private fun analysisOf(pixels: IntArray, w: Int, h: Int): ShotAnalysis {
+        val gray = Culling.luma(pixels)
+        return ShotAnalysis(Culling.perceptualHash(gray, w, h), Culling.meanColor(pixels), Culling.sharpness(gray, w, h), clipped = Culling.clipped(gray))
+    }
+
+    @Test
+    fun brighterAndDarkerCopiesAreStillDuplicates() {
+        val w = 320
+        val h = 240
+        val original = colorPhoto(w, h, 1)
+        // Taken days apart, so only the duplicate test can join them.
+        val day = 86_400_000L
+        val shots = listOf(-1f, 0f, 1f, 1.5f).mapIndexed { i, stops ->
+            Shot("copy$stops", i * day, analysisOf(if (stops == 0f) original else exposed(original, stops), w, h))
+        } + Shot("other", 0, analysisOf(colorPhoto(w, h, 3), w, h))
+        for (strictness in Culling.Strictness.entries) {
+            val groups = Culling.groups(shots, strictness)
+            assertEquals(strictness.name, 1, groups.size)
+            assertEquals(strictness.name, 4, groups[0].verdicts.size)
+            assertTrue(strictness.name, groups[0].duplicates)
+        }
+    }
+
+    @Test
+    fun colorSharesIgnoreBrightnessButNotHue() {
+        fun a(color: List<Float>) = ShotAnalysis(0, color, 1f)
+        assertTrue(Culling.colorClose(a(listOf(0.35f, 0.44f, 0.53f)), a(listOf(0.49f, 0.60f, 0.72f))))
+        assertFalse(Culling.colorClose(a(listOf(0.35f, 0.44f, 0.53f)), a(listOf(0.6f, 0.4f, 0.25f))))
+        // Too dark to tell a color: left to the hash.
+        assertTrue(Culling.colorClose(a(listOf(0.005f, 0.004f, 0.001f)), a(listOf(0.3f, 0.5f, 0.2f))))
+    }
+
+    @Test
+    fun ranksShareTiesAndKeepOrder() {
+        val r = Culling.ranks(floatArrayOf(10f, 255f, 255f, 0f))
+        assertEquals(1f / 3, r[0], 1e-6f)
+        assertEquals(r[1], r[2], 0f)
+        assertEquals(0f, r[3], 0f)
+        assertTrue(r[1] > r[0])
     }
 
     @Test

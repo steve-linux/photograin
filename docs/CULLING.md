@@ -15,8 +15,10 @@ Ogni foto viene decodificata una volta a 1024 pixel di lato lungo; le misure son
 `culling.json` nella memoria dell'app, così le volte successive sono immediate.
 
 - **Somiglianza**: hash percettivo a 64 bit (DCT di un'immagine 32×32 in scala di grigi, le 8×8
-  frequenze più basse confrontate con la loro mediana) più il colore medio. Resiste a
-  ridimensionamento, ricompressione e piccole differenze di esposizione.
+  frequenze più basse confrontate con la loro mediana) più il colore medio. Prima della DCT ogni
+  valore dell'immagine 32×32 è sostituito dalla sua posizione in ordine di luminosità, quindi
+  l'hash non cambia schiarendo, scurendo o cambiando contrasto e curva tonale. Resiste anche a
+  ridimensionamento e ricompressione.
 - **Nitidezza**: varianza del laplaciano in una griglia 6×6, media delle tre celle migliori, dopo
   una leggera sfocatura che non fa passare il rumore per dettaglio. Così un soggetto a fuoco su
   sfondo sfocato conta come nitido.
@@ -31,7 +33,9 @@ Ogni foto viene decodificata una volta a 1024 pixel di lato lungo; le misure son
 - **Doppioni**: hash che differiscono di pochi bit (3, 5 o 6 secondo il rigore), in qualunque
   momento siano state scattate.
 - **Simili**: hash entro 10, 14 o 18 bit e scattate a meno di 1, 3 o 15 minuti l'una dall'altra.
-- In entrambi i casi il colore medio non deve differire più del 12% per canale.
+- In entrambi i casi il colore medio deve essere simile, confrontando la quota di ogni canale sul
+  totale (differenza massima 0,04) e non i livelli: una copia più chiara o più scura di uno o due
+  stop resta nello stesso gruppo, una foto di colore diverso no.
 
 Il rigore si sceglie in alto: Rigorosa, Normale (predefinita), Ampia.
 
