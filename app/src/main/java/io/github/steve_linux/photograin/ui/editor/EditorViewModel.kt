@@ -2,6 +2,7 @@
 package io.github.steve_linux.photograin.ui.editor
 
 import android.app.Application
+import androidx.exifinterface.media.ExifInterface
 import android.graphics.Bitmap
 import android.graphics.Rect
 import android.net.Uri
@@ -91,6 +92,10 @@ import io.github.steve_linux.photograin.model.Placement
 import io.github.steve_linux.photograin.model.PhotoTraits
 import io.github.steve_linux.photograin.model.Preset
 import io.github.steve_linux.photograin.model.PresetAdvisor
+import io.github.steve_linux.photograin.model.Advice
+import io.github.steve_linux.photograin.model.AdviceKind
+import io.github.steve_linux.photograin.model.EditAdvisor
+import io.github.steve_linux.photograin.model.PhotoFacts
 import io.github.steve_linux.photograin.model.Suggestion
 import io.github.steve_linux.photograin.model.PxSize
 import io.github.steve_linux.photograin.model.Removal
@@ -181,6 +186,12 @@ data class EditorUiState(
     val suggestions: List<Suggestion>? = null,
     /** The photo is being looked at for the recommendations. */
     val analyzing: Boolean = false,
+    /** The assistant's panel is open: the photo is looked at for its advice too. */
+    val assistantOpen: Boolean = false,
+    /** What the assistant knows about the photo, once looked at; see [EditAdvisor]. */
+    val facts: PhotoFacts? = null,
+    /** Advice the user set aside for this photo. */
+    val dismissedAdvice: Set<AdviceKind> = emptySet(),
     /** The AI masks pack is installed: people and landscape masks work. */
     val masksPack: Boolean = false,
     /** The depth pack is installed: depth masks and the lens blur by depth work. */
@@ -788,6 +799,40 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         commit()
         _state.update { it.copy(message = Message.ADJUSTMENTS_PASTED) }
     }
+
+    // --- Assistant ---------------------------------------------------------------------------
+
+    fun setAssistantOpen(open: Boolean) = _state.update { it.copy(assistantOpen = open) }
+
+    /** Does what [advice] says, with the tool a user would pick for it. */
+    fun followAdvice(advice: Advice) {
+        val s = _state.value
+        if (s.image == null) return
+        when (advice.kind) {
+            AdviceKind.STRAIGHTEN -> autoStraighten()
+            AdviceKind.LENS -> setLensCorrection(true)
+            AdviceKind.BRIGHTEN, AdviceKind.DARKEN -> autoLight()
+            AdviceKind.WHITE_BALANCE -> autoWhiteBalance()
+            AdviceKind.SKY, AdviceKind.SUBJECT_LIGHT, AdviceKind.SUBJECT_POP -> {
+                val key = EditAdvisor.presetKey(advice.kind) ?: return
+                Preset.ALL_BUILT_IN[Preset.builtInId(key)]?.let(::applyPreset)
+            }
+            else -> {
+                if (EditAdvisor.apply(advice, s.edit) == null) return
+                updateLive { e -> EditAdvisor.apply(advice, e) ?: e }
+                commit()
+            }
+        }
+    }
+
+    fun dismissAdvice(kind: AdviceKind) = _state.update { it.copy(dismissedAdvice = it.dismissedAdvice + kind) }
+
+    /** The ISO the photo at [uri] was taken at, from its EXIF data. */
+    private fun readIso(uri: Uri): Int? = runCatching {
+        getApplication<Application>().contentResolver.openInputStream(uri)?.use { stream ->
+            ExifInterface(stream).getAttributeInt(ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY, 0).takeIf { it > 0 }
+        }
+    }.getOrNull()
 
     // --- Looks: presets and LUTs ---------------------------------------------------------------
 
@@ -1827,12 +1872,12 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
      */
     private fun watchSuggestions() {
         viewModelScope.launch {
-            _state.map { s -> s.image?.preview?.takeIf { s.tool == ToolGroup.LOOK } }
+            _state.map { s -> s.image?.preview?.takeIf { s.tool == ToolGroup.LOOK || s.assistantOpen } }
                 .distinctUntilChanged()
                 .collectLatest { preview ->
                     val s = _state.value
                     val image = s.image ?: return@collectLatest
-                    if (preview == null || (suggestionsFor === preview && s.suggestions != null)) return@collectLatest
+                    if (preview == null || (suggestionsFor === preview && s.suggestions != null && s.facts != null)) return@collectLatest
                     suggestionsFor = null
                     _state.update { it.copy(analyzing = true, suggestions = null) }
                     val known = s.subjects.sky?.takeIf { skyFor === preview }
@@ -1850,10 +1895,28 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                             }
                         }.onFailure { Log.w(TAG, "Cannot look at the photo for recommendations", it) }.getOrNull()
                     }
+                    val tilt = withContext(Dispatchers.Default) {
+                        runCatching {
+                            val (lum, w, h) = luminance(preview, 640)
+                            Horizon.straightenAngle(lum, w, h)
+                        }.getOrNull()
+                    }
+                    val iso = withContext(Dispatchers.IO) { readIso(image.uri) }
                     if (_state.value.image?.preview !== preview) return@collectLatest
                     suggestionsFor = preview
                     _state.update {
-                        it.copy(analyzing = false, suggestions = PresetAdvisor.suggest(traits ?: PhotoTraits(), it.masksPack))
+                        it.copy(
+                            analyzing = false,
+                            suggestions = PresetAdvisor.suggest(traits ?: PhotoTraits(), it.masksPack),
+                            facts = PhotoFacts(
+                                traits = traits ?: PhotoTraits(),
+                                tilt = tilt,
+                                iso = iso,
+                                lensProfile = image.lens != null,
+                                denoiseAvailable = it.denoiseAvailable,
+                                subjectAvailable = SubjectSegmenter.available,
+                            ),
+                        )
                     }
                 }
         }
