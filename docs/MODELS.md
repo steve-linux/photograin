@@ -238,15 +238,25 @@ sull'originale a piena risoluzione prima di ogni altra regolazione (`AiDenoiseSo
 - **Conversione**: [`tools/scunet/convert.sh`](../tools/scunet/convert.sh) con pnnx 20260526,
   torch 2.9.0, timm 1.0.30 ed einops (`pip install torch==2.9.0 pnnx==20260526 timm==1.0.30 einops`).
   [`export.py`](../tools/scunet/export.py) riscrive l'attenzione a finestre senza cambiarne il
-  risultato (differenza 0 rispetto all'originale): al più 4 dimensioni, come vuole ncnn, e la maschera
-  delle finestre spostate come due piccole costanti invece di una da decine di MB. Il modello lavora
+  risultato (al più 3·10⁻⁷ di differenza rispetto all'originale): al più 4 dimensioni, come vuole
+  ncnn, la maschera delle finestre spostate come due piccole costanti invece di una da decine di MB,
+  e l'attenzione come `F.scaled_dot_product_attention`, che pnnx traduce nel layer `SDPA` di ncnn.
+  `SDPA` gira sulla GPU con Vulkan; i due `MatMul` per blocco che sostituisce (56 in tutto) ncnn li
+  esegue solo sulla CPU, e ogni tassello faceva avanti e indietro tra GPU e CPU 28 volte. Il modello lavora
   su tasselli fissi di 256×256 pixel; `app/src/main/cpp/denoiser.cpp` li sovrappone di 48 pixel e
   li sfuma l'uno nell'altro, rispecchia i bordi delle immagini più piccole e aggiunge alla foto solo la
   differenza calcolata dal modello, così i valori oltre 0..1 dei RAW conservano il loro margine.
+- **Descrizione nell'app**: dal pacchetto l'app legge solo i pesi (`scunet.ncnn.bin`); la
+  descrizione del modello è `app/src/main/assets/models/scunet.ncnn.param`, che `convert.sh` copia lì.
+  Così la descrizione può cambiare senza un nuovo pacchetto: con l'attenzione in `SDPA` i pesi sono
+  rimasti identici byte per byte, e il pacchetto già pubblicato vale ancora.
 - **File prodotti**:
-  - `scunet.ncnn.param` SHA-256 `01a04357f869301821f40ecce385b4b3c768aeb75c6e682b3300e2f943617cba`
+  - `scunet.ncnn.param` (nell'app) SHA-256 `19be635b072ae07511eb486c42393eeb437d444b202e1b27c1ff1bb8a263db1c`
   - `scunet.ncnn.bin` SHA-256 `9a99eaadc01e70d52acb2748e78ab21c183847af0daafe3a692cb770ffcf0fa8`
-  - `photograin-denoise.zip` (39 MB) SHA-256 `9a791008cadfebc43798a99994d5212117d86dbc49f4b222c098e8be9fadad0d`
+  - `photograin-denoise.zip` pubblicato (39 MB) SHA-256 `9a791008cadfebc43798a99994d5212117d86dbc49f4b222c098e8be9fadad0d`,
+    con la prima descrizione (`01a04357…`, attenzione in `MatMul`) che l'app non usa più. Rigenerato
+    oggi contiene la descrizione nuova e ha SHA-256 `732ab225a38c451e5a0df1437ccfed4bc7ca54c6747a7b7b77340fb253a1e45c`:
+    non serve ripubblicarlo, e l'app riconosce solo quello pubblicato.
 
 Per rigenerarlo:
 
@@ -256,12 +266,14 @@ curl -LO https://github.com/cszn/KAIR/releases/download/v1.0/scunet_color_real_p
 sh convert.sh
 ```
 
-e caricare `photograin-denoise.zip` nella release `models-1`. La conversione è riproducibile: due
-esecuzioni danno lo stesso zip.
+La conversione è riproducibile: due esecuzioni danno gli stessi file. Se cambiano i pesi, caricare
+`photograin-denoise.zip` nella release `models-1` e aggiornare `ModelPack.DENOISE`.
 
 Verifiche sul PC:
 - su un tassello, ncnn sulla CPU in fp32 differisce da PyTorch di al più 0,4 livelli su 255 (media 0,1);
+  la descrizione con `SDPA` differisce da quella con `MatMul` di al più 0,02 livelli (media 0,000);
 - con Vulkan (lavapipe), attivazioni in fp16 e calcoli in fp32, come nell'app, di al più 0,2 livelli
+  (0,34 con `SDPA`, media 0,02)
   rispetto alla CPU; con anche i calcoli in fp16 lo scarto sale a 2,5 livelli, per questo restano in
   fp32. Le attivazioni non superano 125 in valore assoluto, quindi l'fp16 non va in overflow;
 - su una foto di 448×640 elaborata a tasselli da `denoiser.cpp`, il risultato differisce da quello
