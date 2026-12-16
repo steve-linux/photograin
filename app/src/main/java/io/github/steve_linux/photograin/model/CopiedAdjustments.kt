@@ -18,9 +18,10 @@ enum class AdjustmentGroup(private val tool: ToolGroup) {
             spec.set(result, spec.get(source))
         }
         return when (this) {
-            LIGHT -> sliders.copy(curves = source.curves)
+            LIGHT -> sliders.copy(curves = source.curves, hdr = source.hdr)
             COLOR -> sliders.copy(
                 hsl = source.hsl, colorGrade = source.colorGrade, monochrome = source.monochrome,
+                calibration = source.calibration,
                 pointColors = source.pointColors, rawWhiteBalance = source.rawWhiteBalance,
             )
             LOOK -> sliders.copy(look = source.look, profile = source.profile)

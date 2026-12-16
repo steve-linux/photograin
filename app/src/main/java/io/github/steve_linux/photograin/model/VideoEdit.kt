@@ -65,11 +65,11 @@ object VideoTrim {
 
 /** Which adjustments a video takes: the global ones that work frame by frame. */
 object VideoAdjustments {
-    /** Sliders shown in the video editor; the AI noise reduction works on single photos only. */
-    val parameterIds: Set<String> = Params.all.map { it.id }.toSet() - "aiDenoise"
+    /** Sliders shown in the video editor; the AI noise reduction and HDR work on single photos only. */
+    val parameterIds: Set<String> = Params.all.map { it.id }.toSet() - "aiDenoise" - Hdr.SLIDERS
 
     /** [adjustments] without what a video cannot use. */
-    fun sanitize(adjustments: Adjustments): Adjustments = adjustments.copy(aiDenoise = 0f)
+    fun sanitize(adjustments: Adjustments): Adjustments = adjustments.copy(aiDenoise = 0f, hdr = false)
 
     fun neutral(adjustments: Adjustments): Boolean = sanitize(adjustments).copy(look = Look()) == Adjustments() &&
         !adjustments.look.isActive

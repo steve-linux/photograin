@@ -6,11 +6,13 @@ import android.opengl.GLES30
 import io.github.steve_linux.photograin.math.Homography
 import io.github.steve_linux.photograin.model.Adjustments
 import io.github.steve_linux.photograin.model.Background
+import io.github.steve_linux.photograin.model.Calibration
 import io.github.steve_linux.photograin.model.CompoundRaster
 import io.github.steve_linux.photograin.model.BrushRaster
 import io.github.steve_linux.photograin.model.ColorProfile
 import io.github.steve_linux.photograin.model.CubeLut
 import io.github.steve_linux.photograin.model.Curves
+import io.github.steve_linux.photograin.model.Hdr
 import io.github.steve_linux.photograin.model.Defringe
 import io.github.steve_linux.photograin.model.LensMapping
 import io.github.steve_linux.photograin.model.LocalAdjustment
@@ -241,6 +243,7 @@ internal class Pipeline {
      * @param defringe manual fringe removal: amounts and hue ranges for purple and green.
      * @param showPointColor index in [Adjustments.pointColors] whose range is shown, or -1.
      * @param backdrop the picture behind the cutout (sRGB), for a [Background.IMAGE] cutout.
+     * @param gainMap writes the HDR gain map of the edit instead of its picture (see [Hdr]).
      */
     fun renderColor(
         adjustments: Adjustments,
@@ -270,6 +273,7 @@ internal class Pipeline {
         backdrop: Bitmap? = null,
         rawColor: RawColor? = null,
         profileLut: CubeLut? = null,
+        gainMap: Boolean = false,
     ) {
         val geoTarget = checkNotNull(geo) { "renderIntermediate() must run first" }
         val blurred = checkNotNull(blurB)
@@ -288,6 +292,14 @@ internal class Pipeline {
         val rawWb = rawColor?.takeIf { working == it.developedIn }?.correction(adjustments.rawWhiteBalance)
         p.int("uRawWbOn", if (rawWb != null) 1 else 0)
         if (rawWb != null) p.mat3("uRawWb", Mat3.toGl(rawWb))
+        val calibration = adjustments.calibration
+        p.int("uCalibOn", if (calibration.primariesNeutral) 0 else 1)
+        if (!calibration.primariesNeutral) p.mat3("uCalib", Mat3.toGl(calibration.matrix(working.luma)))
+        p.int("uShadowTintOn", if (calibration.shadowTint == 0f) 0 else 1)
+        if (calibration.shadowTint != 0f) {
+            val g = Calibration.shadowTintGains(calibration.shadowTint, working.luma)
+            p.vec3("uShadowTint", g[0], g[1], g[2])
+        }
         // An imported profile comes from the caller's library; built-in ones are baked here.
         val profile = adjustments.profile
         val profileTable = if (!profile.isActive) null else if (profile.lutId != null) profileLut else Profiles.lut(profile.id)
@@ -449,6 +461,10 @@ internal class Pipeline {
         p.int("uHistogramSample", if (histogramSample) 1 else 0)
         p.int("uShowClipping", if (showClipping) 1 else 0)
         p.vec3("uBg", background[0], background[1], background[2])
+        p.int("uHdrOn", if (adjustments.hdr) 1 else 0)
+        p.float("uHdrHeadroom", adjustments.hdrHeadroom.coerceIn(Hdr.MIN_HEADROOM, Hdr.MAX_HEADROOM))
+        p.float("uHdrLift", adjustments.hdrHighlights.coerceIn(0f, 1f))
+        p.int("uHdrOut", if (gainMap) 1 else 0)
         drawQuad(p, clipRect, geoUvRect)
     }
 

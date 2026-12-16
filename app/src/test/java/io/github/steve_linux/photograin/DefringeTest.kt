@@ -78,4 +78,10 @@ class DefringeTest {
         val edit = EditState(defringe = Defringe(greenAmount = 0.25f, greenHueLow = 90f, greenHueHigh = 140f))
         assertEquals(edit, EditState.fromJson(edit.toJson()))
     }
+
+    @Test fun defaultRangesCoverTheUsualFringeHues() {
+        val d = Defringe()
+        for (hue in listOf(85f, 100f, 120f, 140f, 155f)) assertTrue("green $hue", hue in d.greenHueLow..d.greenHueHigh)
+        for (hue in listOf(260f, 280f, 300f, 315f)) assertTrue("purple $hue", hue in d.purpleHueLow..d.purpleHueHigh)
+    }
 }

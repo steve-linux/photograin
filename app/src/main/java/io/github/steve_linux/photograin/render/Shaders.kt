@@ -200,6 +200,13 @@ uniform vec3 uWb;
 // RAW white balance: linear working space to itself, as if developed with other multipliers.
 uniform bool uRawWbOn;
 uniform mat3 uRawWb;
+// Calibration: primaries' hue and saturation (linear matrix) and the green-magenta shadow tint
+// (linear gains at full strength in the shadows).
+uniform bool uCalibOn;
+// Where each primary goes (columns), weighted by how far that channel stands above the others.
+uniform mat3 uCalib;
+uniform bool uShadowTintOn;
+uniform vec3 uShadowTint;
 // Profile: a 3D table applied before the tone controls, blended by uProfileAmount (0..2).
 uniform highp sampler3D uProfileLut;
 uniform bool uProfileOn;
@@ -330,6 +337,13 @@ uniform float uComposite;
 uniform bool uHistogramSample;
 uniform bool uShowClipping;
 uniform vec3 uBg;
+// HDR editing (see model/Hdr.kt): light above SDR white is kept, up to uHdrHeadroom stops, as a
+// gain over the SDR picture; uHdrLift lifts the brightest SDR areas into that range.
+uniform bool uHdrOn;
+uniform float uHdrHeadroom;
+uniform float uHdrLift;
+// 0 writes the SDR picture; 1 writes the gain map instead: stops of gain / uHdrHeadroom, in gray.
+uniform int uHdrOut;
 
 in vec2 vCoord;
 out vec4 oColor;
@@ -407,17 +421,23 @@ float mixMonochrome(float gray, vec3 source) {
     return mix(gray, step(0.0, amount), abs(amount));
 }
 
+// Share of band i in a hue: 1 at the band's own hue, easing to 0 at its neighbours' hues, so the
+// shares of the two bands around any hue add up to 1. With bandWeight a sky blue halfway between
+// Aqua and Blue (about 210 degrees) got only 11% of each band, and both at -100 barely moved it.
+float hslBandWeight(float hue, int i) {
+    float before = BAND_HUE[(i + 7) % 8];
+    float after = BAND_HUE[(i + 1) % 8];
+    float d = mod(hue - BAND_HUE[i] + 180.0, 360.0) - 180.0;
+    float span = d < 0.0 ? mod(BAND_HUE[i] - before + 360.0, 360.0) : mod(after - BAND_HUE[i] + 360.0, 360.0);
+    float w = clamp(1.0 - abs(d) / span, 0.0, 1.0);
+    return w * w * (3.0 - 2.0 * w);
+}
+
 vec3 applyHsl(vec3 v) {
     vec3 hsv = rgbToHsv(v);
     float h = hsv.x * 360.0;
     vec3 acc = vec3(0.0);
-    float wsum = 0.0;
-    for (int i = 0; i < 8; i++) {
-        float w = bandWeight(h, i);
-        acc += w * uHsl[i];
-        wsum += w;
-    }
-    acc /= max(wsum, 1.0);
+    for (int i = 0; i < 8; i++) acc += hslBandWeight(h, i) * uHsl[i];
     hsv.x = fract(hsv.x + acc.x * 30.0 / 360.0 + 1.0);
     hsv.y = clamp(hsv.y * (1.0 + acc.y), 0.0, 1.0);
     // Luminance only moves colored pixels; grays have no hue to belong to.
@@ -575,6 +595,23 @@ vec3 removeMoire(vec3 s, float amount) {
         }
     }
     return clamp(ls + mix(s - ls, acc / total, amount), 0.0, 1.0);
+}
+
+// Stops of gain from the SDR picture to the HDR one at this pixel, set by process().
+float gHdrStops = 0.0;
+
+// Same as Hdr.shoulder: unchanged up to the knee, then rolls off into 1 instead of clipping.
+vec3 hdrShoulder(vec3 x) {
+    const float KNEE = 0.9;
+    vec3 rolled = KNEE + (1.0 - KNEE) * tanh((x - KNEE) / (1.0 - KNEE));
+    return mix(x, rolled, step(KNEE, x));
+}
+
+// Same as Hdr.stops.
+float hdrStops(float hdrLinear, float sdrLinear, float encodedLuma) {
+    float kept = max(0.0, log2(max(hdrLinear, 1e-5) / max(sdrLinear, 1e-5)));
+    float bright = smoothstep(0.55, 1.0, encodedLuma);
+    return clamp(kept + uHdrLift * uHdrHeadroom * bright * bright, 0.0, uHdrHeadroom);
 }
 
 // Same as ShaderParams.whiteBalanceGains.
@@ -809,6 +846,13 @@ vec3 defringe(vec3 s) {
     return mix(s, vec3(l), fringe);
 }
 
+// Calibration: only colors where a channel stands above the mean of the other two move with
+// that primary, so a red primary shift leaves blues alone and grays stay gray.
+vec3 calibrate(vec3 c) {
+    vec3 w = max(c - 0.5 * (c.gbr + c.brg), 0.0);
+    return max(c + uCalib * w, 0.0);
+}
+
 vec3 process(vec3 s, vec2 pos) {
     vec3 source = s;
     if (uDefringe) s = defringe(s);
@@ -867,6 +911,15 @@ vec3 process(vec3 s, vec2 pos) {
         bl = max(uRawWb * bl, 0.0);
     }
 
+    if (uCalibOn) {
+        c = calibrate(c);
+        bl = calibrate(bl);
+    }
+    if (uShadowTintOn) {
+        float shade = 1.0 - smoothstep(0.0, 0.5, toSrgb(vec3(dot(c, LUMA))).x);
+        c *= mix(vec3(1.0), uShadowTint, shade);
+    }
+
     float gain = exp2(uExposure + la.x);
     vec3 wb = uMaskCount > 0 ? uWb * wbGains(lb.x, lb.y) : uWb;
     c *= wb * gain;
@@ -900,7 +953,15 @@ vec3 process(vec3 s, vec2 pos) {
 
     float bp = -(uBlacks + lc.y) * 0.15;
     float wp = 1.0 - (uWhites + lc.x) * 0.2;
-    v = clamp((v - bp) / (wp - bp), 0.0, 1.0);
+    v = (v - bp) / (wp - bp);
+    if (uHdrOn) {
+        // What was pushed past white is kept as gain; the SDR picture rolls it off smoothly.
+        vec3 over = max(v, 0.0);
+        float hdrY = dot(toLinear(over), LUMA);
+        v = hdrShoulder(over);
+        gHdrStops = hdrStops(hdrY, dot(toLinear(v), LUMA), dot(v, LUMA));
+    }
+    v = clamp(v, 0.0, 1.0);
 
     if (uProfileOn) {
         vec3 pv = v;
@@ -1029,6 +1090,12 @@ void main() {
         rgb = mix(uCutoutFill.rgb, rgb, keep);
         keep = 1.0;
     }
+    if (uHdrOut == 1) {
+        // The gain map: only the edited photo gets brighter, never the original or what a cutout removes.
+        float gain = uHdrOn && !original ? gHdrStops / uHdrHeadroom * keep * src.a : 0.0;
+        oColor = vec4(vec3(gain), 1.0);
+        return;
+    }
     if (uShowMask >= 0) rgb = mix(rgb, vec3(1.0, 0.1, 0.1), 0.6 * maskWeight(uShowMask, pos, src.rgb));
     if (uOutConvert > 0.5) rgb = toOutput(rgb);
     if (uHistogramSample) {
@@ -1041,6 +1108,12 @@ void main() {
             float peak = max(rgb.r, max(rgb.g, rgb.b));
             // Match the end bins of an 8-bit RGB histogram.
             if (peak <= 0.5 / 255.0) rgb = vec3(0.15, 0.40, 1.0);
+            else if (uHdrOn) {
+                // HDR range: white is no longer the limit. Yellow to orange shows how far above SDR
+                // a pixel goes; red marks what reaches the end of the headroom.
+                if (gHdrStops >= uHdrHeadroom - 0.01) rgb = vec3(1.0, 0.13, 0.13);
+                else if (gHdrStops > 0.05) rgb = mix(rgb, mix(vec3(1.0, 0.92, 0.2), vec3(1.0, 0.5, 0.1), gHdrStops / uHdrHeadroom), 0.65);
+            }
             else if (peak >= 254.5 / 255.0) rgb = vec3(1.0, 0.13, 0.13);
         }
         // A transparent background shows as a checkerboard on screen.

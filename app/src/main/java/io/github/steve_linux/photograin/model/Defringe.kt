@@ -92,11 +92,15 @@ data class Defringe(
         /** The hues the green range can cover: from yellow-green to cyan. */
         val GREEN_HUES = 60f..180f
 
-        /** Default ranges: Lightroom's 30..70 and 40..60 of each slider. */
-        const val PURPLE_LOW = 256f
-        const val PURPLE_HIGH = 304f
-        const val GREEN_LOW = 108f
-        const val GREEN_HIGH = 132f
+        /**
+         * Default ranges: wide enough to catch the usual fringes with the amount alone, as the
+         * automatic removal does. Green fringes in particular run from yellow-green (about 80)
+         * to blue-green (about 160), so a narrow default misses most of them.
+         */
+        const val PURPLE_LOW = 250f
+        const val PURPLE_HIGH = 320f
+        const val GREEN_LOW = 80f
+        const val GREEN_HIGH = 160f
 
         /** The narrowest hue range, in degrees. */
         const val MIN_SPAN = 10f

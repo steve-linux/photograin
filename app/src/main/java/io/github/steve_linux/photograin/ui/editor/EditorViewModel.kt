@@ -10,6 +10,7 @@ import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.steve_linux.photograin.data.AiDenoiser
+import io.github.steve_linux.photograin.data.AiModels
 import io.github.steve_linux.photograin.data.Backdrops
 import io.github.steve_linux.photograin.data.ExportDestination
 import io.github.steve_linux.photograin.data.Metadata
@@ -80,6 +81,7 @@ import io.github.steve_linux.photograin.model.RangeType
 import io.github.steve_linux.photograin.model.MaskRange
 import io.github.steve_linux.photograin.model.MaskType
 import io.github.steve_linux.photograin.model.MonochromeMix
+import io.github.steve_linux.photograin.model.Calibration
 import io.github.steve_linux.photograin.model.ColorGrade
 import io.github.steve_linux.photograin.model.Defringe
 import io.github.steve_linux.photograin.model.Hsl
@@ -468,6 +470,15 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             EditorUiState(hasCopiedAdjustments = it.hasCopiedAdjustments, luts = it.luts, userPresets = it.userPresets,
                 denoiseAvailable = it.denoiseAvailable, masksPack = it.masksPack)
         }
+        // These kept the closed photo's preview alive until the next photo was analyzed.
+        subjectFor = null
+        skyFor = null
+        regionsFor = null
+        depthFor = null
+        objectsFor = null
+        suggestionsFor = null
+        // The models used on this photo take hundreds of megabytes; the next photo loads what it needs.
+        viewModelScope.launch(Dispatchers.Default) { AiModels.free() }
     }
 
     fun pendingActionStarted() = _state.update { it.copy(pendingAction = null) }
@@ -737,6 +748,15 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setMonochrome(mix: MonochromeMix) =
         updateLive { it.copy(adjustments = it.adjustments.copy(monochrome = mix)) }
+
+    fun setCalibration(calibration: Calibration) =
+        updateLive { it.copy(adjustments = it.adjustments.copy(calibration = calibration)) }
+
+    /** Turns HDR editing on or off; its range and lift are kept for when it comes back on. */
+    fun setHdr(on: Boolean) {
+        updateLive { it.copy(adjustments = it.adjustments.copy(hdr = on)) }
+        commit()
+    }
 
     fun resetParam(spec: ParamSpec) {
         setParam(spec, spec.default)
@@ -1764,8 +1784,9 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * Keeps [EditorUiState.denoisedPreview] in step with the AI noise reduction. The model runs
-     * once per preview, the first time the strength is above 0, and is not stopped by the slider
-     * moving; a new strength only blends the result with the preview again.
+     * once per preview, on a smaller copy of it (AiDenoiser.denoisePreview), the first time the
+     * strength is above 0, and is not stopped by the slider moving; a new strength only blends
+     * the result with the preview again.
      */
     private fun watchDenoise() {
         val app = getApplication<Application>()
@@ -1792,7 +1813,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                     val full = try {
                         withContext(Dispatchers.Default) {
                             val job = coroutineContext[Job]
-                            AiDenoiser.denoise(app, preview) { done, total ->
+                            AiDenoiser.denoisePreview(app, preview) { done, total ->
                                 _state.update { it.copy(denoiseProgress = done / total.toFloat()) }
                                 job?.isActive != false
                             }
@@ -2589,7 +2610,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                         original.close()
                         throw e
                     }
-                    val (source, render) = Exporter.prepare(app, original, image.base, edit, options)
+                    val (source, render) = Exporter.prepare(app, original, image.base, edit, options, image.uri)
                     val backdrop = Backdrops.forEdit(app, edit)
                     val bitmap = try {
                         source.use {
@@ -2597,6 +2618,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                                 it, image.base, edit, lut, render.maxLongEdge, render.colorProfile, render.upscale, render.format.deep,
                                 subjects = subjects, opaque = !render.format.alpha, inpaint = ObjectRemover.with(app),
                                 lensCorrection = image.lens, backdrop = backdrop, profileLut = profileLut,
+                                gainMap = render.writesUltraHdr,
                             ) { p ->
                                 _state.update { s -> s.copy(exportProgress = p) }
                             }

@@ -67,8 +67,20 @@ const fs = require('fs');
     // Defringe: black | purple column | white, and a flat purple area at the bottom.
     const fr = image((x, y) => y >= 12 ? [140, 60, 200] : (x < 7 ? [0, 0, 0] : x == 7 ? [140, 60, 200] : [255, 255, 255]));
     out.noDefringe = [px(render(fr), 7, 4), px(render(fr), 7, 14)];
-    const d = render(fr, () => gl.uniform1i(L('uDefringe'), 1));
+    const d = render(fr, () => { gl.uniform1i(L('uDefringe'), 1); gl.uniform1i(L('uDefringeAuto'), 1); });
     out.defringe = [px(d, 7, 4), px(d, 7, 14)];
+    gl.uniform1i(L('uDefringeAuto'), 0);
+    // Manual Defringe (hue low, high in degrees, amount): the fringe is purple, about 274 degrees.
+    const manual = (purple, green) => () => { gl.uniform1i(L('uDefringe'), 1); gl.uniform4f(L('uFringePurple'), ...purple, 0); gl.uniform4f(L('uFringeGreen'), ...green, 0); };
+    const mp = render(fr, manual([250, 320, 0.5], [80, 160, 0]));
+    out.manualPurple = [px(mp, 7, 4), px(mp, 7, 14)];
+    out.manualGreenOnly = px(render(fr, manual([250, 320, 0], [80, 160, 0.5])), 7, 4);
+    // A yellow-green fringe (about 90 degrees) between black and white, with the default green range.
+    const gf = image((x, y) => x < 7 ? [0, 0, 0] : x == 7 ? [120, 180, 40] : [255, 255, 255]);
+    out.greenFringeBefore = px(render(gf, manual([250, 320, 0], [80, 160, 0])), 7, 4);
+    out.manualGreen = px(render(gf, manual([250, 320, 0], [80, 160, 0.5])), 7, 4);
+    out.manualOutsideRange = px(render(fr, manual([300, 340, 1], [80, 160, 0])), 7, 4);
+    gl.uniform1i(L('uDefringe'), 0); gl.uniform4f(L('uFringePurple'), 0, 0, 0, 0); gl.uniform4f(L('uFringeGreen'), 0, 0, 0, 0);
     // Photo behind a cutout: a linear mask keeps the left half (x < 0.5); the backdrop, red on
     // top and green below, fills the right half the right way up.
     const backdrop = image((x, y) => y < 8 ? [220, 30, 30] : [30, 200, 60]);
@@ -125,6 +137,36 @@ const fs = require('fs');
     out.localGradeOff = px(render(mid, () => { graded(true)(); gl.uniform1i(L('uMaskCount'), 0); }), 8, 8);
     gl.uniform4fv(L('uLocGrade'), new Float32Array(96));
     gl.uniform1i(L('uMaskCount'), 0);
+    // HDR: a flat gray photo pushed 2 stops past white, then a white one lifted by HDR highlights.
+    const light = image(() => [200, 200, 200]);
+    const white = image(() => [255, 255, 255]);
+    const gray100 = image(() => [100, 100, 100]);
+    const hdr = (on, lift, exposure, gainOut) => () => {
+      gl.uniform1i(L('uHdrOn'), on); gl.uniform1f(L('uHdrHeadroom'), 2); gl.uniform1f(L('uHdrLift'), lift);
+      gl.uniform1f(L('uExposure'), exposure); gl.uniform1i(L('uHdrOut'), gainOut);
+    };
+    out.hdrOffGain = px(render(light, hdr(0, 0, 2, 1)), 8, 8);
+    out.hdrOffSdr = px(render(light, hdr(0, 0, 2, 0)), 8, 8);
+    out.hdrPushedSdr = px(render(light, hdr(1, 0, 2, 0)), 8, 8);
+    out.hdrPushedGain = px(render(light, hdr(1, 0, 2, 1)), 8, 8);
+    out.hdrMidSdr = px(render(gray100, hdr(1, 0, 0, 0)), 8, 8);
+    out.hdrMidGain = px(render(gray100, hdr(1, 1, 0, 1)), 8, 8);
+    out.hdrWhiteGain = px(render(white, hdr(1, 0.5, 0, 1)), 8, 8);
+    out.hdrWhiteGainNoLift = px(render(white, hdr(1, 0, 0, 1)), 8, 8);
+    gl.uniform1i(L('uHdrOn'), 0); gl.uniform1i(L('uHdrOut'), 0); gl.uniform1f(L('uExposure'), 0);
+    // Color mix: a sky blue halfway between Aqua and Blue (hue about 211), then pure blue.
+    const sky = image(() => [100, 160, 230]);
+    const pureBlue = image(() => [40, 40, 220]);
+    const hsl = (bands) => () => {
+      const v = new Float32Array(24); for (const [band, sat] of bands) v[band * 3 + 1] = sat;
+      gl.uniform1f(L('uHslOn'), 1); gl.uniform3fv(L('uHsl'), v);
+    };
+    out.skyNone = px(render(sky), 8, 8);
+    out.skyBlueAqua = px(render(sky, hsl([[4, -1], [5, -1]])), 8, 8);
+    out.skyBlue = px(render(sky, hsl([[5, -1]])), 8, 8);
+    out.blueBlue = px(render(pureBlue, hsl([[5, -1]])), 8, 8);
+    out.blueGreen = px(render(pureBlue, hsl([[3, -1]])), 8, 8);
+    gl.uniform1f(L('uHslOn'), 0);
     out.glError = gl.getError();
     return out;
   }, shaders);
@@ -139,11 +181,24 @@ const fs = require('fs');
     'show range grays the rest': gray(res.showRange[1]),
     'defringe clears a fringe on an edge': gray(res.defringe[0]),
     'defringe keeps flat purple': same(res.defringe[1], res.noDefringe[1]),
+    'manual purple defringe clears a fringe on an edge': gray(res.manualPurple[0]),
+    'manual purple defringe keeps flat purple': same(res.manualPurple[1], res.noDefringe[1]),
+    'manual green defringe leaves a purple fringe': same(res.manualGreenOnly, res.noDefringe[0]),
+    'manual green defringe clears a yellow-green fringe with the default range': !gray(res.greenFringeBefore) && gray(res.manualGreen),
+    'manual defringe leaves hues outside its range': same(res.manualOutsideRange, res.noDefringe[0]),
     'backdrop keeps the subject': same(res.backdrop[0], res.base[0]),
     'backdrop fills outside the subject, top': same(res.backdrop[1], [220, 30, 30]),
     'backdrop fills outside the subject, bottom': same(res.backdrop[2], [30, 200, 60]),
     'moved backdrop leaves black where it no longer covers': same(res.movedBackdrop[0], [0, 0, 0]),
     'moved backdrop shifts down': same(res.movedBackdrop[1], [220, 30, 30]),
+    'HDR off: no gain map': same(res.hdrOffGain, [0, 0, 0]),
+    'HDR on: mid tones keep their SDR value': same(res.hdrMidSdr, [100, 100, 100]),
+    'HDR on: no lift for mid tones': same(res.hdrMidGain, [0, 0, 0]),
+    'HDR on: SDR rolls off instead of clipping': res.hdrPushedSdr[0] >= 250 && res.hdrOffSdr[0] === 255,
+    // 200/255 is 0.578 linear, 2.31 after +2 EV: about 1.2 stops above the rolled-off SDR white.
+    'HDR on: light past white becomes gain': Math.abs(res.hdrPushedGain[0] - 0.6 * 255) <= 8,
+    'HDR highlights lift white into the HDR range': Math.abs(res.hdrWhiteGain[0] - 0.53 * 255) <= 8,
+    'HDR without lift leaves white almost as it is': res.hdrWhiteGainNoLift[0] <= 15,
     'mask whites brighten': res.localWhites[0] > res.localNone[0] + 5,
     'mask blacks darken': res.localBlacks[0] < res.localNone[0] - 5,
     'mask curve applies its own curve': Math.abs(res.localCurve[0] - (255 - res.localNone[0])) <= 3,
@@ -154,6 +209,10 @@ const fs = require('fs');
     'mask grading tints the midtones': res.localGrade[0] > res.localGrade[2] + 20 && Math.abs(res.localGrade[1] - res.localNoGrade[1]) < 40,
     'neutral mask grading changes nothing': same(res.localNoGrade, res.localNone),
     'grading of no mask changes nothing': same(res.localGradeOff, res.localNone),
+    'color mix: Aqua and Blue at -100 gray a sky blue': gray(res.skyBlueAqua),
+    'color mix: Blue at -100 takes at least half the color of a sky blue': (Math.max(...res.skyBlue) - Math.min(...res.skyBlue)) <= (Math.max(...res.skyNone) - Math.min(...res.skyNone)) / 2,
+    'color mix: Blue at -100 grays pure blue': gray(res.blueBlue),
+    'color mix: Green leaves pure blue': same(res.blueGreen, [40, 40, 220]),
     'no GL error': res.glError === 0,
   };
   let failed = 0;

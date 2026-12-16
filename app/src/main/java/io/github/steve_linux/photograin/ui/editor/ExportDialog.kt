@@ -17,7 +17,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -48,6 +47,7 @@ import io.github.steve_linux.photograin.model.ExportTemplates
 import io.github.steve_linux.photograin.model.IptcInfo
 import io.github.steve_linux.photograin.model.NameFields
 import io.github.steve_linux.photograin.model.PxSize
+import io.github.steve_linux.photograin.render.UltraHdr
 import io.github.steve_linux.photograin.model.SharpenAmount
 import io.github.steve_linux.photograin.model.SharpenTarget
 import io.github.steve_linux.photograin.model.Signature
@@ -63,6 +63,8 @@ fun ExportDialog(
     sizeFor: (ExportOptions) -> PxSize?,
     onDismiss: () -> Unit,
     onExport: (ExportOptions) -> Unit,
+    /** Whether the photo, or one of the photos, is edited in HDR: offers saving it as Ultra HDR. */
+    hdr: Boolean = false,
 ) {
     var options by remember { mutableStateOf(initial) }
     val size = sizeFor(options)
@@ -82,6 +84,7 @@ fun ExportDialog(
                     onChange = { options = it },
                     size = size,
                     upscaleLimited = limited,
+                    hdr = hdr,
                 )
             }
         },
@@ -170,6 +173,8 @@ fun ExportOptionsEditor(
     /** Enlarging is offered per photo; the settings keep only a size limit as default. */
     allowUpscale: Boolean = true,
     upscaleLimited: Boolean = false,
+    /** Shows the Ultra HDR choice, for photos edited in HDR. */
+    hdr: Boolean = false,
 ) {
     val format = options.format
     val quality = options.quality.toFloat()
@@ -182,6 +187,7 @@ fun ExportOptionsEditor(
                 FilterChip(selected = format == f, onClick = { onChange(options.copy(format = f)) }, label = { Text(f.label) })
             }
         }
+        if (hdr) UltraHdrChoice(options, onChange)
         if (format.deep) {
             Text(
                 stringResource(R.string.export_tiff_hint),
@@ -197,7 +203,7 @@ fun ExportOptionsEditor(
                 stringResource(R.string.export_quality, quality.toInt())
             }
             Text(label, style = MaterialTheme.typography.labelLarge)
-            Slider(value = quality, onValueChange = { onChange(options.copy(quality = it.toInt())) }, valueRange = 50f..100f)
+            CompactSlider(value = quality, onValueChange = { onChange(options.copy(quality = it.toInt())) }, valueRange = 50f..100f)
         }
         Spacer(Modifier.height(8.dp))
         Text(stringResource(R.string.export_size), style = MaterialTheme.typography.labelLarge)
@@ -313,6 +319,30 @@ fun ExportOptionsEditor(
     }
 }
 
+/** Ultra HDR on or off, with what this phone and the chosen format and profile will actually save. */
+@Composable
+private fun UltraHdrChoice(options: ExportOptions, onChange: (ExportOptions) -> Unit) {
+    val jpeg = options.format == ExportFormat.JPEG
+    if (jpeg) {
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.export_ultra_hdr), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+            Switch(
+                checked = options.ultraHdr && UltraHdr.supported,
+                enabled = UltraHdr.supported,
+                onCheckedChange = { onChange(options.copy(ultraHdr = it)) },
+            )
+        }
+    }
+    val hint = when {
+        !jpeg -> R.string.export_ultra_hdr_jpeg_only
+        !UltraHdr.supported -> R.string.export_ultra_hdr_unsupported
+        !options.ultraHdr -> R.string.export_ultra_hdr_off
+        options.colorProfile == ColorProfile.ADOBE_RGB -> R.string.export_ultra_hdr_adobe
+        else -> R.string.export_ultra_hdr_hint
+    }
+    Text(stringResource(hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SharpeningEditor(options: ExportOptions, onChange: (ExportOptions) -> Unit) {
@@ -399,12 +429,12 @@ private fun SignatureEditor(signature: Signature?, onChange: (Signature?) -> Uni
         }
     }
     Text(stringResource(R.string.signature_size), style = MaterialTheme.typography.labelMedium)
-    Slider(value = signature.size, onValueChange = { onChange(signature.copy(size = it)) }, valueRange = 0f..0.6f)
+    CompactSlider(value = signature.size, onValueChange = { onChange(signature.copy(size = it)) }, valueRange = 0f..0.6f)
     Text(
         stringResource(R.string.signature_opacity, (signature.opacity * 100).roundToInt()),
         style = MaterialTheme.typography.labelMedium,
     )
-    Slider(value = signature.opacity, onValueChange = { onChange(signature.copy(opacity = it)) }, valueRange = 0.1f..1f)
+    CompactSlider(value = signature.opacity, onValueChange = { onChange(signature.copy(opacity = it)) }, valueRange = 0.1f..1f)
 }
 
 @OptIn(ExperimentalLayoutApi::class)

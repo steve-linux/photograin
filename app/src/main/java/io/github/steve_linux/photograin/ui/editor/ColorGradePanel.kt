@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -38,7 +37,7 @@ import kotlin.math.roundToInt
 @Composable
 internal fun ColorGradePanel(grade: ColorGrade, onChange: (ColorGrade) -> Unit, onCommit: () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().heightIn(max = 280.dp).verticalScroll(rememberScrollState())
+        Modifier.fillMaxWidth().panelHeight().verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 4.dp),
     ) {
         ColorGradeControls(grade, onChange, onCommit)

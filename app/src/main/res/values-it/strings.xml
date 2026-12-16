@@ -115,6 +115,12 @@
     <string name="monochrome_enable">Bianco e nero</string>
     <string name="monochrome_luminance">Luminosità dei grigi</string>
     <string name="monochrome_reset">Azzera mix</string>
+    <string name="mode_calibration">Calibrazione</string>
+    <string name="calibration_hint">Cambia come vengono letti i colori della foto, prima di ogni altra regolazione del colore. I grigi restano grigi.</string>
+    <string name="calibration_red">Primario rosso</string>
+    <string name="calibration_green">Primario verde</string>
+    <string name="calibration_blue">Primario blu</string>
+    <string name="calibration_reset">Azzera calibrazione</string>
     <string name="mode_grading">Grading</string>
     <string name="grade_midtones">Mezzitoni</string>
     <string name="grade_highlights">Alte luci</string>
@@ -203,6 +209,7 @@
     <string name="metadata_settings">Impostazioni di scatto</string>
     <string name="metadata_author">Autore</string>
     <string name="metadata_location">Posizione</string>
+    <string name="metadata_rating">Valutazione ed etichetta</string>
     <string name="metadata_taken">Scattata il</string>
     <string name="metadata_camera_model">Modello</string>
     <string name="metadata_lens">Obiettivo</string>
@@ -682,6 +689,32 @@
     <string name="hdr_failed">Impossibile unire le foto</string>
     <string name="guide_hdr_title">Unione HDR</string>
     <string name="guide_hdr_body">Per scene troppo contrastate per un solo scatto, come una finestra vista da dentro o un tramonto, fai la stessa foto più scura e più chiara (bracketing dell\'esposizione, spesso AEB o HDR nella fotocamera), poi tocca {icon} nella schermata iniziale e scegli gli scatti. Photograin li allinea, tiene la parte meglio esposta di ciascuno e apre il risultato nell\'editor. Vanno bene sia JPEG sia RAW.</string>
+    <string name="home_panorama">Unisci panorama</string>
+    <string name="pano_title">Panorama (%1$d)</string>
+    <string name="pano_hint">Gli scatti fatti ruotando sul posto, ciascuno sovrapposto al successivo per circa un terzo, diventano una sola foto ampia. Una fila o più, fino al giro completo.</string>
+    <string name="pano_preview">Anteprima del panorama</string>
+    <string name="pano_spherical">Sferica</string>
+    <string name="pano_cylindrical">Cilindrica</string>
+    <string name="pano_perspective">Prospettica</string>
+    <string name="pano_spherical_body">Contiene le viste più ampie, fino al giro completo e su più file; le linee dritte possono curvarsi.</string>
+    <string name="pano_cylindrical_body">Mantiene dritte le linee verticali: ideale per una sola fila di scatti, come un paesaggio o uno skyline.</string>
+    <string name="pano_perspective_body">Mantiene dritte tutte le linee, come un\'unica grande foto: adatta a edifici e interni; i bordi si allungano e le viste oltre circa 150 gradi non ci stanno.</string>
+    <string name="pano_crop">Ritaglio automatico</string>
+    <string name="pano_crop_body">Taglia i bordi irregolari al rettangolo più grande coperto dagli scatti. Se disattivo, i vuoti si riempiono con i colori vicini.</string>
+    <string name="pano_stitch">Unisci</string>
+    <string name="pano_size">%1$d scatti, %2$.1f MP, salvato come JPEG e aperto nell\'editor</string>
+    <string name="pano_size_reduced">%1$d scatti, %2$.1f MP: più piccolo dell\'originale perché la memoria è poca. Chiudendo altre app si ottiene di più.</string>
+    <string name="pano_left_out">%1$d scatti non si sovrappongono agli altri e restano fuori.</string>
+    <string name="pano_stage_align">Cerco dove si sovrappongono gli scatti…</string>
+    <string name="pano_stage_blend">Unione…</string>
+    <string name="pano_too_few">Scegli almeno %1$d scatti sovrapposti.</string>
+    <string name="pano_too_many">Scegli al massimo %1$d scatti.</string>
+    <string name="pano_different_shapes">Queste foto hanno forme diverse (verticali e orizzontali, o ritagliate): scegli scatti fatti uno dopo l\'altro con la stessa fotocamera.</string>
+    <string name="pano_no_overlap">Gli scatti non si sovrappongono abbastanza per essere uniti. Scattali ruotando sul posto, ciascuno sovrapposto al successivo per circa un terzo.</string>
+    <string name="pano_out_of_memory">Memoria insufficiente per questi scatti. Prova con meno scatti o chiudi altre app.</string>
+    <string name="pano_failed">Impossibile unire gli scatti</string>
+    <string name="guide_pano_title">Unisci panorama</string>
+    <string name="guide_pano_body">Per viste troppo ampie per un solo scatto, fai più foto ruotando sul posto (senza camminare), ciascuna sovrapposta alla successiva per circa un terzo, poi tocca {icon} nella schermata iniziale, Unisci panorama, e sceglile. Photograin trova dove si sovrappongono, uniforma l\'esposizione e fonde le giunture. Scegli Sferica per viste molto ampie o più file, Cilindrica per una sola fila, Prospettica per mantenere dritte le linee. Tutto avviene sul telefono.</string>
     <!-- Colore puntuale -->
     <string name="panel_point_color">Colore puntuale</string>
     <string name="point_color_pick">Scegli colore</string>
@@ -717,6 +750,19 @@
     <string name="photo_flag">Contrassegno</string>
     <string name="photo_flag_pick">Scelta</string>
     <string name="photo_flag_reject">Scartata</string>
+    <string name="photo_label">Etichetta colore</string>
+    <string name="photo_label_none">Nessuna etichetta</string>
+    <string name="photo_label_red">Rosso</string>
+    <string name="photo_label_yellow">Giallo</string>
+    <string name="photo_label_green">Verde</string>
+    <string name="photo_label_blue">Blu</string>
+    <string name="photo_label_purple">Viola</string>
+    <string name="library_label_all">Tutte le etichette</string>
+    <string name="library_label_none">Senza etichetta</string>
+    <plurals name="library_label_count">
+        <item quantity="one">%d etichetta</item>
+        <item quantity="other">%d etichette</item>
+    </plurals>
     <string name="library_flag_all">Tutti i contrassegni</string>
     <string name="library_flag_picked">Scelte</string>
     <string name="library_flag_unflagged">Senza contrassegno</string>
@@ -909,6 +955,70 @@
     <string name="msg_preset_mask_added">Maschera aggiunta: rifiniscila in Ritocco</string>
     <string name="mask_save_preset">Salva come preset adattivo</string>
     <string name="mask_save_preset_hint">Si adattano ad altre foto solo le maschere IA (soggetto, cielo, persone, paesaggio) e gli intervalli di toni o colori; le pennellate non vengono salvate.</string>
+    <!-- Raccolta assistita -->
+    <string name="culling_title">Raccolta assistita</string>
+    <string name="culling_analyzing">Esamino le foto: %1$d di %2$d</string>
+    <string name="culling_needs_masks">Installa il pacchetto maschere IA da Impostazioni → Modelli IA per controllare anche gli occhi aperti e la messa a fuoco sui volti.</string>
+    <string name="culling_filter_all">Tutti i gruppi</string>
+    <string name="culling_filter_duplicates">Doppioni</string>
+    <string name="culling_filter_similar">Simili</string>
+    <string name="culling_strict">Rigorosa</string>
+    <string name="culling_normal">Normale</string>
+    <string name="culling_loose">Ampia</string>
+    <string name="culling_waiting">I gruppi compaiono qui man mano che le foto vengono esaminate.</string>
+    <string name="culling_none">Nessuna foto simile o doppione qui.</string>
+    <plurals name="culling_summary">
+        <item quantity="one">%1$d gruppo: %2$d da tenere, %3$d da scartare. Tocca una foto per tenerla o scartarla; tieni premuto per aprirla.</item>
+        <item quantity="other">%1$d gruppi: %2$d da tenere, %3$d da scartare. Tocca una foto per tenerla o scartarla; tieni premuto per aprirla.</item>
+    </plurals>
+    <plurals name="culling_group_duplicates">
+        <item quantity="one">%1$d doppione · %2$s</item>
+        <item quantity="other">%1$d doppioni · %2$s</item>
+    </plurals>
+    <plurals name="culling_group_similar">
+        <item quantity="one">%1$d foto simile · %2$s</item>
+        <item quantity="other">%1$d foto simili · %2$s</item>
+    </plurals>
+    <string name="culling_best">Migliore</string>
+    <string name="culling_kept">Tenuta</string>
+    <string name="culling_let_go">Scartata</string>
+    <string name="culling_reason_sharpest">La più nitida</string>
+    <string name="culling_reason_eyes_open">Occhi aperti</string>
+    <string name="culling_reason_eyes_closed">Occhi chiusi</string>
+    <string name="culling_reason_blurry">Sfocata</string>
+    <string name="culling_reason_exposure">Luci o ombre bruciate</string>
+    <string name="culling_reason_duplicate">Copia</string>
+    <string name="culling_flag">Segna scelte e scarti</string>
+    <string name="culling_flagged">Fatto: %1$d scelte, %2$d scartate.</string>
+    <string name="culling_trash">Sposta nel cestino</string>
+    <string name="culling_trash_go">Sposta</string>
+    <plurals name="culling_trash_confirm">
+        <item quantity="one">Spostare %1$d foto scartata nel cestino di sistema? Si può recuperare da lì per 30 giorni.</item>
+        <item quantity="other">Spostare %1$d foto scartate nel cestino di sistema? Si possono recuperare da lì per 30 giorni.</item>
+    </plurals>
+    <plurals name="culling_trashed">
+        <item quantity="one">%1$d foto spostata nel cestino</item>
+        <item quantity="other">%1$d foto spostate nel cestino</item>
+    </plurals>
+    <string name="culling_trash_failed">Non è possibile spostare queste foto nel cestino.</string>
+    <!-- HDR editing and Ultra HDR export -->
+    <string name="hdr_edit_title">HDR</string>
+    <string name="hdr_edit_preview">Mostra in HDR</string>
+    <string name="hdr_edit_hint_off">Modifica in HDR: la luce spinta oltre il bianco viene conservata invece di bruciarsi, e la foto si salva in Ultra HDR.</string>
+    <string name="hdr_edit_hint_preview">Esposizione, luci, bianchi e maschere ora vanno oltre il bianco. La foto appare in HDR un attimo dopo che lasci un cursore. Con Clipping nell\'istogramma, dal giallo all\'arancione vedi l\'intervallo HDR, in rosso il suo limite.</string>
+    <string name="hdr_edit_hint_sdr_preview">Stai vedendo la versione SDR, quella degli schermi senza HDR.</string>
+    <string name="hdr_edit_hint_sdr_screen">Questo schermo non mostra l\'HDR, quindi vedi la versione SDR. Il file Ultra HDR conserva la luce HDR per gli schermi che la mostrano.</string>
+    <string name="hdr_edit_hint_old_android">L\'anteprima HDR e il salvataggio Ultra HDR richiedono Android 14. Qui vedi e salvi la versione SDR, con le luci che sfumano invece di bruciarsi.</string>
+    <string name="param_hdr_headroom">Intervallo HDR</string>
+    <string name="param_hdr_highlights">Luci HDR</string>
+    <string name="help_param_hdr_headroom">Quanto la foto può andare oltre il bianco SDR, in stop. I telefoni con schermo HDR mostrano circa da 1 a 3 stop; il resto resta per schermi più luminosi.</string>
+    <string name="help_param_hdr_highlights">Porta le parti più luminose della foto nell\'intervallo HDR: cieli, luci, riflessi. Utile per le foto che non hanno luce oltre il bianco.</string>
+    <string name="export_ultra_hdr">Ultra HDR</string>
+    <string name="export_ultra_hdr_hint">JPEG con gain map: sugli schermi normali è uguale a prima, su quelli HDR più luminoso.</string>
+    <string name="export_ultra_hdr_off">La foto si salva solo in SDR.</string>
+    <string name="export_ultra_hdr_unsupported">Il salvataggio Ultra HDR richiede Android 14: si salva la versione SDR.</string>
+    <string name="export_ultra_hdr_adobe">Ultra HDR funziona in sRGB e Display P3: in Adobe RGB si salva la versione SDR.</string>
+    <string name="export_ultra_hdr_jpeg_only">Le foto modificate in HDR si salvano in HDR solo come JPEG (Ultra HDR); in questo formato si salva la versione SDR.</string>
     <!-- Scheda Mappa -->
     <string name="home_tab_map">Mappa</string>
     <string name="map_access_photos">Consenti l\'accesso alle foto per vedere dove sono state scattate.</string>

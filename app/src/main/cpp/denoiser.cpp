@@ -4,6 +4,8 @@
 #include <algorithm>
 
 #include "net.h"
+#include "ncnn_cpu.h"
+#include "run_memory.h"
 #if NCNN_VULKAN
 #include "gpu.h"
 #endif
@@ -60,12 +62,17 @@ bool Denoiser::loadFiles(const std::string& paramPath, const std::string& modelP
     gpu_ = false;
 #endif
     net_->opt.use_vulkan_compute = gpu_;
+    // ncnn's subgroup shaders compute wrong values on some GPUs: on a Galaxy A52s (Adreno 642L)
+    // SCUNet came out with lost colours and a grid pattern, on the GPU only. Without them it is
+    // right there and costs about a third more time.
+    net_->opt.use_subgroup_ops = false;
     // Activations stay within a few hundred, so half-precision storage is safe and halves the
     // memory; the math stays in fp32, which keeps LayerNorm's sums of squares from overflowing
     // (within 0.2 levels of 255 of the CPU in fp32, against 2.5 with fp16 math).
     net_->opt.use_fp16_packed = true;
     net_->opt.use_fp16_storage = true;
     net_->opt.use_fp16_arithmetic = false;
+    useSafeCpuKernels(*net_);
     if (net_->load_param(paramPath.c_str()) != 0) {
         *error = "Cannot read the model description";
         return false;
@@ -91,6 +98,8 @@ bool Denoiser::run(const float* rgb, int w, int h, float* out, const std::functi
     // The result is built up apart from the input, which may be the same buffer.
     std::vector<float> sum(pixels * 3, 0.f);
     std::vector<float> weights(pixels, 0.f);
+    // Shared by the tiles, which all need the same blobs, and given back after the last one.
+    RunMemory memory(*net_);
     ncnn::Mat in(kTile, kTile, 3);
     int done = 0;
     if (!progress(done, total)) return false;
@@ -109,6 +118,7 @@ bool Denoiser::run(const float* rgb, int w, int h, float* out, const std::functi
                 }
             }
             ncnn::Extractor ex = net_->create_extractor();
+            memory.attach(ex);
             ex.input("in0", in);
             ncnn::Mat result;
             if (ex.extract("out0", result) != 0 || result.w != kTile || result.h != kTile || result.c != 3) {

@@ -174,7 +174,7 @@ class BatchViewModel(app: Application) : AndroidViewModel(app) {
             original.close()
             throw e
         }
-        val (source, render) = Exporter.prepare(app, original, base, edit, options)
+        val (source, render) = Exporter.prepare(app, original, base, edit, options, uri)
         val backdrop = Backdrops.forEdit(app, edit)
         val bitmap = try {
             source.use {
@@ -183,6 +183,7 @@ class BatchViewModel(app: Application) : AndroidViewModel(app) {
                     subjects = subjects, opaque = !render.format.alpha, inpaint = ObjectRemover.with(app),
                     lensCorrection = if (edit.correctLens) LensProfiles.read(app, uri) else null,
                     backdrop = backdrop, profileLut = profileLut,
+                    gainMap = render.writesUltraHdr,
                 ) {}
             }
         } finally {

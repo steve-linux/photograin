@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.steve_linux.photograin.ui.editor
 
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.layout.BoxWithConstraints
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -149,6 +153,8 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
     var hslControl by rememberSaveable { mutableStateOf(HslControl.SATURATION) }
     var histogramOpen by rememberSaveable { mutableStateOf(false) }
     var showClipping by rememberSaveable { mutableStateOf(false) }
+    // Off shows the SDR version of an HDR edit on an HDR screen, as Lightroom's "Preview for SDR display".
+    var hdrPreview by rememberSaveable { mutableStateOf(true) }
     // The small histogram over the photo, in every tool; a two-finger tap on the photo shows or hides it.
     var histogramOverlay by rememberSaveable { mutableStateOf(false) }
     // The vectorscope beside the histogram, in the Light panel and over the photo.
@@ -401,6 +407,7 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                         onHistogram = receiveHistogram.takeIf { diagnostics || histogramOverlay || clippingPeek },
                         showClipping = clippingPeek || ((diagnostics || histogramOverlay) && showClipping),
                         onTap = { fullPhoto = !fullPhoto }.takeIf { tapShowsPhoto },
+                        hdrPreview = hdrPreview,
                     )
                     if (overlayOnPhoto) {
                         histogram.value?.let { h ->
@@ -704,7 +711,7 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                 } else if (state.tool == ToolGroup.COLOR) {
                     val modes = listOf(
                         R.string.panel_balance, R.string.panel_mix, R.string.panel_point_color,
-                        R.string.mode_grading, R.string.mode_monochrome,
+                        R.string.mode_grading, R.string.mode_monochrome, R.string.mode_calibration,
                     )
                     WorkspaceModeTabs(modes, colorMode, scrollable = true) { index ->
                         if (colorMode != index) {
@@ -756,6 +763,11 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                         onChange = viewModel::setMonochrome,
                         onCommit = viewModel::commit,
                     )
+                    state.tool == ToolGroup.COLOR && colorMode == 5 -> CalibrationPanel(
+                        calibration = state.edit.adjustments.calibration,
+                        onChange = viewModel::setCalibration,
+                        onCommit = viewModel::commit,
+                    )
                     else -> {
                         if (state.tool == ToolGroup.DETAIL && detailMode == 1) {
                             AiDenoiseStatus(available = state.denoiseAvailable, progress = state.denoiseProgress)
@@ -801,6 +813,18 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                             onChange = viewModel::setParam,
                             onChangeFinished = viewModel::commit,
                             onReset = viewModel::resetParam,
+                            header = if (state.tool == ToolGroup.LIGHT) {
+                                {
+                                    HdrControls(
+                                        on = state.edit.adjustments.hdr,
+                                        onChange = viewModel::setHdr,
+                                        preview = hdrPreview,
+                                        onPreview = { hdrPreview = it },
+                                    )
+                                }
+                            } else {
+                                null
+                            },
                         )
                     }
                 }
@@ -821,26 +845,37 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                 VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Column(Modifier.width(SIDE_PANEL_WIDTH).fillMaxHeight().onGloballyPositioned { peekArea.panel = it.boundsInWindow() }) {
                     panelTop()
-                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) { panels() }
+                    PanelArea(Modifier.weight(1f).fillMaxWidth()) {
+                        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { panels() }
+                    }
                     toolbar()
                 }
             }
         } else {
-            Column(Modifier.fillMaxSize().padding(padding).peek()) {
-                photo(Modifier.weight(1f).fillMaxWidth())
-                if (state.image != null && !fullPhoto) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    panelTop()
-                    // Lightroom keeps the photo on most of the screen: the panel takes at most this
-                    // share of it and scrolls past that, and can fold away completely.
-                    if (panelOpen) {
-                        val maxPanel = (LocalConfiguration.current.screenHeightDp * PANEL_SCREEN_SHARE).dp
-                        Column(
-                            Modifier.fillMaxWidth().heightIn(max = maxPanel)
-                                .onGloballyPositioned { peekArea.panel = it.boundsInWindow() }
-                                .verticalScroll(rememberScrollState()),
-                        ) {
-                            panels()
+            BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
+                // The photo always keeps at least half of the screen: the tools under it get only
+                // what is left, and their panel scrolls inside that or folds away completely.
+                // Crop leaves a wider margin around the picture for its handles: see PhotoView.
+                val photoMargin = if (state.tool == ToolGroup.CROP) 28.dp else 8.dp
+                val toolsMax = (maxHeight - photoMinHeight(photoMargin)).coerceAtLeast(0.dp)
+                Column(Modifier.fillMaxSize().peek()) {
+                    photo(Modifier.weight(1f).fillMaxWidth())
+                    if (state.image != null && !fullPhoto) {
+                        Column(Modifier.fillMaxWidth().heightIn(max = toolsMax)) {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            panelTop()
+                            if (panelOpen) {
+                                // One scrolling area that fills all the space left under the photo.
+                                PanelArea(Modifier.fillMaxWidth().weight(1f, fill = false)) {
+                                    Column(
+                                        Modifier.fillMaxWidth()
+                                            .onGloballyPositioned { peekArea.panel = it.boundsInWindow() }
+                                            .verticalScroll(rememberScrollState()),
+                                    ) {
+                                        panels()
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -903,6 +938,7 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
         ExportDialog(
             initial = lastExport ?: settings.export,
             sizeFor = viewModel::exportSize,
+            hdr = state.edit.adjustments.hdr,
             onDismiss = { showExport = false },
             onExport = { options ->
                 showExport = false
@@ -984,8 +1020,21 @@ private class CreateImageDocument : ActivityResultContract<Pair<String, String>,
     override fun parseResult(resultCode: Int, intent: Intent?): Uri? = intent?.data
 }
 
-/** The most of the screen's height the open panel takes when the phone is upright. */
-private const val PANEL_SCREEN_SHARE = 0.42f
+/** The least share of the screen's height the photo or video keeps while editing, upright. */
+private const val PHOTO_MIN_SCREEN_SHARE = 0.52f
+
+/**
+ * Height the photo (or video) area keeps at least, upright: half of the whole screen, status and
+ * navigation bars included, whatever the panel, plus the [margin] the view leaves around the
+ * picture on each side, so the picture itself, not just its area, gets half the screen.
+ */
+@Composable
+internal fun photoMinHeight(margin: Dp = 8.dp): Dp {
+    // The window's full height: Configuration.screenHeightDp leaves the system bars out, and
+    // half of that came to only about 45% of the real screen.
+    val screen = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+    return screen * PHOTO_MIN_SCREEN_SHARE + margin * 2
+}
 
 /** Width of the tool column beside the photo when the phone is held sideways. */
 private val SIDE_PANEL_WIDTH = 340.dp

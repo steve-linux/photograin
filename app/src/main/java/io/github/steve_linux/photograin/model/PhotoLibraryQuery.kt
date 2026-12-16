@@ -13,6 +13,43 @@ object PhotoLibraryQuery {
     enum class Flag { NONE, PICK, REJECT }
     enum class FlagFilter { ALL, PICKED, UNFLAGGED, REJECTED }
 
+    /**
+     * Lightroom's color labels, with the names it writes in XMP (xmp:Label), so other programs
+     * that read them, such as Lightroom, Bridge, darktable and digiKam, show the same color.
+     */
+    enum class ColorLabel(val xmpName: String?, val argb: Long) {
+        NONE(null, 0x00000000),
+        RED("Red", 0xFFE5484D),
+        YELLOW("Yellow", 0xFFF5C518),
+        GREEN("Green", 0xFF30A46C),
+        BLUE("Blue", 0xFF3E8EF7),
+        PURPLE("Purple", 0xFF8E4EC6),
+        ;
+
+        companion object {
+            /** The label an XMP name stands for; the names are matched without regard to case. */
+            fun fromXmp(name: String?): ColorLabel =
+                entries.firstOrNull { it.xmpName != null && it.xmpName.equals(name?.trim(), ignoreCase = true) } ?: NONE
+        }
+    }
+
+    /**
+     * Which labels the library shows, as a set of [ColorLabel]s, any of which a photo may have.
+     * Empty shows every photo; [ColorLabel.NONE] in it stands for photos without a label.
+     */
+    @JvmInline
+    value class LabelFilter(val mask: Int = 0) {
+        val isAll: Boolean get() = mask == 0
+        operator fun contains(label: ColorLabel): Boolean = mask and (1 shl label.ordinal) != 0
+        fun toggled(label: ColorLabel): LabelFilter = LabelFilter(mask xor (1 shl label.ordinal))
+        fun accepts(label: ColorLabel): Boolean = isAll || label in this
+
+        companion object {
+            val ALL = LabelFilter(0)
+            fun of(vararg labels: ColorLabel) = LabelFilter(labels.fold(0) { m, l -> m or (1 shl l.ordinal) })
+        }
+    }
+
     data class Entry(
         val key: String,
         val name: String,
@@ -22,6 +59,7 @@ object PhotoLibraryQuery {
         val flag: Flag = Flag.NONE,
         /** More words a search finds the photo by: its keywords, albums and content. */
         val terms: String = "",
+        val label: ColorLabel = ColorLabel.NONE,
     )
 
     fun apply(
@@ -31,6 +69,7 @@ object PhotoLibraryQuery {
         status: Status,
         sort: Sort,
         flags: FlagFilter = FlagFilter.ALL,
+        labels: LabelFilter = LabelFilter.ALL,
     ): List<Entry> {
         val words = normalized(query).split(Regex("\\s+")).filter { it.isNotEmpty() }
         val filtered = entries.filter { entry ->
@@ -43,7 +82,7 @@ object PhotoLibraryQuery {
                 FlagFilter.PICKED -> entry.flag == Flag.PICK
                 FlagFilter.UNFLAGGED -> entry.flag == Flag.NONE
                 FlagFilter.REJECTED -> entry.flag == Flag.REJECT
-            } && words.all { it in normalized(entry.name + " " + entry.version + " " + entry.terms) }
+            } && labels.accepts(entry.label) && words.all { it in normalized(entry.name + " " + entry.version + " " + entry.terms) }
         }
         // Stable sorting keeps recent order for equal names or ratings and groups same-file versions.
         return when (sort) {

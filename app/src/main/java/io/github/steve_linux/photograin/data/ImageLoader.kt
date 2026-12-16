@@ -41,6 +41,7 @@ object ImageLoader {
         val mime = resolver.getType(uri)
         if (RawImage.isRaw(mime, name)) return loadRaw(context, uri, name, mime, maxLongEdge)
         if (ImageCodecs.isJxl(mime, name)) return loadJxl(context, uri, name, maxLongEdge)
+        if (TiffReader.isTiff(mime, name)) return loadTiff(context, uri, name, maxLongEdge)
 
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         // With inJustDecodeBounds decodeStream always returns null, so check the stream, not the result.
@@ -48,6 +49,7 @@ object ImageLoader {
         stream.use { BitmapFactory.decodeStream(it, null, bounds) }
         val w = bounds.outWidth
         val h = bounds.outHeight
+        if ((w <= 0 || h <= 0) && TiffRegionSource.looksLikeTiff(context, uri)) return loadTiff(context, uri, name, maxLongEdge)
         if (w <= 0 || h <= 0) throw IOException("Unsupported image: $uri")
         val profile = ColorSpaces.workingSpaceFor(bounds.outColorSpace)
 
@@ -107,6 +109,24 @@ object ImageLoader {
         )
     }
 
+    /** Android has no TIFF decoder: [TiffReader] reads it, averaging pixels down to the preview size. */
+    private fun loadTiff(context: Context, uri: Uri, name: String?, maxLongEdge: Int): LoadedImage =
+        TiffRegionSource.open(context, uri).use { tiff ->
+            val w = tiff.width
+            val h = tiff.height
+            val bitmap = tiff.decode(android.graphics.Rect(0, 0, w, h), sampleSizeFor(max(w, h), maxLongEdge))
+            LoadedImage(
+                uri = uri,
+                preview = scaleDown(bitmap, maxLongEdge),
+                sourceWidth = w,
+                sourceHeight = h,
+                base = BaseOrientation.fromExif(tiff.reader.orientation),
+                displayName = name,
+                mimeType = "image/tiff",
+                profile = tiff.profile,
+            )
+        }
+
     /** Small decode for thumbnails in the home screen; null if the file is gone. */
     fun thumbnail(context: Context, uri: Uri, size: Int): Bitmap? = runCatching {
         if (RawImage.isRaw(context.contentResolver.getType(uri), queryName(context, uri))) {
@@ -136,6 +156,8 @@ object ImageLoader {
         val tag = when {
             RawImage.isRaw(mime, name) -> RawImage.probe(context, uri).exifOrientation
             ImageCodecs.isJxl(mime, name) -> ExifInterface.ORIENTATION_NORMAL  // decoded upright
+            TiffReader.isTiff(mime, name) ->
+                runCatching { TiffRegionSource.open(context, uri).use { it.reader.orientation } }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
             else -> readOrientation(context, uri)
         }
         return BaseOrientation.fromExif(tag)

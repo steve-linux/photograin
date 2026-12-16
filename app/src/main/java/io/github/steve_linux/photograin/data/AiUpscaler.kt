@@ -39,6 +39,13 @@ object AiUpscaler {
         return handle
     }
 
+    /** Frees the model: it loads again the next time it is needed (see [AiModels]). */
+    @Synchronized
+    fun free() {
+        if (handle != 0L) nativeFree(handle)
+        handle = 0L
+    }
+
     /** [input] enlarged [SCALE] times. Both are ARGB_8888 in the same color space. */
     @Synchronized
     fun upscale(context: Context, input: Bitmap): Bitmap {
@@ -59,6 +66,7 @@ object AiUpscaler {
 
     @JvmStatic private external fun nativeLoad(assets: AssetManager, param: String, model: String, gpu: Boolean): Long
     @JvmStatic private external fun nativeUsesGpu(handle: Long): Boolean
+    @JvmStatic private external fun nativeFree(handle: Long)
     @JvmStatic private external fun nativeRun(handle: Long, input: Bitmap, output: Bitmap)
 }
 

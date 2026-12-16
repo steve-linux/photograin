@@ -55,6 +55,12 @@ Editor fotografico non distruttivo per Android, libero (GPL-3.0-or-later) e pens
   bianco e tracce colorate per temperatura, tinta, saturazione, miscelatore colori e color grading;
   annulla e ripeti sempre a vista; ogni pannello ha il suo pulsante Ripristina, e dal menu ⋮ si ripristinano
   le sole regolazioni (il ritaglio resta), tutto, o la modifica com'era all'apertura.
+- **Modifica HDR e Ultra HDR**: con l'interruttore HDR in Luce, esposizione, luci, bianchi e maschere vanno
+  oltre il bianco invece di bruciare (intervallo HDR da +1 a +4 EV, e «Luci HDR» per portare nell'HDR le zone
+  più luminose delle foto che non ne hanno). Sugli schermi HDR con Android 14 la foto si vede in HDR appena
+  lasci un cursore; «Clipping» nell'istogramma mostra l'intervallo HDR. Si esporta in JPEG Ultra HDR (gain map,
+  Android 14+): sugli schermi normali è la versione SDR, con le luci che sfumano invece di tagliarsi; sulle
+  versioni di Android precedenti si salva quella.
 - **Esportazione a piena risoluzione**, elaborata a tasselli per foto più grandi del limite della GPU;
   JPEG, PNG, WebP, AVIF, JPEG XL e TIFF a 16 bit per canale; scegli quali dati EXIF mantenere
   (data, fotocamera, impostazioni, autore, posizione), con il GPS rimosso per impostazione predefinita.
@@ -128,6 +134,11 @@ Editor fotografico non distruttivo per Android, libero (GPL-3.0-or-later) e pens
   diverse (bracketing, anche RAW); vengono allineati se fatti a mano libera, uniti con la fusione
   di esposizioni di Mertens e ripuliti dai "fantasmi" di ciò che si è mosso. Il risultato si
   apre nell'editor. Algoritmo classico, nessuna IA. Dettagli in [docs/HDR_MERGE.md](docs/HDR_MERGE.md).
+- **Unione panorama**: dal menu della schermata iniziale scegli 2-30 scatti fatti ruotando sul
+  posto (una o più file, fino a 360°); vengono allineati da soli, uniformati nell'esposizione e
+  fusi senza giunture visibili, in proiezione sferica, cilindrica o prospettica, con ritaglio
+  automatico o bordi riempiti. Algoritmo classico, nessuna IA, nessuna connessione. Dettagli in
+  [docs/PANORAMA.md](docs/PANORAMA.md).
 - **Impostazioni**: le foto si salvano in `Immagini/Photograin` (o in una cartella a scelta, o chiedendo
   ogni volta), con nome originale o data e ora; formato, qualità, dimensione, profilo colore e dati
   EXIF/GPS predefiniti; tema chiaro, scuro o di sistema; lingua.
@@ -141,6 +152,12 @@ Editor fotografico non distruttivo per Android, libero (GPL-3.0-or-later) e pens
   nome, cartella, parole chiave, album e ciò che la foto mostra (persone, cielo, tramonto, mare,
   spiaggia, montagne, edifici, veicoli, animali, cibo, interni, notte…), riconosciuto offline dal
   modello di scena del pacchetto «Maschere IA».
+- **Raccolta assistita**: dalla Galleria (pulsante raffica) raggruppa le foto simili, come le
+  raffiche e gli scatti ripetuti, e i doppioni anche a giorni di distanza, e in ogni gruppo
+  suggerisce la migliore per nitidezza, occhi aperti ed esposizione. Un tocco tiene o scarta una
+  foto; le scelte diventano bandierine Scelta/Scartata e gli scarti si possono spostare nel cestino
+  di sistema (da Android 11). Tutto offline: occhi e volti con il pacchetto «Maschere IA», il resto
+  senza modelli. Dettagli in [docs/CULLING.md](docs/CULLING.md).
 - **Mappa**: nella scheda Mappa le foto del telefono e quelle modificate compaiono dove sono state scattate
   (dati GPS EXIF, letti sul telefono), raggruppate in marcatori con la foto più recente e il numero; un tocco
   mostra le foto del gruppo e il luogo più vicino, un altro le apre. La mappa del mondo inclusa

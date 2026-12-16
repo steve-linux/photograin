@@ -15,6 +15,13 @@ object SkySelector {
     private val loaded by lazy { runCatching { System.loadLibrary("photograin_ai") }.isSuccess }
     private var handle = 0L
 
+    /** Frees the model: it loads again the next time it is needed (see [AiModels]). */
+    @Synchronized
+    fun free() {
+        if (handle != 0L) nativeFree(handle)
+        handle = 0L
+    }
+
     @Synchronized
     fun select(context: Context, image: Bitmap, base: BaseOrientation): SubjectMask {
         if (!loaded) throw IOException("Sky detection is not available on this device")
@@ -42,4 +49,5 @@ object SkySelector {
 
     @JvmStatic private external fun nativeLoad(assets: AssetManager, param: String, model: String): Long
     @JvmStatic private external fun nativeRun(handle: Long, input: Bitmap): ByteArray?
+    @JvmStatic private external fun nativeFree(handle: Long)
 }
