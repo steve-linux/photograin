@@ -1,4 +1,0 @@
-Write the edits of your advice for the app, one per line, nothing else, at most 8. Each line is "<slider> <more|less|much more|much less>" for the whole photo, "<sky|subject|background> <slider> <more|less|much more|much less>" for one part, or "preset <name>". Each slider at most once; only the edits the photo needs. Sliders: exposure, contrast, highlights, shadows, whites, blacks, temperature, tint, vibrance, saturation, clarity, dehaze, texture, vignette, grain, sharpening, noise. For a part: exposure, contrast, highlights, shadows, temperature, tint, saturation, clarity, texture, dehaze, blur. Presets: natural, vivid, bright, clear, warm, cool, soft, film, bw, bw_contrast. Example for "darker sky, a bit warmer":
-sky exposure less
-temperature more
-Write none if no edit fits.

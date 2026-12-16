@@ -69,8 +69,6 @@ Builds:
       - git -C app/src/main/cpp/libjxl submodule update --init --depth 1 third_party/highway
         third_party/brotli third_party/skcms
       - git -C app/src/main/cpp/ncnn submodule update --init --depth 1 glslang
-      - if git config -f .gitmodules submodule.app/src/main/cpp/llama.cpp.path; then git submodule
-        update --init app/src/main/cpp/llama.cpp; fi
     gradle:
       - yes
     scanignore:

@@ -85,20 +85,7 @@ data class ModelPack(
             files = listOf("yunet.ncnn.param", "yunet.ncnn.bin", "sface.ncnn.param", "sface.ncnn.bin"),
         )
 
-        /**
-         * InternVL3.5-1B: a small vision language model that looks at the photo and answers
-         * questions about it, for the assistant's chat. Run by llama.cpp; 64-bit phones only.
-         */
-        val ASSISTANT = ModelPack(
-            id = "assistant",
-            fileName = "photograin-assistant.zip",
-            // Filled in once the pack is built: see docs/MODELS.md.
-            sha256 = "0000000000000000000000000000000000000000000000000000000000000000",
-            bytes = -1,
-            files = listOf("assistant.gguf", "assistant-mmproj.gguf"),
-        )
-
-        val all = listOf(ISNET, DENOISE, MASKS, FACES, DEPTH, ASSISTANT)
+        val all = listOf(ISNET, DENOISE, MASKS, FACES, DEPTH)
 
         /** The pack whose file has checksum [sha256], or null if the file is not a known pack. */
         fun bySha256(sha256: String): ModelPack? = all.firstOrNull { it.sha256.equals(sha256, ignoreCase = true) }

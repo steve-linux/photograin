@@ -1105,31 +1105,4 @@
     <string name="hint_action_ev_down">−1 EV</string>
     <string name="hint_action_ev_up">+1 EV</string>
     <string name="hint_action_raw">RAW</string>
-    <!-- Assistant chat -->
-    <string name="assistant_ask">Chiedi</string>
-    <string name="assistant_chat_intro">Fai una domanda sulla foto o chiedi una modifica («rendi il cielo più drammatico»): l\'assistente la guarda sul telefono, offline, e può applicare ciò che consiglia. La prima risposta richiede qualche secondo.</string>
-    <string name="assistant_q_improve">Cosa miglioreresti?</string>
-    <string name="assistant_q_light">Come sistemo la luce?</string>
-    <string name="assistant_q_style">Che stile le si addice?</string>
-    <string name="assistant_q_shoot">Come potevo scattarla meglio?</string>
-    <string name="assistant_chat_hint">Chiedi qualcosa sulla foto</string>
-    <string name="assistant_chat_send">Invia</string>
-    <string name="assistant_chat_stop">Ferma</string>
-    <string name="assistant_chat_clear">Nuova conversazione</string>
-    <string name="assistant_chat_looking">Sto guardando la foto…</string>
-    <string name="assistant_chat_failed">L\'assistente non è riuscito a rispondere. Riprova, oppure libera un po\' di memoria.</string>
-    <string name="assistant_chat_missing">Per chiedere qualcosa sulla foto installa il pacchetto Assistente da Impostazioni › Modelli IA.</string>
-    <string name="assistant_chat_unsupported">La chat richiede un telefono a 64 bit.</string>
-    <string name="settings_model_assistant">Assistente</string>
-    <string name="settings_model_assistant_desc">Risponde alle domande sulla foto nell\'Assistente dell\'editor · %1$s</string>
-    <string name="assistant_apply_edits">Applica alla foto</string>
-    <string name="assistant_applying">Applico le modifiche…</string>
-    <string name="assistant_applied">Fatto: %1$s</string>
-    <string name="assistant_applied_none">Da questa risposta non c\'è nessuna modifica da applicare.</string>
-    <string name="assistant_undo">Annulla</string>
-    <string name="assistant_preset">preset %1$s</string>
-    <string name="assistant_target_sky">Cielo</string>
-    <string name="assistant_target_subject">Soggetto</string>
-    <string name="assistant_target_background">Sfondo</string>
-    <string name="assistant_mask_name">Assistente</string>
 </resources>

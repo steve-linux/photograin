@@ -197,6 +197,7 @@ fun SettingsScreen(onClose: () -> Unit, onShowTips: () -> Unit) {
                 onChange = { options -> store.update { it.copy(export = options) } },
                 Modifier.padding(horizontal = 16.dp),
                 allowUpscale = false,
+                hdr = true,
             )
 
             Section(R.string.settings_appearance)
@@ -325,7 +326,6 @@ private fun ModelsSection() {
             ModelPack.MASKS -> R.string.settings_model_masks to R.string.settings_model_masks_desc
             ModelPack.DEPTH -> R.string.settings_model_depth to R.string.settings_model_depth_desc
             ModelPack.FACES -> R.string.settings_model_faces to R.string.settings_model_faces_desc
-            ModelPack.ASSISTANT -> R.string.settings_model_assistant to R.string.settings_model_assistant_desc
             else -> R.string.settings_model_isnet to R.string.settings_model_isnet_desc
         }
         InfoRow(

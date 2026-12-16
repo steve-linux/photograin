@@ -46,6 +46,17 @@ if(ANDROID)
     target_link_options(photograin_hdr PRIVATE "-Wl,-z,max-page-size=16384")
 endif()
 
+# Panorama stitching: own code only, like the HDR merge.
+add_library(pano_core STATIC pano_stitch.cpp)
+target_compile_options(pano_core PRIVATE -Wall -O3 -fexceptions)
+
+if(ANDROID)
+    add_library(photograin_pano SHARED pano_jni.cpp)
+    target_link_libraries(photograin_pano PRIVATE pano_core jnigraphics log)
+    target_compile_options(photograin_pano PRIVATE -Wall -fexceptions)
+    target_link_options(photograin_pano PRIVATE "-Wl,-z,max-page-size=16384")
+endif()
+
 # --- JPEG XL and AVIF ----------------------------------------------------------------------
 # libjxl (BSD-3-Clause) with its highway, brotli and skcms submodules; libavif (BSD-2-Clause)
 # with libaom (BSD-2-Clause) as the AV1 encoder. All are git submodules built from source,
@@ -116,7 +127,8 @@ set(NCNN_LAYERS Input Convolution PReLU PixelShuffle Interp BinaryOp Split Pooli
                 Packing Cast Padding Crop Flatten Reshape Gemm InnerProduct ReLU Clip Sigmoid Swish HardSwish
                 HardSigmoid Mish ELU Eltwise Concat
                 GELU LayerNorm MatMul Permute Slice Softmax Squeeze
-                MultiHeadAttention)  # Depth Anything V2 (depth pack)
+                MultiHeadAttention  # Depth Anything V2 (depth pack)
+                SDPA)  # SCUNet's window attention, on the GPU as well
 file(STRINGS ncnn/src/CMakeLists.txt NCNN_LAYER_LINES REGEX "^ncnn_add_layer\\(")
 foreach(line ${NCNN_LAYER_LINES})
     string(REGEX REPLACE "^ncnn_add_layer\\(([A-Za-z0-9_]+).*" "\\1" layer "${line}")
@@ -155,36 +167,4 @@ if(ANDROID)
     target_link_libraries(photograin_ai PRIVATE ai_core android jnigraphics log)
     target_compile_options(photograin_ai PRIVATE -Wall)
     target_link_options(photograin_ai PRIVATE "-Wl,-z,max-page-size=16384")
-endif()
-
-# --- Photo assistant: a small vision language model ------------------------------------------
-# llama.cpp (MIT), pinned as a git submodule, with its multimodal library mtmd, runs the model
-# of the assistant pack on the CPU. 64-bit only: the model needs more memory than a 32-bit
-# process gets. ggml is built as shared libraries with one CPU backend per instruction set
-# (dot product, i8mm, SVE...), and the fastest the phone runs is loaded at startup, so
-# old phones work and new ones are not held back.
-if(ANDROID AND (ANDROID_ABI STREQUAL "arm64-v8a" OR ANDROID_ABI STREQUAL "x86_64"))
-    set(BUILD_SHARED_LIBS ON)
-    foreach(opt BUILD_COMMON BUILD_TOOLS BUILD_TESTS BUILD_EXAMPLES BUILD_SERVER BUILD_APP OPENSSL)
-        set(LLAMA_${opt} OFF CACHE BOOL "" FORCE)
-    endforeach()
-    set(LLAMA_BUILD_MTMD ON CACHE BOOL "" FORCE)
-    set(MTMD_VIDEO OFF CACHE BOOL "" FORCE)
-    set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
-    set(GGML_BACKEND_DL ON CACHE BOOL "" FORCE)
-    set(GGML_CPU_ALL_VARIANTS ON CACHE BOOL "" FORCE)
-    set(GGML_LLAMAFILE OFF CACHE BOOL "" FORCE)
-    set(GGML_OPENMP OFF CACHE BOOL "" FORCE)  # ggml's own thread pool: no libomp to ship
-    set(GGML_VULKAN OFF CACHE BOOL "" FORCE)
-    set(VLM_SAVED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS}")
-    set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -Wl,-z,max-page-size=16384")
-    set(CMAKE_MODULE_LINKER_FLAGS "${CMAKE_MODULE_LINKER_FLAGS} -Wl,-z,max-page-size=16384")
-    add_subdirectory(llama.cpp EXCLUDE_FROM_ALL)
-    set(CMAKE_SHARED_LINKER_FLAGS "${VLM_SAVED_LINKER_FLAGS}")
-    unset(BUILD_SHARED_LIBS)
-
-    add_library(photograin_vlm SHARED vlm.cpp vlm_jni.cpp)
-    target_link_libraries(photograin_vlm PRIVATE mtmd llama ggml jnigraphics log)
-    target_compile_options(photograin_vlm PRIVATE -Wall -O2)
-    target_link_options(photograin_vlm PRIVATE "-Wl,-z,max-page-size=16384")
 endif()

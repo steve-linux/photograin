@@ -467,27 +467,12 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                 val aiTools = QuickAction.availableEntries().isNotEmpty()
                 val modes = buildList {
                     add(R.string.assistant_advice)
-                    add(R.string.assistant_ask)
                     if (aiTools) add(R.string.quick_title)
                 }
                 val mode = modes.getOrElse(assistantMode) { modes[0] }
                 WorkspaceModeTabs(modes, modes.indexOf(mode)) { assistantMode = it }
                 if (mode == R.string.quick_title) {
                     QuickActionsBar(onAction = ::quickAction)
-                } else if (mode == R.string.assistant_ask) {
-                    AssistantChat(
-                        messages = state.chat,
-                        installed = state.assistantPack,
-                        loading = state.chatLoading,
-                        answering = state.chatAnswering,
-                        failed = state.chatFailed,
-                        applying = state.chatApplying,
-                        onAsk = viewModel::askAssistant,
-                        onStop = viewModel::stopAssistant,
-                        onClear = viewModel::clearChat,
-                        onApply = viewModel::applyAssistantEdits,
-                        onUndo = viewModel::undo,
-                    )
                 } else {
                     AssistantPanel(
                         facts = state.facts,
