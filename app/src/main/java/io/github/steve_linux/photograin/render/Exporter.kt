@@ -8,8 +8,10 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Rect
+import android.net.Uri
 import android.opengl.GLES30
 import io.github.steve_linux.photograin.data.AiDenoiseSource
+import io.github.steve_linux.photograin.data.DenoiseCache
 import io.github.steve_linux.photograin.data.AiDenoiser
 import io.github.steve_linux.photograin.data.AiUpscaleSource
 import io.github.steve_linux.photograin.data.ColorSpaces
@@ -87,7 +89,8 @@ object Exporter {
     /**
      * The source to render and the options to render it with: [original] without its noise when
      * the edit asks for the AI noise reduction (and its pack is installed), and for an AI
-     * enlargement already enlarged by Real-ESRGAN, rendered at its own size.
+     * enlargement already enlarged by Real-ESRGAN, rendered at its own size. With [uri], the
+     * photo [original] was opened from, the noise reduction is kept on disk for the next export.
      */
     fun prepare(
         context: Context,
@@ -95,10 +98,15 @@ object Exporter {
         base: BaseOrientation,
         edit: EditState,
         options: ExportOptions,
+        uri: Uri? = null,
     ): Pair<RegionSource, ExportOptions> {
         // The AI noise reduction comes first: the enlargement and every edit start from its result.
         val amount = edit.adjustments.aiDenoise
-        val source = if (amount > 0f && AiDenoiser.isAvailable(context)) AiDenoiseSource(context, original, amount) else original
+        val source = if (amount > 0f && AiDenoiser.isAvailable(context)) {
+            AiDenoiseSource(context, original, amount, uri?.let { DenoiseCache.folder(context, it) })
+        } else {
+            original
+        }
         if (!options.aiUpscale || options.upscale <= 1) return source to options
         val full = GeometryMapper(source.width, source.height, base, edit.geometry).outputSize
         val factor = scaleFor(full, null, options.upscale)
