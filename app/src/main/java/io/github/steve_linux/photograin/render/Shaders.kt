@@ -838,8 +838,10 @@ vec3 defringe(vec3 s) {
     float fringe = 0.0;
     if (uDefringeAuto) {
         float purple = smoothstep(250.0, 275.0, h) * (1.0 - smoothstep(315.0, 340.0, h));
-        float green = smoothstep(85.0, 100.0, h) * (1.0 - smoothstep(150.0, 165.0, h));
-        fringe = max(purple, green) * smoothstep(0.08, 0.25, hsv.y) * smoothstep(0.12, 0.30, contrast);
+        fringe = purple * smoothstep(0.08, 0.25, hsv.y) * smoothstep(0.12, 0.30, contrast);
+        // Green fringes are fainter and run from yellow-green to blue-green: the switch removes
+        // them as the manual green amount at 0.5 does, over its default range (80 to 160).
+        fringe = max(fringe, manualFringe(h, hsv.y, contrast, vec4(80.0, 160.0, 0.5, 0.0)));
     }
     fringe = max(fringe, manualFringe(h, hsv.y, contrast, uFringePurple));
     fringe = max(fringe, manualFringe(h, hsv.y, contrast, uFringeGreen));

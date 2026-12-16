@@ -79,6 +79,12 @@ const fs = require('fs');
     const gf = image((x, y) => x < 7 ? [0, 0, 0] : x == 7 ? [120, 180, 40] : [255, 255, 255]);
     out.greenFringeBefore = px(render(gf, manual([250, 320, 0], [80, 160, 0])), 7, 4);
     out.manualGreen = px(render(gf, manual([250, 320, 0], [80, 160, 0.5])), 7, 4);
+    // The automatic switch alone on the same yellow-green fringe, and on a flat green area.
+    const auto = () => { manual([250, 320, 0], [80, 160, 0])(); gl.uniform1i(L('uDefringeAuto'), 1); };
+    out.autoGreen = px(render(gf, auto), 7, 4);
+    const flatGreen = image((x, y) => y >= 12 ? [120, 180, 40] : (x < 7 ? [0, 0, 0] : [255, 255, 255]));
+    out.autoFlatGreen = [px(render(flatGreen, manual([250, 320, 0], [80, 160, 0])), 7, 14), px(render(flatGreen, auto), 7, 14)];
+    gl.uniform1i(L('uDefringeAuto'), 0);
     out.manualOutsideRange = px(render(fr, manual([300, 340, 1], [80, 160, 0])), 7, 4);
     gl.uniform1i(L('uDefringe'), 0); gl.uniform4f(L('uFringePurple'), 0, 0, 0, 0); gl.uniform4f(L('uFringeGreen'), 0, 0, 0, 0);
     // Photo behind a cutout: a linear mask keeps the left half (x < 0.5); the backdrop, red on
@@ -185,6 +191,8 @@ const fs = require('fs');
     'manual purple defringe keeps flat purple': same(res.manualPurple[1], res.noDefringe[1]),
     'manual green defringe leaves a purple fringe': same(res.manualGreenOnly, res.noDefringe[0]),
     'manual green defringe clears a yellow-green fringe with the default range': !gray(res.greenFringeBefore) && gray(res.manualGreen),
+    'automatic defringe clears a yellow-green fringe': !gray(res.greenFringeBefore) && gray(res.autoGreen),
+    'automatic defringe keeps flat green': same(res.autoFlatGreen[1], res.autoFlatGreen[0]),
     'manual defringe leaves hues outside its range': same(res.manualOutsideRange, res.noDefringe[0]),
     'backdrop keeps the subject': same(res.backdrop[0], res.base[0]),
     'backdrop fills outside the subject, top': same(res.backdrop[1], [220, 30, 30]),
