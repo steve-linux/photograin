@@ -817,6 +817,32 @@ float manualFringe(float h, float saturation, float contrast, vec4 c) {
     return min(1.0, 2.0 * a) * band * edge * smoothstep(0.04, 0.15, saturation);
 }
 
+// A green fringe is a line a few pixels wide along a strong edge; leaves and grass are areas of
+// the same hues. Looking out to a few times the widest fringe, both ways in eight directions:
+// x is the share of neighbors with this pixel's color (along the line only, for a fringe), and
+// y is the luminance contrast across the edge.
+vec2 greenSurround(vec3 s, float l) {
+    vec2 r = uGeoTexel * max(3.0, 0.0035 * uLongEdgePx);
+    vec3 chroma = s - l;
+    float lo = l;
+    float hi = l;
+    float alike = 0.0;
+    for (int i = 0; i < 8; i++) {
+        float a = float(i) * 0.7853982;
+        vec2 o = vec2(cos(a), sin(a)) * r;
+        for (int j = 1; j <= 2; j++) {
+            vec3 c = textureLod(uGeo, vCoord + float(j) * o, gGeoLod).rgb;
+            float n = dot(c, LUMA);
+            lo = min(lo, n);
+            hi = max(hi, n);
+            vec3 k = c - n;
+            float kl = length(k);
+            alike += step(0.03, kl) * step(0.8 * length(chroma) * kl, dot(chroma, k));
+        }
+    }
+    return vec2(alike / 16.0, hi - lo);
+}
+
 vec3 defringe(vec3 s) {
     float manual = max(uFringePurple.z, uFringeGreen.z);
     vec2 r = uGeoTexel * max(1.0, 0.0008 * uLongEdgePx) * (1.0 + 1.5 * manual);
@@ -832,17 +858,25 @@ vec3 defringe(vec3 s) {
         hi = max(hi, max(n1, n2));
     }
     float contrast = hi - lo;
-    if (contrast < 0.02) return s;
     vec3 hsv = rgbToHsv(s);
     float h = hsv.x * 360.0;
     float fringe = 0.0;
     if (uDefringeAuto) {
         float purple = smoothstep(250.0, 275.0, h) * (1.0 - smoothstep(315.0, 340.0, h));
-        float green = smoothstep(85.0, 100.0, h) * (1.0 - smoothstep(150.0, 165.0, h));
-        fringe = max(purple, green) * smoothstep(0.08, 0.25, hsv.y) * smoothstep(0.12, 0.30, contrast);
+        fringe = purple * smoothstep(0.08, 0.25, hsv.y) * smoothstep(0.12, 0.30, contrast);
+        // Green, from yellow-green to blue-green (80 to 160 degrees): only a thin line on a
+        // strong edge, never a green area, however textured.
+        float green = smoothstep(70.0, 80.0, h) * (1.0 - smoothstep(160.0, 170.0, h)) * smoothstep(0.06, 0.2, hsv.y);
+        if (green > 0.0) {
+            vec2 around = greenSurround(s, l);
+            float thin = 1.0 - smoothstep(0.35, 0.6, around.x);
+            fringe = max(fringe, green * thin * smoothstep(0.2, 0.4, around.y));
+        }
     }
-    fringe = max(fringe, manualFringe(h, hsv.y, contrast, uFringePurple));
-    fringe = max(fringe, manualFringe(h, hsv.y, contrast, uFringeGreen));
+    if (contrast >= 0.02) {
+        fringe = max(fringe, manualFringe(h, hsv.y, contrast, uFringePurple));
+        fringe = max(fringe, manualFringe(h, hsv.y, contrast, uFringeGreen));
+    }
     return mix(s, vec3(l), fringe);
 }
 
