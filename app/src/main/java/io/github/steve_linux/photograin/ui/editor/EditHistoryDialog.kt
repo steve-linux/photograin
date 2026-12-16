@@ -92,6 +92,7 @@ private fun areaLabel(area: EditChanges.Area) = when (area) {
     EditChanges.Area.POINT_COLOR -> R.string.panel_point_color
     EditChanges.Area.GRADING -> R.string.mode_grading
     EditChanges.Area.MONOCHROME -> R.string.mode_monochrome
+    EditChanges.Area.CALIBRATION -> R.string.mode_calibration
     EditChanges.Area.LOOK -> R.string.tool_look
     EditChanges.Area.PROFILE -> R.string.profile_title
     EditChanges.Area.WHITE_BALANCE -> R.string.wb_title
