@@ -817,48 +817,66 @@ float manualFringe(float h, float saturation, float contrast, vec4 c) {
     return min(1.0, 2.0 * a) * band * edge * smoothstep(0.04, 0.15, saturation);
 }
 
+// A green fringe is a line a few pixels wide along a strong edge; leaves and grass are areas of
+// the same hues. Looking out to a few times the widest fringe, both ways in eight directions:
+// x is the share of neighbors with this pixel's color (along the line only, for a fringe), and
+// y is the luminance contrast across the edge.
+vec2 greenSurround(vec3 s, float l) {
+    vec2 r = uGeoTexel * max(3.0, 0.0035 * uLongEdgePx);
+    vec3 chroma = s - l;
+    float lo = l;
+    float hi = l;
+    float alike = 0.0;
+    for (int i = 0; i < 8; i++) {
+        float a = float(i) * 0.7853982;
+        vec2 o = vec2(cos(a), sin(a)) * r;
+        for (int j = 1; j <= 2; j++) {
+            vec3 c = textureLod(uGeo, vCoord + float(j) * o, gGeoLod).rgb;
+            float n = dot(c, LUMA);
+            lo = min(lo, n);
+            hi = max(hi, n);
+            vec3 k = c - n;
+            float kl = length(k);
+            alike += step(0.03, kl) * step(0.8 * length(chroma) * kl, dot(chroma, k));
+        }
+    }
+    return vec2(alike / 16.0, hi - lo);
+}
+
 vec3 defringe(vec3 s) {
     float manual = max(uFringePurple.z, uFringeGreen.z);
     vec2 r = uGeoTexel * max(1.0, 0.0008 * uLongEdgePx) * (1.0 + 1.5 * manual);
     float l = dot(s, LUMA);
     float lo = l;
     float hi = l;
-    // How many neighbors share this pixel's color: a fringe is a thin line along an edge, so only
-    // the few neighbors along that line do, while in leaves or grass most of them do.
-    vec3 chroma = s - l;
-    float chromaLen = length(chroma);
-    float alike = 0.0;
     for (int i = 0; i < 8; i++) {
         float a = float(i) * 0.7853982;
         vec2 o = vec2(cos(a), sin(a)) * r;
-        vec3 c1 = textureLod(uGeo, vCoord + o, gGeoLod).rgb;
-        vec3 c2 = textureLod(uGeo, vCoord + 2.0 * o, gGeoLod).rgb;
-        float n1 = dot(c1, LUMA);
-        float n2 = dot(c2, LUMA);
+        float n1 = dot(textureLod(uGeo, vCoord + o, gGeoLod).rgb, LUMA);
+        float n2 = dot(textureLod(uGeo, vCoord + 2.0 * o, gGeoLod).rgb, LUMA);
         lo = min(lo, min(n1, n2));
         hi = max(hi, max(n1, n2));
-        vec3 k1 = c1 - n1;
-        vec3 k2 = c2 - n2;
-        alike += step(0.8 * chromaLen * length(k1), dot(chroma, k1)) * step(0.5 * chromaLen, length(k1));
-        alike += step(0.8 * chromaLen * length(k2), dot(chroma, k2)) * step(0.5 * chromaLen, length(k2));
     }
     float contrast = hi - lo;
-    if (contrast < 0.02) return s;
     vec3 hsv = rgbToHsv(s);
     float h = hsv.x * 360.0;
     float fringe = 0.0;
     if (uDefringeAuto) {
         float purple = smoothstep(250.0, 275.0, h) * (1.0 - smoothstep(315.0, 340.0, h));
         fringe = purple * smoothstep(0.08, 0.25, hsv.y) * smoothstep(0.12, 0.30, contrast);
-        // Green fringes run from yellow-green to blue-green (80 to 160 degrees), but leaves and
-        // grass have those hues too: only a thin green line on a strong edge counts, never a
-        // green area, however textured.
-        float green = smoothstep(70.0, 80.0, h) * (1.0 - smoothstep(160.0, 170.0, h));
-        float thin = 1.0 - smoothstep(0.35, 0.6, alike / 16.0);
-        fringe = max(fringe, green * thin * smoothstep(0.06, 0.2, hsv.y) * smoothstep(0.2, 0.4, contrast));
+        // Green, from yellow-green to blue-green (80 to 160 degrees): only a thin line on a
+        // strong edge, never a green area, however textured.
+        float green = smoothstep(70.0, 80.0, h) * (1.0 - smoothstep(160.0, 170.0, h)) * smoothstep(0.06, 0.2, hsv.y);
+        if (green > 0.0) {
+            vec2 around = greenSurround(s, l);
+            float thin = 1.0 - smoothstep(0.35, 0.6, around.x);
+            fringe = max(fringe, green * thin * smoothstep(0.2, 0.4, around.y));
+        }
     }
-    fringe = max(fringe, manualFringe(h, hsv.y, contrast, uFringePurple));
-    fringe = max(fringe, manualFringe(h, hsv.y, contrast, uFringeGreen));
+    if (contrast >= 0.02) {
+        fringe = max(fringe, manualFringe(h, hsv.y, contrast, uFringePurple));
+        fringe = max(fringe, manualFringe(h, hsv.y, contrast, uFringeGreen));
+    }
     return mix(s, vec3(l), fringe);
 }
 
