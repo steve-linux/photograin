@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Photograin – Manuale d'uso</title>
+<style>
+@page { size: A4; margin: 20mm 18mm 20mm 18mm; }
+@page :first { margin: 0; }
+* { box-sizing: border-box; }
+body { font-family: "Noto Sans", "DejaVu Sans", sans-serif; font-size: 10pt; line-height: 1.5; color: #1d1d1f; margin: 0; }
+h1, h2, h3, h4 { font-weight: 600; line-height: 1.25; color: #111; }
+h1 { font-size: 21pt; margin: 0 0 4mm; padding-bottom: 2mm; border-bottom: 2px solid #2f7cf6; break-before: page; }
+h1 .num { color: #2f7cf6; margin-right: 3mm; }
+h2 { font-size: 13.5pt; margin: 7mm 0 2mm; break-after: avoid; }
+h3 { font-size: 11pt; margin: 5mm 0 1.5mm; break-after: avoid; color: #2a2a2a; }
+p { margin: 0 0 2.5mm; }
+ul, ol { margin: 0 0 3mm; padding-left: 6mm; }
+li { margin-bottom: 1mm; }
+b, strong { font-weight: 600; }
+.ui { font-weight: 600; color: #1557c0; }
+.tip, .note, .warn { border-radius: 2mm; padding: 2.5mm 3.5mm; margin: 3mm 0; break-inside: avoid; }
+.tip { background: #eaf2ff; border-left: 3px solid #2f7cf6; }
+.note { background: #f3f3f5; border-left: 3px solid #8e8e93; }
+.warn { background: #fff4e5; border-left: 3px solid #f5a623; }
+.tip::before { content: "Suggerimento  "; font-weight: 600; color: #1557c0; }
+.note::before { content: "Nota  "; font-weight: 600; color: #555; }
+.warn::before { content: "Attenzione  "; font-weight: 600; color: #b26a00; }
+table { border-collapse: collapse; width: 100%; margin: 2mm 0 4mm; font-size: 9pt; break-inside: auto; }
+th, td { border-bottom: 1px solid #ddd; padding: 1.5mm 2mm; text-align: left; vertical-align: top; }
+th { background: #f3f3f5; font-weight: 600; }
+tr { break-inside: avoid; }
+figure { float: right; width: 52mm; margin: 0 0 4mm 6mm; break-inside: avoid; }
+figure img { width: 100%; border-radius: 3mm; border: 1px solid #ccc; display: block; }
+figcaption { font-size: 8pt; color: #666; margin-top: 1.5mm; text-align: center; }
+.clear { clear: both; }
+.steps { counter-reset: s; list-style: none; padding-left: 0; }
+.steps li { counter-increment: s; padding-left: 8mm; position: relative; }
+.steps li::before { content: counter(s); position: absolute; left: 0; top: 0.3mm; width: 5mm; height: 5mm; border-radius: 50%; background: #2f7cf6; color: #fff; font-size: 7.5pt; font-weight: 600; text-align: center; line-height: 5mm; }
+
+/* Copertina */
+.cover { height: 297mm; width: 210mm; position: relative; background: linear-gradient(160deg, #15181e 0%, #23314a 60%, #2f7cf6 140%); color: #fff; padding: 40mm 25mm; }
+.cover img.icon { width: 34mm; height: 34mm; border-radius: 8mm; }
+.cover h1 { border: none; color: #fff; font-size: 40pt; margin: 12mm 0 2mm; break-before: avoid; padding: 0; }
+.cover .sub { font-size: 17pt; color: #cfd8e8; margin-bottom: 20mm; }
+.cover .desc { font-size: 11pt; color: #e3e8f0; max-width: 140mm; line-height: 1.6; }
+.cover .foot { position: absolute; bottom: 25mm; left: 25mm; right: 25mm; font-size: 9pt; color: #aab6c9; border-top: 1px solid rgba(255,255,255,.25); padding-top: 4mm; }
+.cover .shots { position: absolute; right: 22mm; bottom: 45mm; display: flex; gap: 4mm; }
+.cover .shots img { width: 36mm; border-radius: 3mm; box-shadow: 0 2mm 6mm rgba(0,0,0,.5); }
+
+/* Indice */
+.toc { break-before: page; }
+.toc h1 { break-before: avoid; }
+.toc ol { list-style: none; padding: 0; columns: 2; column-gap: 10mm; }
+.toc li { margin-bottom: 1.8mm; break-inside: avoid; }
+.toc a { color: #1d1d1f; text-decoration: none; }
+.toc a .n { color: #2f7cf6; font-weight: 600; display: inline-block; width: 7mm; }
+.toc ul { list-style: none; padding-left: 7mm; margin: 0.5mm 0 0; font-size: 8.5pt; color: #555; }
+.toc ul li { margin-bottom: 0.3mm; }
+.toc ul a { color: #555; }
+a { color: #1557c0; }
+.kbd { display: inline-block; border: 1px solid #bbb; border-radius: 1mm; padding: 0 1.2mm; font-size: 8.5pt; background: #fafafa; }
+</style>
+</head>
+<body>
+
+<!-- ============ COPERTINA ============ -->
+<section class="cover">
+  <img class="icon" src="../../site/img/icon-512.png" alt="">
+  <h1>Photograin</h1>
+  <div class="sub">Manuale d'uso dettagliato</div>
+  <div class="desc">Editor fotografico non distruttivo per Android, libero (GNU GPL v3 o successiva) e pensato per F-Droid. Questa guida spiega, passo per passo, tutte le funzioni dell'app: dalla prima foto aperta alle maschere con l'IA, dall'esportazione in Ultra HDR all'organizzazione dell'archivio.</div>
+  <div class="shots"><img src="../../site/img/it/luce.jpg" alt=""><img src="../../site/img/it/ia_sfondo.jpg" alt=""></div>
+  <div class="foot">Versione dell'app descritta: 0.3.0 · Dicembre 2026 · Photograin è software libero: puoi ridistribuirlo e modificarlo secondo la GNU GPL versione 3 o successiva.</div>
+</section>
+
+<!-- ============ INDICE ============ -->
+<section class="toc">
+<h1>Indice</h1>
+<ol>
+  <li><a href="#c1"><span class="n">1</span>Introduzione</a></li>
+  <li><a href="#c2"><span class="n">2</span>La schermata iniziale</a></li>
+  <li><a href="#c3"><span class="n">3</span>L'editor: comandi e gesti</a></li>
+  <li><a href="#c4"><span class="n">4</span>Assistente e strumenti IA rapidi</a></li>
+  <li><a href="#c5"><span class="n">5</span>Profili, stili e preset</a></li>
+  <li><a href="#c6"><span class="n">6</span>Ritaglio, rotazione e prospettiva</a></li>
+  <li><a href="#c7"><span class="n">7</span>Luce</a></li>
+  <li><a href="#c8"><span class="n">8</span>Colore</a></li>
+  <li><a href="#c9"><span class="n">9</span>Effetti</a></li>
+  <li><a href="#c10"><span class="n">10</span>Dettagli e riduzione rumore</a></li>
+  <li><a href="#c11"><span class="n">11</span>Ottica</a></li>
+  <li><a href="#c12"><span class="n">12</span>Grafica: cornici, testo e forme</a></li>
+  <li><a href="#c13"><span class="n">13</span>Maschere (regolazioni locali)</a></li>
+  <li><a href="#c14"><span class="n">14</span>Ritocco e rimozione oggetti</a></li>
+  <li><a href="#c15"><span class="n">15</span>Cronologia, versioni e copia delle modifiche</a></li>
+  <li><a href="#c16"><span class="n">16</span>Esportare le foto</a></li>
+  <li><a href="#c17"><span class="n">17</span>Modifica in serie</a></li>
+  <li><a href="#c18"><span class="n">18</span>Unione HDR e panorama</a></li>
+  <li><a href="#c19"><span class="n">19</span>Organizzare le foto</a></li>
+  <li><a href="#c20"><span class="n">20</span>Fotocamera e assistente di scatto</a></li>
+  <li><a href="#c21"><span class="n">21</span>Modificare un video</a></li>
+  <li><a href="#c22"><span class="n">22</span>Impostazioni e pacchetti di modelli IA</a></li>
+  <li><a href="#c23"><span class="n">23</span>Privacy e permessi</a></li>
+  <li><a href="#c24"><span class="n">24</span>Domande frequenti e problemi</a></li>
+  <li><a href="#c25"><span class="n">A</span>Appendice: gesti, formati, pacchetti</a></li>
+</ol>
+</section>
+
+<!-- ============ 1 ============ -->
+<h1 id="c1"><span class="num">1</span>Introduzione</h1>
+<p>Photograin è un editor fotografico completo per Android, simile per impostazione ai programmi di sviluppo professionali, ma interamente libero e funzionante senza connessione. Ogni regolazione è mostrata in tempo reale grazie alla GPU del telefono, e la foto esportata corrisponde esattamente a quella vista a schermo.</p>
+
+<h2>I principi su cui si basa</h2>
+<ul>
+  <li><b>Non distruttivo.</b> La foto originale non viene mai modificata. Ogni foto ha una "ricetta" con tutte le modifiche, salvata a parte nello spazio dell'app. Puoi riaprirla, cambiarla o tornare indietro in qualsiasi momento; solo quando tocchi <span class="ui">Esporta</span> viene creata una nuova copia.</li>
+  <li><b>Tutto sul telefono.</b> Anche le funzioni di intelligenza artificiale (scontorno, cielo, rimozione oggetti, riduzione rumore, ingrandimento) girano sul dispositivo. L'app non va mai in rete, salvo la mappa dettagliata di OpenStreetMap, che è facoltativa e chiede conferma.</li>
+  <li><b>Un solo permesso, facoltativo.</b> L'accesso alle foto del telefono serve solo per la Galleria, la Mappa e le Persone. Senza, puoi sempre aprire le foto una alla volta dalle finestre di sistema.</li>
+  <li><b>Software libero.</b> Licenza GNU GPL v3 o successiva, nessuna pubblicità, nessun tracciamento, nessuna dipendenza da servizi Google.</li>
+</ul>
+
+<h2>Formati che puoi aprire</h2>
+<p>JPEG, PNG, WebP, HEIC/HEIF, AVIF, JPEG XL, TIFF e i file RAW delle fotocamere (DNG, CR2, CR3, NEF, ARW, RAF, ORF, RW2 e molti altri, sviluppati con LibRaw). I RAW restano a 16 bit per canale fino alla GPU, così ombre e luci si recuperano senza scalini. Le foto con profilo colore ad ampia gamma (Display P3, Adobe RGB) e i RAW vengono modificati in Display P3, senza perdere i colori più saturi.</p>
+
+<h2>Come è organizzato questo manuale</h2>
+<p>I capitoli 2–4 spiegano come muoversi nell'app. I capitoli 5–14 descrivono uno per uno gli strumenti dell'editor, nell'ordine in cui compaiono. I capitoli 15–18 riguardano il salvataggio, il lavoro su molte foto e l'unione di più scatti. I capitoli 19–23 coprono archivio, fotocamera, video, impostazioni e privacy. In fondo trovi le risposte ai problemi più comuni e un riepilogo di gesti e formati.</p>
+<div class="tip">In ogni pannello dell'editor il menu <span class="ui">⋮</span> contiene <span class="ui">Guida a questo strumento</span>, e tenendo premuto il nome di un cursore leggi a cosa serve. Nella schermata iniziale, <span class="ui">Impara</span> apre una guida breve a tutte le funzioni.</div>
+
+<!-- ============ 2 ============ -->
+<h1 id="c2"><span class="num">2</span>La schermata iniziale</h1>
+<figure><img src="../../site/img/it/home.jpg" alt=""><figcaption>La scheda Home con le modifiche recenti</figcaption></figure>
+<p>All'apertura Photograin mostra la schermata iniziale, divisa in schede nella barra in basso.</p>
+
+<h3>Home</h3>
+<ul>
+  <li><b>Le tue modifiche</b>: le ultime foto modificate. La freccia in fondo alla riga porta all'elenco completo.</li>
+  <li><b>Foto recenti</b>: gli ultimi scatti del telefono, per aprirli con un tocco.</li>
+  <li><b>Inizia a modificare</b>: scorciatoie verso gli strumenti IA (Rimuovi sfondo, Sfoca sfondo, Sfocatura obiettivo, Cancella oggetto, Migliora qualità), la modifica di un video e altre funzioni. Scegli prima cosa fare, poi la foto.</li>
+  <li><b>Impara</b>: la guida integrata, con una scheda per ogni area dell'app.</li>
+</ul>
+
+<h3>Tutte le foto</h3>
+<p>Tutte le foto che hai modificato, con le loro versioni. Puoi cercare per nome del file o della versione, ordinare per <span class="ui">Aperte di recente</span>, <span class="ui">Nome A–Z</span> o <span class="ui">Più stelle</span>, e filtrare per stato (modificate / non modificate), valutazione, etichetta colore e contrassegno (Scelte, Scartate, Senza contrassegno). Il pulsante di confronto mostra originale e modifica affiancati.</p>
+
+<h3>Galleria</h3>
+<p>Le foto del telefono, raggruppate per giorno (Oggi, Ieri…) e per album. La prima volta Photograin chiede il permesso di leggerle; puoi anche condividerne solo alcune (da Android 14) e aggiungerne altre in seguito con <span class="ui">Scegline altre</span>. Tenendo premuta una foto entri nella selezione multipla, da cui puoi:</p>
+<ul>
+  <li>avviare la <b>Modifica in serie</b> (capitolo 17);</li>
+  <li>aggiungere le foto a un <b>album</b> o assegnare <b>parole chiave</b>;</li>
+  <li><b>analizzare il contenuto</b> per la ricerca (capitolo 19).</li>
+</ul>
+<p>Il pulsante a forma di raffica apre la <b>Raccolta assistita</b> (capitolo 19). Nelle griglie, avvicina o allontana due dita per cambiare quante foto stanno in una riga.</p>
+
+<h3>Mappa e Persone</h3>
+<p>La scheda <b>Mappa</b> mostra dove sono state scattate le foto; la scheda <b>Persone</b> le raggruppa per volto. Entrambe sono descritte nel capitolo 19.</p>
+
+<h3>Aprire una foto</h3>
+<ol class="steps">
+  <li>Tocca il pulsante <span class="ui">+</span> (<span class="ui">Apri foto</span>) per sceglierla da qualsiasi app o cartella, oppure toccala nella Galleria o tra le recenti.</li>
+  <li>In alternativa, da un'altra app (galleria, file manager) usa <span class="ui">Condividi</span> o <span class="ui">Modifica con</span> e scegli <span class="ui">Modifica con Photograin</span>.</li>
+  <li>La foto si apre nell'editor. Le modifiche si salvano da sole: per riprenderle basta riaprirla dalle recenti.</li>
+</ol>
+
+<h3>Il menu della schermata iniziale</h3>
+<p>Dal menu in alto raggiungi la <b>Fotocamera</b>, <b>Modifica un video</b>, <b>Unisci HDR</b>, <b>Unisci panorama</b>, la modifica <b>In serie</b>, la <b>Guida</b> e le <b>Impostazioni</b>.</p>
+<div class="clear"></div>
+
+<!-- ============ 3 ============ -->
+<h1 id="c3"><span class="num">3</span>L'editor: comandi e gesti</h1>
+<figure><img src="../../site/img/it/luce.jpg" alt=""><figcaption>L'editor con il pannello Luce aperto</figcaption></figure>
+<h2>Barra superiore</h2>
+<ul>
+  <li><b>Indietro</b>: torna alla schermata iniziale; le modifiche restano salvate.</li>
+  <li><b>Annulla / Ripeti</b>: sempre visibili, senza limite di passaggi.</li>
+  <li><b>Confronta prima e dopo</b>: divide la foto in due con una linea da trascinare.</li>
+  <li><b>Esporta</b> (icona condividi): salva una copia della foto modificata (capitolo 16).</li>
+  <li><b>Menu ⋮</b>: Informazioni foto, Istogramma, Cronologia modifiche, Versioni, Copia / Incolla regolazioni, Ripristina…, Guida a questo strumento.</li>
+</ul>
+
+<h2>Barra inferiore</h2>
+<table>
+<tr><th>Voce</th><th>Cosa contiene</th></tr>
+<tr><td>Assistente</td><td>Consigli automatici per la foto e strumenti IA rapidi (capitolo 4).</td></tr>
+<tr><td>Stili</td><td>Profili, preset, LUT, preset adattivi e consigliati (capitolo 5).</td></tr>
+<tr><td>Ritaglio</td><td>Formato, raddrizzamento, rotazione, prospettiva e Upright (capitolo 6).</td></tr>
+<tr><td>Modifica</td><td>Le regolazioni globali, divise in Luce, Colore, Effetti, Dettagli, Ottica e Grafica (capitoli 7–12).</td></tr>
+<tr><td>Maschere</td><td>Regolazioni su una sola parte della foto (capitolo 13).</td></tr>
+<tr><td>Ritocco</td><td>Correttivo, clona, occhi rossi, rimozione con l'IA (capitolo 14).</td></tr>
+</table>
+<p>Un puntino accanto a una voce indica che quel pannello contiene modifiche. Ogni pannello ha il suo pulsante <span class="ui">Ripristina</span>, e la freccia sopra i cursori nasconde il pannello per vedere la foto più grande.</p>
+
+<h2>Gesti sulla foto</h2>
+<ul>
+  <li><b>Tieni premuto</b> sulla foto: mostra l'originale finché non sollevi il dito.</li>
+  <li><b>Tocco breve</b>: nasconde tutti i controlli (foto a schermo intero); un altro tocco li riporta.</li>
+  <li><b>Due dita, allarga/avvicina</b>: ingrandisce fino al dettaglio dei pixel; trascina per spostarti.</li>
+  <li><b>Tocco con due dita</b>: mostra o nasconde l'istogramma sopra la foto.</li>
+</ul>
+
+<h2>Gesti sui cursori</h2>
+<ul>
+  <li><b>Doppio tocco sul nome</b> del cursore: lo riporta al valore iniziale.</li>
+  <li><b>Pressione lunga sul nome</b>: spiega a cosa serve quel cursore.</li>
+  <li><b>Secondo dito sullo schermo</b> mentre muovi un cursore: mostra in blu le ombre chiuse e in rosso le alte luci bruciate.</li>
+</ul>
+<p>I cursori di temperatura, tinta, saturazione, miscelatore colori e grading hanno la traccia colorata, così vedi subito in che direzione sposti il colore.</p>
+
+<h2>Ripristinare</h2>
+<p>Da <span class="ui">⋮ → Ripristina…</span> puoi scegliere tra:</p>
+<ul>
+  <li><b>Regolazioni</b>: tutto torna ai valori iniziali, ma il ritaglio resta;</li>
+  <li><b>Tutto</b>: anche il ritaglio, cioè torna la foto originale;</li>
+  <li><b>All'apertura</b>: la modifica com'era quando hai aperto la foto in questa sessione.</li>
+</ul>
+<p>Anche un ripristino si può sempre annullare.</p>
+<div class="clear"></div>
+
+<!-- ============ 4 ============ -->
+<h1 id="c4"><span class="num">4</span>Assistente e strumenti IA rapidi</h1>
+<h2>Consigli</h2>
+<p>Nella voce <span class="ui">Assistente</span> Photograin guarda la foto (offline) e propone le correzioni utili, ognuna con il motivo. Tocca <span class="ui">Applica</span> per eseguirla o <span class="ui">Non ora</span> per ignorarla. I consigli possibili sono:</p>
+<table>
+<tr><th>Consiglio</th><th>Quando compare</th></tr>
+<tr><td>Raddrizza di N°</td><td>L'orizzonte o le linee sono storti.</td></tr>
+<tr><td>Correggi l'obiettivo</td><td>Esiste un profilo per l'obiettivo usato: toglie distorsione e angoli scuri.</td></tr>
+<tr><td>Recupera le alte luci</td><td>Alcune zone chiare sono bruciate.</td></tr>
+<tr><td>Schiarisci / Scurisci un po'</td><td>La foto è troppo scura o slavata.</td></tr>
+<tr><td>Aggiungi contrasto</td><td>Toni piatti, come dietro un velo.</td></tr>
+<tr><td>Correggi il bilanciamento del bianco</td><td>Dominante giallo-arancio o blu.</td></tr>
+<tr><td>Ravviva i colori</td><td>Colori spenti.</td></tr>
+<tr><td>Riduci il rumore / Togli il rumore con l'IA</td><td>Foto scattata a ISO alti.</td></tr>
+<tr><td>Valorizza il cielo</td><td>Cielo ampio nella foto.</td></tr>
+<tr><td>Illumina / Fai risaltare il soggetto</td><td>Persone nella foto, eventualmente in una foto scura.</td></tr>
+</table>
+<p>Se non c'è nulla da correggere, l'assistente lo dice e suggerisce di provare uno stile.</p>
+
+<h2>Strumenti IA rapidi</h2>
+<p>Gli strumenti di intelligenza artificiale più usati sono a un tocco, nella riga dell'Assistente e in <span class="ui">Inizia a modificare</span> nella Home:</p>
+<ul>
+  <li><b>Rimuovi sfondo</b>: trova il soggetto e rende lo sfondo trasparente, a tinta unita o lo sostituisce con un'altra foto (vedi 13.6).</li>
+  <li><b>Sfoca sfondo</b>: sfoca tutto tranne il soggetto, come un obiettivo molto aperto.</li>
+  <li><b>Sfocatura obiettivo</b>: sfocatura realistica basata sulla profondità stimata (serve il pacchetto Profondità).</li>
+  <li><b>Cancella oggetto</b>: apre il pennello Rimuovi del Ritocco.</li>
+  <li><b>Migliora qualità</b>: ingrandisce la foto con Real-ESRGAN all'esportazione, ideale per foto piccole o vecchie.</li>
+</ul>
+<p>Ognuno crea maschere o correzioni normali, che puoi poi rifinire nei rispettivi pannelli.</p>
+
+<!-- ============ 5 ============ -->
+<h1 id="c5"><span class="num">5</span>Profili, stili e preset</h1>
+<figure><img src="../../site/img/it/confronto.jpg" alt=""><figcaption>Uno stile LUT confrontato con l'originale</figcaption></figure>
+<p>La voce <span class="ui">Stili</span> ha due schede: <b>Profilo</b> e <b>Stili</b>.</p>
+
+<h2>Profilo</h2>
+<p>Il profilo è la resa di partenza di colori e toni: tutte le altre regolazioni lavorano sopra di esso. Ogni profilo ha un'intensità da 0 a 200%.</p>
+<ul>
+  <li><b>Di base</b>: Colore, Neutro, Paesaggio, Ritratto, Vivido, Monocromatico.</li>
+  <li><b>Creativi</b>: Vintage, Cinematografico, Pellicola calda, Moderno freddo, B&amp;N contrastato, Seppia.</li>
+  <li><b>Importati (.cube)</b>: qualsiasi LUT .cube importato può fare da profilo.</li>
+</ul>
+
+<h2>Stili e preset</h2>
+<ul>
+  <li><b>Preset pronti</b>: Naturale, Vivace, Caldo, Freddo, Morbido, Pellicola, B/N, B/N contrastato, Luminoso, Nitido e altri. Un tocco li applica; il cursore <span class="ui">Intensità</span> ne dosa l'effetto.</li>
+  <li><b>Importa .cube</b>: importa LUT 3D e 1D da altri programmi, applicati sulla GPU con intensità regolabile.</li>
+  <li><b>Importa preset Lightroom</b>: legge file <code>.xmp</code> (Lightroom Classic 7.3+, Lightroom, Camera Raw) e i vecchi <code>.lrtemplate</code>, anche più di uno alla volta. Luce, presenza, colore, HSL, B/N, color grading, curve, dettaglio, vignettatura e grana vengono convertiti in modo approssimato; maschere, profili, bilanciamento in kelvin e correzioni dell'obiettivo sono esclusi e segnalati.</li>
+</ul>
+
+<h2>Consigliati per questa foto</h2>
+<p>In cima agli stili, <span class="ui">Consigliati per questa foto</span> propone fino a 5 preset con il motivo della scelta (Cielo ampio, Ritratto, Foto scura, Colori spenti, Dominante calda…). L'analisi avviene sul telefono, senza rete.</p>
+
+<h2>Preset adattivi</h2>
+<p>Agiscono solo su ciò che l'IA trova in ogni foto. Un secondo tocco li toglie; restano maschere normali che puoi rifinire in Maschere.</p>
+<table>
+<tr><th>Gruppo</th><th>Preset</th></tr>
+<tr><td>Soggetto</td><td>Soggetto in risalto, Illumina il soggetto, Soggetto caldo</td></tr>
+<tr><td>Cielo</td><td>Cielo blu intenso, Cielo drammatico, Tramonto dorato</td></tr>
+<tr><td>Sfondo</td><td>Sfondo sfocato, scuro, attenuato, in B/N</td></tr>
+<tr><td>Persone*</td><td>Pelle levigata, Pelle luminosa, Occhi luminosi, Denti più bianchi, Capelli lucenti, Colore labbra</td></tr>
+<tr><td>Paesaggio*</td><td>Acqua limpida, Verde rigoglioso, Montagne nitide, Edifici nitidi</td></tr>
+</table>
+<p style="font-size:8.5pt;color:#666">* Richiedono il pacchetto <b>Maschere IA</b> (capitolo 22).</p>
+
+<h2>Salvare e gestire i preset</h2>
+<ol class="steps">
+  <li>Modifica la foto come preferisci (stile, luce, colore…).</li>
+  <li>Torna in <span class="ui">Stili</span> e tocca <span class="ui">Salva preset</span>, poi dagli un nome.</li>
+  <li>Se la foto ha maschere IA, puoi spuntare <span class="ui">Includi le maschere IA</span>: si adatteranno a ogni foto su cui userai il preset.</li>
+</ol>
+<p><span class="ui">Gestisci preset</span> permette di cercare, rinominare, duplicare ed eliminare i preset salvati. Eliminare un preset non cambia le foto su cui è già stato applicato.</p>
+<div class="clear"></div>
+
+<!-- ============ 6 ============ -->
+<h1 id="c6"><span class="num">6</span>Ritaglio, rotazione e prospettiva</h1>
+<figure><img src="../../site/img/it/prospettiva.jpg" alt=""><figcaption>Prospettiva a 4 punti su una facciata</figcaption></figure>
+<h2>Ritaglio e formato</h2>
+<ul>
+  <li>Scegli un formato: <b>Libero</b>, <b>Originale</b>, 1:1, 4:3, 3:2, 16:9 e 5:4 (la cornice si può girare in verticale); poi trascina angoli e lati della cornice.</li>
+  <li><b>Ruota di 90°</b>, <b>Specchia in orizzontale</b> e <b>Specchia in verticale</b>.</li>
+  <li><b>Raddrizza</b>: cursore da −45° a +45° per un orizzonte storto. <b>Raddrizza automaticamente</b> livella la foto in base alle sue linee.</li>
+  <li><b>Ripristina ritaglio e rotazione</b> annulla tutte le modifiche geometriche.</li>
+</ul>
+
+<h2>Prospettiva</h2>
+<ul>
+  <li><b>Prospettiva verticale</b>: raddrizza le linee che convergono, come i palazzi fotografati dal basso.</li>
+  <li><b>Prospettiva orizzontale</b>: corregge una foto scattata di sbieco.</li>
+  <li><b>Verticali auto</b>: trova da solo linee e punti di fuga e rimette dritti i palazzi che pendono.</li>
+  <li><b>Prospettiva auto</b>: squadra anche la facciata principale, come se fosse ripresa di fronte.</li>
+</ul>
+<p>Entrambe le correzioni automatiche piazzano i 4 punti della prospettiva, che puoi poi trascinare per rifinire.</p>
+
+<h3>Prospettiva a 4 punti</h3>
+<ol class="steps">
+  <li>Tocca <span class="ui">Prospettiva a 4 punti</span>.</li>
+  <li>Trascina i quattro angoli sui bordi di qualcosa che dovrebbe essere rettangolare: una facciata, una finestra, un foglio. Allarga con due dita o fai doppio tocco per ingrandire.</li>
+  <li>Tocca <span class="ui">Applica</span>: l'oggetto viene squadrato. Con <span class="ui">Modifica 4 punti</span> o <span class="ui">Togli 4 punti</span> lo correggi o lo annulli.</li>
+</ol>
+
+<h3>Upright guidato</h3>
+<ol class="steps">
+  <li>Tocca <span class="ui">Upright guidato</span>.</li>
+  <li>Traccia con un dito fino a quattro linee che dovrebbero essere dritte (spigoli di un palazzo, una porta). Le linee azzurre diventano verticali, quelle gialle orizzontali.</li>
+  <li>Trascina un'estremità per correggerla, o usa <span class="ui">Togli l'ultima</span>.</li>
+</ol>
+
+<h3>Trasformazione manuale</h3>
+<p>Dopo una correzione di prospettiva, <b>Scala</b>, <b>Proporzioni</b>, <b>Sposta X</b> e <b>Sposta Y</b> recuperano ciò che è stato spinto fuori dalla cornice: Scala sotto il 100% rimpicciolisce la foto, Proporzioni allarga o allunga i palazzi che sembrano schiacciati.</p>
+<div class="tip">Se un messaggio dice che non ci sono abbastanza linee dritte o che convergono troppo, usa la prospettiva a 4 punti, che funziona su qualsiasi soggetto rettangolare.</div>
+<div class="clear"></div>
+
+<!-- ============ 7 ============ -->
+<h1 id="c7"><span class="num">7</span>Luce</h1>
+<p>Si apre da <span class="ui">Modifica → Luce</span>. In cima ci sono l'istogramma, il pulsante <span class="ui">Luce automatica</span> e la scelta tra <b>Base</b> e <b>Curve</b>.</p>
+
+<h2>Cursori di base</h2>
+<table>
+<tr><th>Cursore</th><th>Cosa fa</th></tr>
+<tr><td>Esposizione</td><td>Schiarisce o scurisce tutta la foto. Parti da qui se è troppo scura o chiara.</td></tr>
+<tr><td>Contrasto</td><td>Allontana chiari e scuri per una foto incisiva, o li avvicina per un aspetto morbido.</td></tr>
+<tr><td>Luci</td><td>Solo le zone chiare: a sinistra recupera i dettagli di un cielo o di un muro bianco.</td></tr>
+<tr><td>Ombre</td><td>Solo le zone scure: a destra vedi dentro le ombre senza schiarire il resto.</td></tr>
+<tr><td>Bianchi</td><td>Quanto diventano chiari i punti più luminosi.</td></tr>
+<tr><td>Neri</td><td>Quanto diventano profondi i punti più scuri; alzandolo ottieni un effetto pellicola sbiadita.</td></tr>
+</table>
+<p><b>Luce automatica</b> stima in un tocco esposizione, contrasto, luci e ombre, senza bruciare il cielo.</p>
+
+<h2>Curve</h2>
+<p>Nella scheda <span class="ui">Curve</span> controlli i toni con precisione:</p>
+<ul>
+  <li><b>Curva a punti</b> RGB o per singolo canale (rosso, verde, blu): tocca per aggiungere un punto, trascinalo per spostarlo.</li>
+  <li><b>Parametrica</b>: quattro cursori per Luci, Chiari, Scuri e Ombre, più semplici da usare per piccole correzioni.</li>
+</ul>
+<p><span class="ui">Ripristina curva</span> riporta la curva dritta.</p>
+
+<h2>Istogramma, clipping e vettorscopio</h2>
+<ul>
+  <li>L'<b>istogramma RGB</b> mostra la distribuzione dei toni. I triangoli agli angoli si accendono quando ombre o luci vanno in clipping: toccandoli le vedi sulla foto (blu = ombre chiuse, rosso = alte luci bruciate).</li>
+  <li>Il <b>vettorscopio</b> mostra i colori della foto sulla ruota dei colori; la linea tratteggiata indica gli incarnati. Utile per controllare la pelle. Ha uno zoom 2×.</li>
+</ul>
+
+<h2>Modifica HDR</h2>
+<p>Con l'interruttore <b>HDR</b> nel pannello Luce, esposizione, luci, bianchi e maschere vanno oltre il bianco invece di bruciarsi.</p>
+<ul>
+  <li><b>Intervallo HDR</b>: quanto la foto può superare il bianco SDR, da +1 a +4 stop.</li>
+  <li><b>Luci HDR</b>: porta nell'intervallo HDR le zone più luminose (cieli, luci, riflessi) delle foto che non ne hanno.</li>
+  <li><b>Mostra in HDR</b>: sugli schermi HDR con Android 14 la foto appare in HDR un attimo dopo che lasci un cursore. Con Clipping, dal giallo all'arancione vedi l'intervallo HDR, in rosso il suo limite.</li>
+</ul>
+<p>La foto si esporta in JPEG <b>Ultra HDR</b> (capitolo 16). Su Android precedenti al 14 vedi e salvi la versione SDR, con le luci che sfumano invece di tagliarsi.</p>
+
+<!-- ============ 8 ============ -->
+<h1 id="c8"><span class="num">8</span>Colore</h1>
+<p>Il pannello <span class="ui">Modifica → Colore</span> ha sei schede: Bilanciamento, Mix, Colore puntuale, Grading, B/N e Calibrazione.</p>
+
+<h2>Bilanciamento</h2>
+<ul>
+  <li><b>Temperatura</b>: più calda (gialla) o più fredda (blu).</li>
+  <li><b>Tinta</b>: verso il verde o il magenta, utile con neon e LED.</li>
+  <li><b>Vividezza</b>: ravviva i colori spenti più di quelli già forti e protegge la pelle.</li>
+  <li><b>Saturazione</b>: rende tutti i colori più forti o più deboli; tutto a sinistra dà il bianco e nero.</li>
+  <li><b>Contagocce</b>: tocca qualcosa che dovrebbe essere bianco o grigio e il bilanciamento si regola da solo. <b>Auto</b> lo stima da solo.</li>
+</ul>
+<h3>Bilanciamento del bianco dei RAW</h3>
+<p>Con i RAW il bilanciamento lavora sui dati del sensore, come in fotocamera: <b>Come scattato</b>, <b>Automatico</b>, <b>Luce diurna</b>, <b>Nuvoloso</b>, <b>Ombra</b>, <b>Tungsteno</b>, <b>Fluorescente</b>, <b>Flash</b> e <b>Personalizzato</b>, con la temperatura in kelvin e la tinta.</p>
+
+<h2>Mix (HSL)</h2>
+<p>Cambi <b>Tonalità</b>, <b>Saturazione</b> e <b>Luminanza</b> di un solo colore tra otto: Rosso, Arancione, Giallo, Verde, Acqua, Blu, Viola, Magenta. Esempio: abbassa la luminanza del Blu per un cielo più profondo.</p>
+<p>Con <b>Regolazione mirata</b> tocchi un colore sulla foto per sceglierne la fascia, poi trascini a sinistra o a destra sulla foto per regolarlo direttamente.</p>
+
+<h2>Colore puntuale</h2>
+<ol class="steps">
+  <li>Tocca <span class="ui">Scegli colore</span> e poi un colore sulla foto (fino a 8 colori).</li>
+  <li>Spostane tonalità, saturazione e luminanza.</li>
+  <li>Con <span class="ui">Intervallo</span> decidi quanti colori simili cambiano insieme; <span class="ui">Mostra intervallo</span> rende grigio tutto il resto, così vedi cosa viene toccato.</li>
+</ol>
+
+<h2>Grading</h2>
+<p>Tre ruote dei colori per <b>Ombre</b>, <b>Mezzitoni</b> e <b>Alte luci</b>. <b>Intensità</b> regola la forza; <b>Bilanciamento</b> sposta il confine tra la correzione delle ombre e quella delle luci. Ideale per i look cinematografici (ombre fredde, luci calde).</p>
+
+<h2>B/N</h2>
+<p>Attiva <b>Bianco e nero</b> e regola la <b>Luminosità dei grigi</b> per ogni colore originale: per esempio scurisci il blu per un cielo drammatico o schiarisci l'arancione per la pelle. <span class="ui">Azzera mix</span> torna alla conversione neutra.</p>
+
+<h2>Calibrazione</h2>
+<p>Cambia come vengono letti i primari rosso, verde e blu della foto, prima di ogni altra regolazione del colore. I grigi restano grigi. Serve per correzioni di fondo o per uno stile personale coerente.</p>
+
+<!-- ============ 9 ============ -->
+<h1 id="c9"><span class="num">9</span>Effetti</h1>
+<p>Il pannello <span class="ui">Modifica → Effetti</span> ha quattro schede.</p>
+<h2>Effetti</h2>
+<ul>
+  <li><b>Texture</b>: mette in risalto trame come tessuti e pietra, o le ammorbidisce.</li>
+  <li><b>Chiarezza</b>: contrasto sui dettagli medi (pietra, legno, volti); a sinistra ammorbidisce.</li>
+  <li><b>Rimozione foschia</b>: toglie nebbia e foschia dai paesaggi; a sinistra aggiunge un velo sognante.</li>
+</ul>
+<h2>Vignettatura</h2>
+<p>Scurisce (o schiarisce) gli angoli per portare lo sguardo al centro. Si rifinisce con <b>Punto medio</b> (quanto arriva verso il centro), <b>Sfumatura</b>, <b>Rotondità</b> (dalla forma della foto a un cerchio) e <b>Proteggi alte luci</b>, che preserva lampade e punti luminosi.</p>
+<h2>Grana</h2>
+<p>Aggiunge una grana da pellicola. <b>Dimensione grana</b> va da fine a grossa, <b>Ruvidità</b> da uniforme a irregolare come una pellicola tirata.</p>
+<h2>Bagliore</h2>
+<p>Un alone morbido di luce attorno alle parti chiare, come un filtro diffusore. <b>Dimensione bagliore</b> decide quanto si allarga, <b>Soglia bagliore</b> quali toni brillano.</p>
+
+<!-- ============ 10 ============ -->
+<h1 id="c10"><span class="num">10</span>Dettagli e riduzione rumore</h1>
+<p>Il pannello <span class="ui">Modifica → Dettagli</span> ha tre schede.</p>
+<h2>Nitidezza</h2>
+<ul>
+  <li><b>Nitidezza</b>: rinforza i bordi sottili. Se esageri compaiono aloni e rumore.</li>
+  <li><b>Raggio nitidezza</b>: piccolo per i dettagli fini, più grande per i bordi ampi.</li>
+  <li><b>Mascheratura nitidezza</b>: limita l'effetto ai bordi più netti, proteggendo cielo e pelle.</li>
+</ul>
+<div class="tip">Ingrandisci la foto al 100% con due dita mentre regoli la nitidezza: è l'unico modo per valutarla bene.</div>
+
+<h2>Rumore</h2>
+<ul>
+  <li><b>Riduzione rumore</b>: leviga i puntini granulosi delle foto scattate con poca luce. Se esageri le superfici sembrano di plastica.</li>
+  <li><b>Riduzione rumore IA</b>: una rete neurale (SCUNet) addestrata su foto vere toglie grana e macchie di colore mantenendo bordi e dettagli. Elabora l'anteprima una volta (può volerci un po', con una percentuale di avanzamento), poi il cursore sceglie quanto del risultato vedere. All'esportazione lavora a piena risoluzione, prima di ogni altra regolazione, anche in serie. Serve il pacchetto <b>Riduzione rumore IA</b> (capitolo 22).</li>
+</ul>
+
+<h2>Rumore colore</h2>
+<ul>
+  <li><b>Riduzione rumore colore</b>: elimina le macchioline colorate nelle zone scure senza sfocare i dettagli.</li>
+  <li><b>Riduzione moiré</b>: toglie strisce e anelli arcobaleno lasciati da motivi fini (tessuti, schermi, tegole).</li>
+</ul>
+
+<!-- ============ 11 ============ -->
+<h1 id="c11"><span class="num">11</span>Ottica</h1>
+<p>Il pannello <span class="ui">Modifica → Ottica</span> corregge i difetti dell'obiettivo.</p>
+<ul>
+  <li><b>Correggi obiettivo</b>: se i dati di scatto corrispondono a un profilo della banca dati inclusa, distorsione e vignettatura vengono corrette automaticamente. Il nome del profilo trovato compare sotto l'interruttore.</li>
+  <li><b>Rimuovi aberrazione cromatica</b>: toglie i bordi colorati laterali tipici dei grandangoli.</li>
+  <li><b>Distorsione</b>: a destra se le linee dritte si gonfiano verso l'esterno (a botte), a sinistra se si curvano verso l'interno (a cuscinetto).</li>
+  <li><b>Vignettatura</b>: compensa gli angoli scuri dovuti all'obiettivo.</li>
+</ul>
+<h2>Rimuovi frange</h2>
+<p>Toglie le frange viola o verdi lungo i bordi molto contrastati (rami contro il cielo, finestre). Usa il <b>Contagocce delle frange</b>: ingrandisci, tocca una frangia e i cursori si impostano da soli. Puoi rifinire <b>Quantità viola</b>, <b>Tonalità viola</b>, <b>Quantità verde</b> e <b>Tonalità verde</b>.</p>
+
+<!-- ============ 12 ============ -->
+<h1 id="c12"><span class="num">12</span>Grafica: cornici, testo e forme</h1>
+<h2>Cornice</h2>
+<p>Scegli <b>Nessuna</b>, <b>Bordo</b> o <b>Polaroid</b> (con lo spazio per una didascalia), il colore e lo <b>Spessore</b>.</p>
+<h2>Testo</h2>
+<ol class="steps">
+  <li>Tocca <span class="ui">Testo</span> e scrivi una didascalia, una data o una firma.</li>
+  <li>Trascinalo sulla foto per posizionarlo.</li>
+  <li>Scegli carattere (Sans, Serif, Mono, Corsivo, Leggero, Sottile, Condensato, Pesante, Maiuscoletto, Informale, Macchina da scrivere), dimensione, colore (anche personalizzato o con codice esadecimale), grassetto, opacità e rotazione.</li>
+  <li>Con <span class="ui">Ombra</span> regoli colore, distanza, direzione, sfocatura e intensità dell'ombra.</li>
+</ol>
+<p>Attivando <b>Ripeti come filigrana</b> il testo copre tutta la foto, trasparente e inclinato: utile per proteggere un'immagine.</p>
+<h2>Forme</h2>
+<p>Aggiungi <b>Linea</b>, <b>Freccia</b>, <b>Rettangolo</b> o <b>Ellisse</b> per indicare qualcosa nella foto. Scegli colore, spessore e se riempirla (<b>Piena</b>); trascinale per spostarle.</p>
+
+<!-- ============ 13 ============ -->
+<h1 id="c13"><span class="num">13</span>Maschere (regolazioni locali)</h1>
+<figure><img src="../../site/img/it/ia_sfondo.jpg" alt=""><figcaption>Rimuovi sfondo con la maschera Soggetto</figcaption></figure>
+<p>Le maschere permettono di regolare solo una parte della foto. Si aprono dalla voce <span class="ui">Maschere</span> della barra inferiore.</p>
+
+<h2>13.1 Tipi di maschera</h2>
+<table>
+<tr><th>Tipo</th><th>Uso tipico</th></tr>
+<tr><td>Lineare</td><td>Sfumatura per scurire un cielo o schiarire il primo piano.</td></tr>
+<tr><td>Circolare</td><td>Far risaltare un soggetto o creare una vignettatura personalizzata.</td></tr>
+<tr><td>Pennello</td><td>Dipingere esattamente la zona; con <b>Lazo</b> tracci un contorno che si riempie.</td></tr>
+<tr><td>Foto intera</td><td>Utile con un intervallo: tutto il cielo chiaro, tutto il verde…</td></tr>
+<tr><td>Soggetto</td><td>L'IA trova il soggetto principale; toccando un oggetto selezioni quello.</td></tr>
+<tr><td>Cielo IA (beta)</td><td>Seleziona il cielo con un modello incluso.</td></tr>
+<tr><td>Persone IA*</td><td>Pelle del viso o del corpo, capelli, abiti, occhi, iride e pupilla, sopracciglia, labbra, denti.</td></tr>
+<tr><td>Paesaggio IA*</td><td>Acqua, vegetazione, montagne, architettura, terreno naturale o artificiale.</td></tr>
+<tr><td>Intervallo di profondità**</td><td>Una fascia di distanze dalla fotocamera (es. solo il primo piano).</td></tr>
+</table>
+<p style="font-size:8.5pt;color:#666">* Pacchetto Maschere IA. ** Pacchetto Profondità.</p>
+
+<h2>13.2 Creare e modificare una maschera</h2>
+<ol class="steps">
+  <li>Tocca il tipo di maschera. Per lineare e circolare trascina i punti sulla foto per spostarla e darle forma.</li>
+  <li>Controlla la sovrapposizione rossa (<span class="ui">Mostra maschera</span>).</li>
+  <li>Rifinisci con <b>Dipingi</b> e <b>Cancella</b>, regolando <b>Dimensione pennello</b> e <b>Durezza</b>. Con due dita ingrandisci.</li>
+  <li>Usa <b>Inverti</b> per agire su tutto il resto, <b>Sfumatura</b> per un passaggio graduale.</li>
+  <li>Regola le schede <b>Luce</b>, <b>Colore</b>, <b>Effetti</b> e <b>Curve</b> della maschera.</li>
+</ol>
+
+<h2>13.3 Maschere composte</h2>
+<p>Una maschera può unire più selezioni: <b>Aggiungi selezione</b>, <b>Sottrai selezione</b> e <b>Interseca selezione</b>. Esempio: Soggetto meno il cielo, oppure Cielo intersecato con un gradiente lineare. Nella scheda <span class="ui">Selezione</span> puoi riordinarle (<b>Sposta prima/dopo</b>), eliminarle, e per l'intera maschera usare <b>Duplica</b>, <b>Rinomina</b> o disattivarla temporaneamente.</p>
+
+<h2>13.4 Intervallo</h2>
+<p>Limita la maschera a una fascia di <b>Luminosità</b> (da/a, con sfumatura) o a un <b>Colore</b> scelto toccando la foto, con una <b>Tolleranza</b>. Esempio: maschera lineare sul cielo con intervallo di luminosità per non scurire le montagne.</p>
+
+<h2>13.5 Regolazioni disponibili in una maschera</h2>
+<p>Esposizione, contrasto, luci, ombre, bianchi, neri, temperatura, tinta, vividezza, saturazione, texture, chiarezza, foschia, nitidezza, rumore, moiré, <b>Sfocatura obiettivo</b>, una curva dei toni propria e un color grading proprio. Gli effetti della maschera si sommano a quelli globali.</p>
+
+<h2>13.6 Sfondo e posizione</h2>
+<p>Sulla maschera Soggetto, <b>Rimuovi sfondo</b> offre quattro scelte: <b>Mantieni</b>, <b>Trasparente</b> (si conserva in PNG e WebP), <b>Colore</b> a tinta unita, oppure <b>Foto</b>, che riempie la cornice dietro al soggetto. In <b>Posizione</b> scegli <b>Sposta soggetto</b> o <b>Sposta sfondo</b>: trascina con un dito, avvicina o allontana due dita per ridimensionare e ruotale per girare.</p>
+<div class="note">Per bordi più fini su capelli e pelo importa il pacchetto <b>Scontorno preciso (IS-Net)</b>: è più lento, fino a mezzo minuto per foto.</div>
+
+<h2>13.7 Sfocatura obiettivo e profondità</h2>
+<ul>
+  <li><b>Sfoca sfondo</b>: sfoca tutto tranne il soggetto, con bokeh rotondi e senza aloni. Su una maschera lineare dà l'effetto miniatura (tilt-shift).</li>
+  <li><b>Sfocatura con profondità</b>: stima la distanza di ogni parte della foto (Depth Anything V2) e sfoca come un obiettivo vero. Tocca la foto per mettere a fuoco; regola <b>Distanza di messa a fuoco</b>, <b>Profondità di campo</b> e <b>Transizione</b>. Correggi con il pennello dove la profondità sbaglia, per esempio sui rami contro il cielo.</li>
+</ul>
+
+<h2>13.8 Salvare come preset adattivo</h2>
+<p><span class="ui">Salva come preset adattivo</span> trasforma la maschera in un preset riutilizzabile: si adattano alle altre foto solo le maschere IA e gli intervalli di toni o colori; le pennellate non vengono salvate.</p>
+<div class="clear"></div>
+
+<!-- ============ 14 ============ -->
+<h1 id="c14"><span class="num">14</span>Ritocco e rimozione oggetti</h1>
+<figure><img src="../../site/img/it/ritocco.jpg" alt=""><figcaption>Il correttivo nel Ritocco</figcaption></figure>
+<h2>Correttivo e Clona</h2>
+<ol class="steps">
+  <li>Apri <span class="ui">Ritocco</span> e scegli <b>Correttivo</b> (fonde la toppa con la foto) o <b>Clona</b> (copia esatta).</li>
+  <li>Tocca una macchia, un granello di polvere o un filo: Photograin lo copre con una zona vicina simile.</li>
+  <li>Trascina il cerchio per spostare la correzione, o il gemello tratteggiato per scegliere da dove prendere la toppa. Regola <b>Dimensione pennello</b> e <b>Opacità</b>.</li>
+</ol>
+<h2>Occhi rossi</h2>
+<p>Tocca ogni pupilla rossa: il cerchio si adatta al rosso e lo scurisce. Se resta del rosso sul bordo, allarga il cerchio.</p>
+<h2>Rimuovi (IA)</h2>
+<p>Per oggetti più grandi (persone, cavi, scritte, cartelli) scegli <b>Rimuovi</b> e dipingici sopra: il modello MI-GAN ricostruisce lo sfondo sul telefono. Altre pennellate vicine allargano la stessa rimozione; dipingendo lontano ne crei una nuova. Le pennellate restano nella ricetta e vengono ricalcolate a piena risoluzione all'esportazione.</p>
+<h2>Rimozione distrazioni automatica</h2>
+<ul>
+  <li><b>Rimuovi persone</b>: trova da solo le persone sullo sfondo e le toglie, lasciando il soggetto. Elimina una singola rimozione per tenere qualcuno (pacchetto Maschere IA).</li>
+  <li><b>Rimuovi polvere</b>: corregge i granelli di polvere del sensore sulle zone uniformi come il cielo.</li>
+  <li><b>Rimuovi imperfezioni</b>: corregge brufoli e macchioline sulla pelle, lontano da occhi, sopracciglia e labbra (pacchetto Maschere IA). Elimina una correzione per tenere un neo.</li>
+  <li><b>Visualizza macchie</b>: mostra la foto in bianco e nero ad alto contrasto, così la polvere rimasta salta all'occhio.</li>
+  <li><b>Sensibilità</b>: quanto può essere tenue una macchia per essere trovata. Più alta ne trova di più, ma può scambiare una trama per polvere.</li>
+</ul>
+<div class="clear"></div>
+
+<!-- ============ 15 ============ -->
+<h1 id="c15"><span class="num">15</span>Cronologia, versioni e copia delle modifiche</h1>
+<figure><img src="../../site/img/it/versioni.jpg" alt=""><figcaption>Versioni diverse della stessa foto</figcaption></figure>
+<h2>Cronologia modifiche</h2>
+<p>Da <span class="ui">⋮ → Cronologia modifiche</span> vedi tutti i passaggi della sessione, con l'area toccata (Luce, Curve, Maschere…). Tocca un passaggio e <span class="ui">Ripristina passaggio</span> per tornarci; i passaggi successivi restano disponibili finché non fai una nuova modifica.</p>
+<h2>Versioni</h2>
+<p>Le versioni conservano modifiche alternative della stessa foto anche dopo averla chiusa (per esempio una a colori e una in B/N). Da <span class="ui">⋮ → Versioni</span> puoi:</p>
+<ul>
+  <li><b>Duplica</b> la versione attuale o crea una <b>Nuova dall'originale</b>;</li>
+  <li><b>Rinomina</b>, <b>Elimina</b> o <b>Apri</b> una versione;</li>
+  <li><b>Confronta</b> due versioni a schermo intero.</li>
+</ul>
+<p>Eliminare una versione non tocca l'originale né le altre versioni. Ogni versione si esporta separatamente.</p>
+<h2>Copia e incolla regolazioni</h2>
+<ol class="steps">
+  <li>Nella foto modificata, <span class="ui">⋮ → Copia regolazioni</span>.</li>
+  <li>Scegli i gruppi da copiare (Luce, Colore, Dettagli, Effetti, Stili…) oppure <span class="ui">Tutte</span>, <span class="ui">Modificate</span>, <span class="ui">Nessuna</span>.</li>
+  <li>Apri un'altra foto e <span class="ui">⋮ → Incolla regolazioni</span>.</li>
+</ol>
+<h2>Informazioni foto, valutazioni ed etichette</h2>
+<p><span class="ui">⋮ → Informazioni foto</span> mostra file, dimensioni, data di scatto, fotocamera, obiettivo, diaframma, tempo, ISO, lunghezza focale, autore, copyright e posizione. Qui assegni anche:</p>
+<ul>
+  <li><b>Valutazione</b> da 1 a 5 stelle;</li>
+  <li><b>Contrassegno</b>: Scelta o Scartata;</li>
+  <li><b>Etichetta colore</b>: Rosso, Giallo, Verde, Blu, Viola;</li>
+  <li><b>Parole chiave</b> e <b>album</b>;</li>
+  <li><b>File XMP</b>: <span class="ui">Leggi</span> importa valutazione, scarto e parole chiave (anche gerarchiche) da un file <code>.xmp</code>; <span class="ui">Salva</span> li scrive in un <code>.xmp</code> con il nome della foto, letto da Lightroom, darktable e digiKam.</li>
+</ul>
+<div class="clear"></div>
+
+<!-- ============ 16 ============ -->
+<h1 id="c16"><span class="num">16</span>Esportare le foto</h1>
+<figure><img src="../../site/img/it/esporta.jpg" alt=""><figcaption>La finestra di esportazione</figcaption></figure>
+<p>Tocca l'icona <b>Esporta</b> in alto nell'editor. La foto viene elaborata a piena risoluzione (anche oltre il limite della GPU, a tasselli) e salvata come nuovo file; l'originale resta intatto.</p>
+<h2>Formato e qualità</h2>
+<table>
+<tr><th>Formato</th><th>Quando usarlo</th></tr>
+<tr><td>JPEG</td><td>Il più compatibile. Con modifica HDR attiva diventa Ultra HDR.</td></tr>
+<tr><td>PNG</td><td>Senza perdita, con trasparenza (sfondo rimosso).</td></tr>
+<tr><td>WebP</td><td>Leggero, per il web; conserva la trasparenza.</td></tr>
+<tr><td>AVIF</td><td>Molto efficiente, ottima qualità a file piccoli.</td></tr>
+<tr><td>JPEG XL</td><td>Moderno; a qualità 100 è senza perdita. Va in Download/Photograin perché Android non lo accetta tra le immagini.</td></tr>
+<tr><td>TIFF 16 bit</td><td>Per la stampa o per continuare in un altro programma. File molto grandi.</td></tr>
+</table>
+<p>Imposta la <b>Qualità</b> e la <b>Dimensione (lato lungo)</b>, oppure <b>Originale</b>.</p>
+<h2>Ingrandimento</h2>
+<p><b>Ingrandisci 2×</b> o <b>4×</b>, con metodo <b>Bicubico</b> (veloce) o <b>IA (Real-ESRGAN)</b>, che ricostruisce dettagli plausibili e toglie il rumore di compressione: molto più lento, ideale per foto piccole o vecchie. Il risultato è limitato a 48 megapixel.</p>
+<h2>Profilo colore</h2>
+<p><b>sRGB</b> per condividere online; <b>Display P3</b> e <b>Adobe RGB</b> conservano più colori per schermi ad ampia gamma e stampa. Il profilo ICC viene incorporato.</p>
+<h2>Ultra HDR</h2>
+<p>Se hai modificato in HDR, il JPEG include una gain map: sugli schermi normali appare come la versione SDR, su quelli HDR più luminoso. Richiede Android 14 e i profili sRGB o Display P3.</p>
+<h2>Dati di scatto (EXIF) e privacy</h2>
+<p>Con <b>Mantieni i dati di scatto</b> scegli quali informazioni restano nel file: data, fotocamera, impostazioni, autore, posizione. La <b>posizione GPS è esclusa</b> per impostazione predefinita.</p>
+<h2>Preset di esportazione</h2>
+<p>Salvano tutta la configurazione con un nome (pronti: <b>Web 2048</b>, <b>Social 1080</b>, <b>Stampa</b>). Possono includere:</p>
+<ul>
+  <li><b>Nitidezza in uscita</b> per Schermo, Carta opaca o Carta lucida, in intensità Bassa, Standard o Alta;</li>
+  <li><b>Informazioni IPTC</b>: titolo, didascalia, autore, copyright, parole chiave. <code>{year}</code> e <code>{creator}</code> vengono compilati, come in «© {year} {creator}»;</li>
+  <li><b>Firma sulla foto</b>: testo, posizione (angoli, centro in basso o ripetuta), dimensione e opacità;</li>
+  <li><b>Nome del file</b> da modello: <code>{name}</code>, <code>{date}</code>, <code>{time}</code>, <code>{taken}</code>, <code>{seq}</code>, <code>{title}</code>, <code>{size}</code>.</li>
+</ul>
+<h2>Dove finiscono le foto</h2>
+<p>Per impostazione predefinita in <b>Immagini/Photograin</b>. Puoi cambiare cartella o farti chiedere ogni volta nelle Impostazioni (capitolo 22).</p>
+<div class="clear"></div>
+
+<!-- ============ 17 ============ -->
+<h1 id="c17"><span class="num">17</span>Modifica in serie</h1>
+<ol class="steps">
+  <li>Nella Galleria tieni premuta una foto e selezionane altre, poi tocca <span class="ui">Modifica in serie</span> (oppure <span class="ui">In serie</span> dal menu della Home).</li>
+  <li>Scegli cosa applicare: un preset (anche adattivo o con maschere IA) oppure le regolazioni copiate da un'altra foto.</li>
+  <li>Tocca <span class="ui">Salva solo le modifiche</span> per aggiornare le ricette, oppure <span class="ui">Esporta…</span> per salvarle tutte in una cartella con le impostazioni di esportazione.</li>
+</ol>
+<p>Ogni foto mantiene il suo ritaglio. Con i preset restano anche la nitidezza e la riduzione rumore di ogni foto, e i preset adattivi trovano soggetto e cielo di ciascuna. L'avanzamento è mostrato come «N di M» e puoi <span class="ui">Interrompi</span> in qualsiasi momento; alla fine vedi quante foto sono riuscite.</p>
+
+<!-- ============ 18 ============ -->
+<h1 id="c18"><span class="num">18</span>Unione HDR e panorama</h1>
+<h2>Unione HDR</h2>
+<p>Per scene troppo contrastate per un solo scatto (una finestra vista da dentro, un tramonto).</p>
+<ol class="steps">
+  <li>Scatta la stessa scena più scura e più chiara (bracketing, spesso chiamato AEB o HDR nella fotocamera). Vanno bene JPEG e RAW, da 2 a 9 scatti.</li>
+  <li>Nella Home tocca <span class="ui">Unisci HDR</span> e scegli gli scatti.</li>
+  <li>Lascia attivi <b>Allinea gli scatti a mano libera</b> (ritaglia i bordi non comuni) e <b>Rimuovi i fantasmi</b> (dove qualcosa si è mosso usa solo l'esposizione intermedia).</li>
+  <li>Tocca <span class="ui">Unisci</span>: il risultato si salva in JPEG e si apre nell'editor.</li>
+</ol>
+<div class="tip">Con il treppiede il risultato è più pulito. Se la memoria è poca, il risultato può essere più piccolo: chiudi altre app e riprova.</div>
+
+<h2>Unisci panorama</h2>
+<ol class="steps">
+  <li>Scatta da 2 a 30 foto ruotando sul posto, senza camminare, ciascuna sovrapposta alla successiva per circa un terzo. Puoi fare più file, fino al giro completo.</li>
+  <li>Nella Home tocca <span class="ui">Unisci panorama</span> e scegli le foto.</li>
+  <li>Scegli la proiezione:
+    <ul>
+      <li><b>Sferica</b>: viste molto ampie, fino a 360°, anche su più file;</li>
+      <li><b>Cilindrica</b>: una sola fila, mantiene dritte le verticali (paesaggi, skyline);</li>
+      <li><b>Prospettica</b>: mantiene dritte tutte le linee, per edifici e interni, fino a circa 150°.</li>
+    </ul></li>
+  <li>Con <b>Ritaglio automatico</b> i bordi irregolari vengono tagliati; disattivandolo i vuoti si riempiono con i colori vicini.</li>
+  <li>Tocca <span class="ui">Unisci</span>. Gli scatti che non si sovrappongono restano fuori e te lo dice.</li>
+</ol>
+
+<!-- ============ 19 ============ -->
+<h1 id="c19"><span class="num">19</span>Organizzare le foto</h1>
+<h2>Album e parole chiave</h2>
+<p>Seleziona una o più foto nella Galleria e usa il pulsante album per <b>Aggiungi ad album</b> o <b>Crea album</b>. Dal menu dell'album puoi rinominarlo, eliminarlo (le foto restano) o togliere singole foto. Le parole chiave si aggiungono dalla selezione multipla o da Informazioni foto, separate da virgole.</p>
+
+<h2>Ricerca per contenuto</h2>
+<p>La ricerca della Galleria trova nome, cartella, persona, parole chiave, album e ciò che la foto mostra: persone, cielo, tramonto, acqua, mare, spiaggia, piante e alberi, fiori, montagne, edifici, strade, veicoli, barche, animali, cibo, interni, notte e poca luce. Per il contenuto le foto vanno prima analizzate (<span class="ui">Analizza contenuto</span>), offline, con il pacchetto Maschere IA.</p>
+
+<h2>Raccolta assistita</h2>
+<p>Dal pulsante a raffica della Galleria, Photograin raggruppa foto simili (raffiche, scatti ripetuti) e doppioni anche a giorni di distanza, e in ogni gruppo suggerisce la <b>Migliore</b> per nitidezza, occhi aperti ed esposizione, con il motivo (La più nitida, Occhi chiusi, Sfocata…).</p>
+<ol class="steps">
+  <li>Scegli il rigore del raggruppamento: <b>Rigorosa</b>, <b>Normale</b> o <b>Ampia</b>; filtra per Doppioni o Simili.</li>
+  <li>Tocca una foto per tenerla o scartarla.</li>
+  <li><span class="ui">Segna scelte e scarti</span> le trasforma in contrassegni Scelta/Scartata; <span class="ui">Sposta nel cestino</span> manda gli scarti nel cestino di sistema (Android 11+).</li>
+</ol>
+<p>Occhi e volti richiedono il pacchetto Maschere IA; il resto funziona senza modelli.</p>
+
+<h2>Mappa</h2>
+<p>La scheda Mappa mostra le foto dove sono state scattate (dati GPS letti sul telefono), raggruppate in marcatori con la foto più recente e il numero. Un tocco mostra le foto del gruppo e il luogo vicino; un altro le apre.</p>
+<ul>
+  <li><b>Mappa offline</b> (Natural Earth): sempre disponibile, nessuna connessione.</li>
+  <li><b>OpenStreetMap (online)</b>: più dettagliata, si attiva da <span class="ui">Tipo di mappa</span> solo dopo un avviso. Il server riceve il tuo indirizzo IP e le zone che guardi, mai le foto né le loro posizioni.</li>
+</ul>
+
+<h2>Persone</h2>
+<p>La scheda Persone raggruppa le foto per volto. È spenta finché non tocchi <span class="ui">Attiva Persone</span> e richiede il pacchetto <b>Volti</b> (19 MB).</p>
+<ul>
+  <li>Dai un nome a ogni persona con <span class="ui">Aggiungi un nome</span>.</li>
+  <li><span class="ui">Unisci</span> due gruppi della stessa persona.</li>
+  <li>Tieni premuta una foto sbagliata e scegli <span class="ui">Non è questa persona</span>.</li>
+  <li><span class="ui">Dimentica questa persona</span> cancella volti e nome; le foto restano.</li>
+</ul>
+<p>I volti sono analizzati sul telefono, restano nella memoria privata dell'app, esclusi da backup e trasferimenti, e si cancellano da Impostazioni → Persone.</p>
+
+<!-- ============ 20 ============ -->
+<h1 id="c20"><span class="num">20</span>Fotocamera e assistente di scatto</h1>
+<p>Photograin ha una fotocamera propria, dal menu della Home. Le foto si salvano in <b>DCIM/Photograin</b> e non lasciano mai il telefono.</p>
+<ul>
+  <li><b>Auto</b> o controlli manuali: <b>Esposizione</b> (EV), <b>Bilanciamento del bianco</b> (Luce diurna, Nuvoloso, Ombra, Tungsteno, Fluorescente), <b>ISO</b>, <b>Tempo</b> e <b>Messa a fuoco</b>.</li>
+  <li><b>Flash</b> spento, automatico o acceso; <b>Cambia fotocamera</b>.</li>
+  <li><b>Griglia</b> e <b>Istogramma</b> sovrapposti all'inquadratura.</li>
+  <li><b>Modifica l'ultima foto</b> la apre subito nell'editor.</li>
+</ul>
+<h2>Assistente di scatto</h2>
+<p>Con <span class="ui">Assistente</span> attivo, mentre inquadri compaiono suggerimenti con un'azione rapida quando serve (−1 EV, +1 EV, RAW):</p>
+<ul>
+  <li>telefono inclinato rispetto all'orizzonte;</li>
+  <li>parti chiare bruciate o inquadratura quasi nera;</li>
+  <li>tempo lento con il telefono in movimento;</li>
+  <li>ISO alti (rumore): serve più luce o lo scatto in RAW;</li>
+  <li>volto in controluce (tocca il volto per esporre su di lui) o volto che tocca il bordo;</li>
+  <li>soggetto al centro: prova la regola dei terzi.</li>
+</ul>
+
+<!-- ============ 21 ============ -->
+<h1 id="c21"><span class="num">21</span>Modificare un video</h1>
+<ol class="steps">
+  <li>Dalla Home tocca <span class="ui">Modifica un video</span> e scegli il video.</li>
+  <li>Applica uno stile o un LUT e regola <b>Luce</b>, <b>Colore</b>, <b>Effetti</b> e <b>Dettagli</b> come per le foto. Puoi confrontare con l'<b>Originale</b>.</li>
+  <li>In <span class="ui">Taglio e audio</span> trascina le due maniglie per scegliere inizio e fine (il lettore mostra il fotogramma sotto la maniglia) e, se vuoi, <b>Togli l'audio</b>.</li>
+  <li>Tocca <span class="ui">Esporta il video</span> (o <span class="ui">Esporta questo tratto</span>). Ogni fotogramma viene sviluppato sul telefono, quindi può durare circa quanto il video. Il file va in <b>Movies/Photograin</b>.</li>
+</ol>
+
+<!-- ============ 22 ============ -->
+<h1 id="c22"><span class="num">22</span>Impostazioni e pacchetti di modelli IA</h1>
+<h2>Salvataggio</h2>
+<ul>
+  <li><b>Dove salvare</b>: Immagini/Photograin (Android 10+), una cartella a scelta, oppure <b>Chiedi ogni volta</b>.</li>
+  <li><b>Nome del file</b>: nome originale oppure data e ora.</li>
+  <li><b>Esportazione predefinita</b>: formato, qualità, dimensione, profilo colore e dati EXIF/GPS con cui si apre la finestra Esporta.</li>
+</ul>
+<h2>Aspetto e lingua</h2>
+<p>Tema <b>Come il sistema</b>, <b>Chiaro</b> o <b>Scuro</b>; <b>Lingua</b> (apre le impostazioni di sistema per la lingua dell'app, italiano o inglese); <b>Mostra di nuovo i suggerimenti</b>.</p>
+
+<h2>Modelli IA</h2>
+<p>Alcuni modelli sono già inclusi nell'app (cielo, soggetto, selezione oggetto, rimozione oggetti, ingrandimento). Quelli più grandi si scaricano a parte, così l'app resta leggera e non va mai in rete.</p>
+<ol class="steps">
+  <li>In <span class="ui">Impostazioni → Modelli IA</span> tocca <span class="ui">Scarica</span> accanto al pacchetto: si apre il browser sulla pagina delle release di Photograin su GitHub (<i>models-1</i>).</li>
+  <li>Scarica il file <code>.zip</code>.</li>
+  <li>Torna in Photograin e tocca <span class="ui">Importa file…</span>, poi scegli il file scaricato. Quando compare <b>Installato, in uso</b> è pronto.</li>
+</ol>
+<table>
+<tr><th>Pacchetto</th><th>File</th><th>Dimensione</th><th>Abilita</th></tr>
+<tr><td>Scontorno preciso (IS-Net)</td><td>photograin-isnet.zip</td><td>88 MB</td><td>Bordi più fini su capelli e pelo per Soggetto e Rimuovi sfondo</td></tr>
+<tr><td>Riduzione rumore IA (SCUNet)</td><td>photograin-denoise.zip</td><td>39 MB</td><td>Riduzione rumore IA in Dettagli</td></tr>
+<tr><td>Maschere IA (persone e paesaggio)</td><td>photograin-masks.zip</td><td>23 MB</td><td>Maschere Persone/Paesaggio, preset adattivi relativi, Rimuovi persone/imperfezioni, ricerca per contenuto, occhi nella raccolta assistita</td></tr>
+<tr><td>Profondità (Depth Anything V2)</td><td>photograin-depth.zip</td><td>51 MB</td><td>Sfocatura obiettivo con profondità, maschere Intervallo di profondità</td></tr>
+<tr><td>Volti (YuNet e SFace)</td><td>photograin-faces.zip</td><td>19 MB</td><td>Scheda Persone</td></tr>
+</table>
+<div class="warn">Se compare «Il file si è danneggiato durante il download», riscaricalo e importa la nuova copia. Un pacchetto si può rimuovere in qualsiasi momento con <span class="ui">Rimuovi</span>.</div>
+
+<h2>Sincronizzazione senza Internet</h2>
+<p>In <span class="ui">Impostazioni → Sincronizzazione</span> scegli una cartella (di Syncthing, o di un'app cloud come Nextcloud). Modifiche, versioni, valutazioni, etichette, parole chiave e album vengono salvati lì e uniti con quelli di altri telefoni con le stesse foto (riconosciute da nome e dimensione). Le foto non vengono copiate. Usa <span class="ui">Sincronizza ora</span> per aggiornare; il riepilogo indica gli elementi inviati, ricevuti e uniti.</p>
+
+<h2>Persone</h2>
+<p>Attiva o disattiva il raggruppamento per volto, e <span class="ui">Cancella tutti i dati dei volti</span>. Disattivando puoi scegliere se tenere o cancellare i dati.</p>
+
+<h2>Informazioni</h2>
+<p>Versione, licenza (GNU GPL v3 o successiva), link al codice sorgente ed elenco delle librerie open source usate.</p>
+
+<!-- ============ 23 ============ -->
+<h1 id="c23"><span class="num">23</span>Privacy e permessi</h1>
+<ul>
+  <li><b>Nessuna connessione</b>: Photograin non contiene pubblicità né statistiche e non invia nulla. L'unica eccezione è la mappa OpenStreetMap, facoltativa e attivata solo dopo un avviso.</li>
+  <li><b>Lettura delle foto</b>: facoltativa, chiesta solo aprendo Galleria, Mappa o Persone. Da Android 14 puoi condividere solo alcune foto.</li>
+  <li><b>Posizione delle foto</b>: per la Mappa Android chiede anche di leggere i dati GPS contenuti nelle foto. Non è la posizione del telefono.</li>
+  <li><b>Fotocamera</b>: chiesta solo aprendo la fotocamera integrata.</li>
+  <li><b>GPS all'esportazione</b>: escluso per impostazione predefinita.</li>
+  <li><b>Volti</b>: analizzati in locale, esclusi da backup e trasferimenti, cancellabili in ogni momento.</li>
+</ul>
+
+<!-- ============ 24 ============ -->
+<h1 id="c24"><span class="num">24</span>Domande frequenti e problemi</h1>
+<h3>Dove sono finite le mie modifiche?</h3>
+<p>Sono salvate automaticamente nella ricetta della foto. Le ritrovi in <b>Le tue modifiche</b> (Home) o in <b>Tutte le foto</b>. Per avere un file modificato da condividere devi usare <b>Esporta</b>.</p>
+<h3>Ho esportato in JPEG XL ma non vedo la foto nella galleria.</h3>
+<p>Android non accetta il JPEG XL tra le immagini: il file è in <b>Download/Photograin</b>. Molte gallerie non lo mostrano ancora.</p>
+<h3>Il TIFF non si vede nella galleria.</h3>
+<p>È normale: i TIFF sono pensati per stampa e altri programmi. Il file è comunque salvato.</p>
+<h3>«Memoria insufficiente» durante l'esportazione.</h3>
+<p>Riduci la dimensione o l'ingrandimento, oppure chiudi altre app. Lo stesso vale per HDR e panorama.</p>
+<h3>Un pulsante IA non compare o dice che manca il pacchetto.</h3>
+<p>Quella funzione richiede un pacchetto di modelli: importalo da Impostazioni → Modelli IA (capitolo 22).</p>
+<h3>La riduzione rumore IA o lo scontorno preciso sono lenti.</h3>
+<p>Sono reti neurali che girano sul telefono: da qualche secondo a qualche minuto per foto, secondo il dispositivo. Dove c'è Vulkan la GPU accelera il lavoro.</p>
+<h3>La selezione del cielo o del soggetto è imprecisa.</h3>
+<p>Controlla la sovrapposizione rossa e rifinisci con Dipingi e Cancella. Per capelli e pelo importa IS-Net. Il cielo IA è in beta: su scene difficili può richiedere correzioni.</p>
+<h3>«Nessuna linea abbastanza netta per raddrizzare».</h3>
+<p>La foto non ha linee chiare: usa il cursore Raddrizza o la prospettiva a 4 punti.</p>
+<h3>La foto HDR non appare più luminosa.</h3>
+<p>Servono uno schermo HDR e Android 14. Altrimenti vedi la versione SDR, ma il file Ultra HDR conserva la luce per gli schermi che la mostrano.</p>
+<h3>Le modifiche non arrivano sull'altro telefono.</h3>
+<p>Controlla che entrambi usino la stessa cartella di sincronizzazione, che lo strumento esterno (Syncthing, Nextcloud) l'abbia aggiornata e che le foto abbiano lo stesso nome e dimensione. Poi tocca <b>Sincronizza ora</b>.</p>
+
+<!-- ============ A ============ -->
+<h1 id="c25"><span class="num">A</span>Appendice: gesti, formati, pacchetti</h1>
+<h2>Riepilogo dei gesti</h2>
+<table>
+<tr><th>Gesto</th><th>Dove</th><th>Effetto</th></tr>
+<tr><td>Tieni premuto</td><td>Foto</td><td>Mostra l'originale</td></tr>
+<tr><td>Tocco breve</td><td>Foto</td><td>Nasconde/mostra i controlli</td></tr>
+<tr><td>Allarga/avvicina due dita</td><td>Foto, griglie</td><td>Zoom / numero di colonne</td></tr>
+<tr><td>Tocco con due dita</td><td>Foto</td><td>Mostra/nasconde l'istogramma</td></tr>
+<tr><td>Doppio tocco sul nome</td><td>Cursore</td><td>Riporta al valore iniziale</td></tr>
+<tr><td>Pressione lunga sul nome</td><td>Cursore</td><td>Spiega il cursore</td></tr>
+<tr><td>Secondo dito</td><td>Mentre muovi un cursore</td><td>Mostra il clipping</td></tr>
+<tr><td>Doppio tocco</td><td>4 punti, Upright guidato</td><td>Ingrandisce/torna indietro</td></tr>
+<tr><td>Due dita, ruota</td><td>Posizione soggetto/sfondo</td><td>Ruota e ridimensiona</td></tr>
+</table>
+
+<h2>Formati</h2>
+<table>
+<tr><th></th><th>Apertura</th><th>Esportazione</th></tr>
+<tr><td>JPEG</td><td>Sì</td><td>Sì, anche Ultra HDR</td></tr>
+<tr><td>PNG / WebP</td><td>Sì</td><td>Sì, con trasparenza</td></tr>
+<tr><td>HEIC / HEIF</td><td>Sì</td><td>No</td></tr>
+<tr><td>AVIF</td><td>Sì</td><td>Sì</td></tr>
+<tr><td>JPEG XL</td><td>Sì</td><td>Sì, anche senza perdita</td></tr>
+<tr><td>TIFF</td><td>Sì</td><td>Sì, 16 bit</td></tr>
+<tr><td>RAW (DNG, CR2, CR3, NEF, ARW, RAF, ORF, RW2…)</td><td>Sì</td><td>No (si esporta nei formati sopra)</td></tr>
+<tr><td>LUT .cube, preset .xmp/.lrtemplate</td><td>Importazione</td><td>–</td></tr>
+<tr><td>Video</td><td>Sì</td><td>Sì, in Movies/Photograin</td></tr>
+</table>
+
+<h2>Modelli IA e licenze</h2>
+<table>
+<tr><th>Funzione</th><th>Modello</th><th>Licenza</th><th>Dove</th></tr>
+<tr><td>Cielo</td><td>U²-Net-p</td><td>Apache-2.0</td><td>Incluso</td></tr>
+<tr><td>Soggetto</td><td>U²-Net (leggero)</td><td>Apache-2.0</td><td>Incluso</td></tr>
+<tr><td>Selezione con un tocco</td><td>MobileSAM</td><td>Apache-2.0</td><td>Incluso</td></tr>
+<tr><td>Rimozione oggetti</td><td>MI-GAN</td><td>MIT</td><td>Incluso</td></tr>
+<tr><td>Ingrandimento</td><td>Real-ESRGAN</td><td>BSD-3-Clause</td><td>Incluso</td></tr>
+<tr><td>Scontorno preciso</td><td>IS-Net</td><td>Apache-2.0</td><td>Pacchetto</td></tr>
+<tr><td>Riduzione rumore</td><td>SCUNet</td><td>Apache-2.0</td><td>Pacchetto</td></tr>
+<tr><td>Persone e paesaggio</td><td>MediaPipe, DeepLab</td><td>Apache-2.0</td><td>Pacchetto</td></tr>
+<tr><td>Profondità</td><td>Depth Anything V2 Small</td><td>Apache-2.0</td><td>Pacchetto</td></tr>
+<tr><td>Volti</td><td>YuNet, SFace</td><td>MIT, Apache-2.0</td><td>Pacchetto</td></tr>
+</table>
+<p>Tutti i modelli sono eseguiti da ncnn sul telefono, sulla GPU con Vulkan quando disponibile.</p>
+
+<p style="margin-top:10mm;color:#666;font-size:8.5pt">Photograin è software libero distribuito secondo la GNU General Public License versione 3 o successiva. Codice sorgente: github.com/steve-linux/photograin. Le foto negli screenshot sono CC0 da Wikimedia Commons.</p>
+
+</body>
+</html>

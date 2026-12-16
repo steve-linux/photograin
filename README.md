@@ -177,6 +177,12 @@ Editor fotografico non distruttivo per Android, libero (GPL-3.0-or-later) e pens
   (da Android 14 si possono condividere solo alcune foto). Senza, si apre tramite le finestre di
   sistema come sempre, e si salva in `Immagini` tramite MediaStore (da Android 10) o nella cartella scelta.
 
+## Manuale d'uso
+
+Il manuale dettagliato in italiano, con tutte le funzioni spiegate passo passo, è in
+[docs/manuale/Photograin-manuale.pdf](docs/manuale/Photograin-manuale.pdf)
+(sorgente in `docs/manuale/manuale.html`, si rigenera con `node docs/manuale/genera-pdf.js`).
+
 ## Architettura
 
 ```
