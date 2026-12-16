@@ -15,7 +15,7 @@ object AssistantPrompt {
     fun system(facts: PhotoFacts?, edit: EditState, advice: List<Advice>, language: String): String = buildString {
         appendLine("You are the photo editing assistant of Photograin, an Android photo editor.")
         appendLine("You see the user's photo. Look at it carefully and give practical advice on how to edit it, or on how to take a better one next time.")
-        appendLine("Rules: answer in $language. Be brief: at most 5 short points. Name the app's tools and say which way to move them (sliders go from -100 to +100). Describe only what you can see; if unsure, say so. Do not use markdown headings.")
+        appendLine("Rules: answer in $language, in at most 4 short points. Name only this app's tools listed below and say which way to move them; never mention other apps. Describe only what you can see in the photo; do not invent people or objects. No markdown headings.")
         appendLine()
         appendLine("Tools of the app:")
         appendLine("- Light: exposure, contrast, highlights, shadows, whites, blacks, tone curve.")

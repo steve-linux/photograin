@@ -172,6 +172,7 @@ class AssistantTest {
         val edit = EditState(Adjustments(exposure = 0.5f, contrast = 0.2f))
         val prompt = AssistantPrompt.system(facts, edit, EditAdvisor.advise(facts, edit), "Italian")
         assertTrue(prompt.contains("answer in Italian"))
+        assertTrue(prompt.contains("never mention other apps"))
         assertTrue(prompt.contains("brightness: dark"))
         assertTrue(prompt.contains("faces: 2"))
         assertTrue(prompt.contains("ISO: 3200 (noisy)"))
@@ -185,37 +186,44 @@ class AssistantTest {
     }
 
     @Test fun readsTheModelsActions() {
-        val actions = AssistantActions.parse("exposure +0.3\nsky exposure -0.5\ntemperature +15\nbackground blur +40\npreset vivid\nmood +20\nnone")
+        val actions = AssistantActions.parse("exposure more\nsky exposure much less\ntemperature more\nbackground blur much more\npreset vivid\nmood more\nexposure +0.3\nnone")
         assertEquals(5, actions.size)
         assertEquals(0.3f, actions[0].change, 1e-4f)
         assertEquals(ActionTarget.SKY, actions[1].target)
+        assertEquals(-0.6f, actions[1].change, 1e-4f)
         assertEquals(0.15f, actions[2].change, 1e-4f)
+        assertEquals(0.3f, actions[3].change, 1e-4f)
         assertEquals("vivid", actions[4].preset)
         assertEquals(emptyList<Any>(), AssistantActions.parse("none"))
+        // A slider moves once, as its first line says.
+        val twice = AssistantActions.parse("contrast much more\ncontrast much less\nsky contrast less")
+        assertEquals(2, twice.size)
+        assertEquals(0.3f, twice[0].change, 1e-4f)
     }
 
     @Test fun makesTheModelsActions() {
-        val start = EditState(Adjustments(temperature = 0.1f))
-        val actions = AssistantActions.parse("exposure +0.4\ntemperature +15\nsky exposure -0.5\nsky contrast +20\nbackground blur +40\ncontrast +300")
+        val start = EditState(Adjustments(temperature = 0.1f, contrast = 0.95f))
+        val actions = AssistantActions.parse("exposure much more\ntemperature more\nsky exposure less\nsky contrast more\nbackground blur much more\ncontrast much more")
         val edit = AssistantActions.apply(start, actions, "Assistant")
-        assertEquals(0.4f, edit.adjustments.exposure, 1e-4f)
+        assertEquals(0.6f, edit.adjustments.exposure, 1e-4f)
         assertEquals(0.25f, edit.adjustments.temperature, 1e-4f)
         // One sky mask for both of its actions, and one for the background.
         assertEquals(2, edit.masks.size)
-        assertEquals(-0.5f, edit.masks[0].exposure, 1e-4f)
-        assertEquals(0.2f, edit.masks[0].contrast, 1e-4f)
+        assertEquals(-0.3f, edit.masks[0].exposure, 1e-4f)
+        assertEquals(0.15f, edit.masks[0].contrast, 1e-4f)
         assertTrue(edit.masks[1].mask.invert)
-        assertEquals(0.4f, edit.masks[1].blur, 1e-4f)
-        assertEquals(0f, edit.adjustments.contrast, 1e-4f)
+        assertEquals(0.3f, edit.masks[1].blur, 1e-4f)
+        assertEquals(1f, edit.adjustments.contrast, 1e-4f)
         // Applied again, an existing mask is moved further, not added.
-        val again = AssistantActions.apply(edit, AssistantActions.parse("sky exposure -0.2"), "Assistant")
+        val again = AssistantActions.apply(edit, AssistantActions.parse("sky exposure less"), "Assistant")
         assertEquals(2, again.masks.size)
-        assertEquals(-0.7f, again.masks[0].exposure, 1e-4f)
+        assertEquals(-0.6f, again.masks[0].exposure, 1e-4f)
     }
 
     @Test fun grammarNamesEveryAction() {
         val g = AssistantActions.GRAMMAR
         for (word in AssistantActions.GLOBAL.keys + AssistantActions.MASK + AssistantActions.PRESETS) assertTrue(word, g.contains("\"$word"))
         assertTrue(AssistantActions.request().contains("sky|subject|background"))
+        assertTrue(g.contains("\"much less\""))
     }
 }

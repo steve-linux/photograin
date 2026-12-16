@@ -2,7 +2,6 @@
 package io.github.steve_linux.photograin.model
 
 import java.util.Locale
-import kotlin.math.abs
 
 /** Where an action of the assistant applies: the whole photo, or one of the AI masks. */
 enum class ActionTarget(val word: String) {
@@ -57,47 +56,56 @@ object AssistantActions {
     /** The built-in presets that change the whole photo. */
     val PRESETS: List<String> get() = Preset.BUILT_IN.mapNotNull { it.builtIn }
 
+    /** How far each word moves a slider: small models judge a direction well, an amount badly. */
+    val STEPS: Map<String, Float> = linkedMapOf("much more" to 2f, "much less" to -2f, "more" to 1f, "less" to -1f)
+
+    /** One step: in EV for exposure, of the -1..1 range for the rest. */
+    const val EV_STEP = 0.3f
+    const val STEP = 0.15f
+
     /** The GBNF grammar of llama.cpp the answer is held to. */
     val GRAMMAR: String
         get() = """
             root ::= ("none" | line ("\n" line){0,${MAX_ACTIONS - 1}}) "\n"?
             line ::= global | masked | preset
-            global ::= "exposure " ev | (${alternatives(GLOBAL.keys - "exposure")}) " " num
-            masked ::= (${alternatives(ActionTarget.entries.map { it.word })}) " " ("exposure " ev | (${alternatives(MASK - "exposure")}) " " num)
+            global ::= (${alternatives(GLOBAL.keys)}) " " step
+            masked ::= (${alternatives(ActionTarget.entries.map { it.word })}) " " (${alternatives(MASK)}) " " step
             preset ::= "preset " (${alternatives(PRESETS)})
-            ev ::= [+-] [0-2] "." [0-9]
-            num ::= [+-] ([0-9] | [1-9] [0-9] | "100")
+            step ::= ${alternatives(STEPS.keys)}
         """.trimIndent()
 
     /** What the model is asked, after its answer, to get its edits as actions. */
     fun request(): String = buildString {
-        append("Now write the edits you suggest as actions for the app, one per line, nothing else. ")
-        append("Syntax: \"<slider> <change>\" for the whole photo, \"<sky|subject|background> <slider> <change>\" for one part, or \"preset <name>\". ")
-        append("Changes add to the current values: exposure in EV from -2.9 to +2.9, the other sliders from -100 to +100. ")
-        append("Sliders: ${GLOBAL.keys.joinToString(", ")}. For a part: ${MASK.joinToString(", ")}. ")
-        append("Presets: ${PRESETS.joinToString(", ")}. ")
-        append("Write \"none\" if no edit fits.")
+        append("Write the edits of your advice for the app, one per line, nothing else, at most $MAX_ACTIONS. ")
+        append("Each line is \"<slider> <more|less|much more|much less>\" for the whole photo, ")
+        append("\"<sky|subject|background> <slider> <more|less|much more|much less>\" for one part, or \"preset <name>\". ")
+        append("Each slider at most once; only the edits the photo needs. ")
+        append("Sliders: ${GLOBAL.keys.joinToString(", ")}. For a part: ${MASK.joinToString(", ")}. Presets: ${PRESETS.joinToString(", ")}. ")
+        append("Example for \"darker sky, a bit warmer\":\nsky exposure less\ntemperature more\n")
+        append("Write none if no edit fits.")
     }
 
-    /** The actions in [text], skipping any line that is not one. */
-    fun parse(text: String): List<AssistantAction> = text.lines().mapNotNull { parseLine(it.trim().lowercase(Locale.ROOT)) }.take(MAX_ACTIONS)
+    /**
+     * The actions in [text], skipping any line that is not one. Each slider moves once, as its
+     * first line says: a small model sometimes writes one way and then the other.
+     */
+    fun parse(text: String): List<AssistantAction> =
+        text.lines().mapNotNull { parseLine(it.trim().lowercase(Locale.ROOT)) }
+            .distinctBy { Triple(it.param, it.target, it.preset) }
+            .take(MAX_ACTIONS)
 
     private fun parseLine(line: String): AssistantAction? {
         val words = line.split(' ').filter { it.isNotEmpty() }
         if (words.size == 2 && words[0] == "preset") return words[1].takeIf { it in PRESETS }?.let { AssistantAction(preset = it) }
         val target = ActionTarget.entries.firstOrNull { it.word == words.firstOrNull() }
         val rest = if (target != null) words.drop(1) else words
-        if (rest.size != 2) return null
-        val number = rest[1].removePrefix("+").toFloatOrNull() ?: return null
+        if (rest.size < 2) return null
+        val steps = STEPS[rest.drop(1).joinToString(" ")] ?: return null
         val name = rest[0]
-        if (number == 0f || abs(number) > (if (name == "exposure") 3f else 100f)) return null
-        return if (target != null) {
-            if (name !in MASK) return null
-            AssistantAction(param = name, change = if (name == "exposure") number else number / 100f, target = target)
-        } else {
-            val param = GLOBAL[name] ?: return null
-            AssistantAction(param = param, change = if (param == "exposure") number else number / 100f)
-        }
+        val param = if (target != null) name.takeIf { it in MASK } else GLOBAL[name]
+        if (param == null) return null
+        val change = steps * if (param == "exposure") EV_STEP else STEP
+        return AssistantAction(param = param, change = change, target = target)
     }
 
     /** [edit] with [actions] made; a mask that is missing is added, named [maskName]. */

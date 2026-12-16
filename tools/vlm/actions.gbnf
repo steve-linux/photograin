@@ -1,7 +1,6 @@
 root ::= ("none" | line ("\n" line){0,7}) "\n"?
 line ::= global | masked | preset
-global ::= "exposure " ev | ("contrast" | "highlights" | "shadows" | "whites" | "blacks" | "temperature" | "tint" | "vibrance" | "saturation" | "clarity" | "dehaze" | "texture" | "vignette" | "grain" | "sharpening" | "noise") " " num
-masked ::= ("sky" | "subject" | "background") " " ("exposure " ev | ("contrast" | "highlights" | "shadows" | "temperature" | "tint" | "saturation" | "clarity" | "texture" | "dehaze" | "blur") " " num)
+global ::= ("exposure" | "contrast" | "highlights" | "shadows" | "whites" | "blacks" | "temperature" | "tint" | "vibrance" | "saturation" | "clarity" | "dehaze" | "texture" | "vignette" | "grain" | "sharpening" | "noise") " " step
+masked ::= ("sky" | "subject" | "background") " " ("exposure" | "contrast" | "highlights" | "shadows" | "temperature" | "tint" | "saturation" | "clarity" | "texture" | "dehaze" | "blur") " " step
 preset ::= "preset " ("natural" | "vivid" | "bright" | "clear" | "warm" | "cool" | "soft" | "film" | "bw" | "bw_contrast")
-ev ::= [+-] [0-2] "." [0-9]
-num ::= [+-] ([0-9] | [1-9] [0-9] | "100")
+step ::= "much more" | "much less" | "more" | "less"
