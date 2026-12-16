@@ -152,6 +152,12 @@ Editor fotografico non distruttivo per Android, libero (GPL-3.0-or-later) e pens
   nome, cartella, parole chiave, album e ciò che la foto mostra (persone, cielo, tramonto, mare,
   spiaggia, montagne, edifici, veicoli, animali, cibo, interni, notte…), riconosciuto offline dal
   modello di scena del pacchetto «Maschere IA».
+- **Raccolta assistita**: dalla Galleria (pulsante raffica) raggruppa le foto simili, come le
+  raffiche e gli scatti ripetuti, e i doppioni anche a giorni di distanza, e in ogni gruppo
+  suggerisce la migliore per nitidezza, occhi aperti ed esposizione. Un tocco tiene o scarta una
+  foto; le scelte diventano bandierine Scelta/Scartata e gli scarti si possono spostare nel cestino
+  di sistema (da Android 11). Tutto offline: occhi e volti con il pacchetto «Maschere IA», il resto
+  senza modelli. Dettagli in [docs/CULLING.md](docs/CULLING.md).
 - **Mappa**: nella scheda Mappa le foto del telefono e quelle modificate compaiono dove sono state scattate
   (dati GPS EXIF, letti sul telefono), raggruppate in marcatori con la foto più recente e il numero; un tocco
   mostra le foto del gruppo e il luogo più vicino, un altro le apre. La mappa del mondo inclusa

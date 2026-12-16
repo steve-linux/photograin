@@ -4,6 +4,8 @@
 #include <algorithm>
 
 #include "net.h"
+#include "ncnn_cpu.h"
+#include "run_memory.h"
 #if NCNN_VULKAN
 #include "gpu.h"
 #endif
@@ -40,10 +42,15 @@ bool Upscaler::load(const std::string& param, std::vector<unsigned char> model, 
     gpu_ = false;
 #endif
     net_->opt.use_vulkan_compute = gpu_;
+    // ncnn's subgroup shaders compute wrong values on some GPUs: on a Galaxy A52s (Adreno 642L)
+    // SCUNet came out with lost colours and a grid pattern, on the GPU only. Without them it is
+    // right there and costs about a third more time.
+    net_->opt.use_subgroup_ops = false;
     net_->opt.use_fp16_packed = true;
     net_->opt.use_fp16_storage = true;
     // Half-precision math roughly doubles GPU speed; the result stays within a level or two of fp32.
     net_->opt.use_fp16_arithmetic = gpu_;
+    useSafeCpuKernels(*net_);
     if (net_->load_param_mem(param.c_str()) != 0) {
         *error = "Cannot read the model description";
         return false;
@@ -60,6 +67,8 @@ bool Upscaler::run(const uint8_t* rgba, int w, int h, int stride, uint8_t* out, 
         *error = "Model not loaded";
         return false;
     }
+    // Shared by the tiles and given back after the last one.
+    RunMemory memory(*net_);
     std::vector<uint8_t> tileOut;
     for (int ty = 0; ty < h; ty += kTile) {
         for (int tx = 0; tx < w; tx += kTile) {
@@ -74,6 +83,7 @@ bool Upscaler::run(const uint8_t* rgba, int w, int h, int stride, uint8_t* out, 
                                                   x1 - x0, y1 - y0, stride);
             scale(in, 1 / 255.f);
             ncnn::Extractor ex = net_->create_extractor();
+            memory.attach(ex);
             ex.input("in0", in);
             ncnn::Mat result;
             if (ex.extract("out0", result) != 0) {

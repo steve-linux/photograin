@@ -68,6 +68,14 @@ object SubjectSegmenter {
         return handle
     }
 
+    /** Frees the model: it loads again the next time it is needed (see [AiModels]). */
+    @Synchronized
+    fun free() {
+        if (handle != 0L) nativeFree(handle)
+        handle = 0L
+        handlePack = null
+    }
+
     /**
      * The subject of [image], the whole source as stored, shown with orientation [base].
      * Blocking: call from a background thread.

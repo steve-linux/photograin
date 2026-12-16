@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.steve_linux.photograin.ui.editor
 
-import android.content.res.Configuration
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.runtime.compositionLocalOf
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -44,6 +45,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -67,7 +69,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -108,13 +109,11 @@ fun AdjustmentPanel(
     /** Controls shown above the sliders, scrolling with them. */
     header: (@Composable () -> Unit)? = null,
 ) {
-    // Upright, about four rows show and the rest scroll, so the photo keeps most of the screen.
-    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     key(group, parameterIds) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .heightIn(max = if (landscape) 320.dp else ADJUSTMENT_PANEL_HEIGHT)
+                .panelHeight()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 4.dp),
         ) {
@@ -201,10 +200,6 @@ internal fun ParamSlider(
     val interaction = remember { MutableInteractionSource() }
     val dragging by interaction.collectIsDraggedAsState()
     val colors = MaterialTheme.colorScheme
-    val direction = LocalLayoutDirection.current
-    val bipolar = range.start < 0f && range.endInclusive > 0f
-    val position = ((value - range.start) / (range.endInclusive - range.start)).coerceIn(0f, 1f)
-    val zero = if (bipolar) -range.start / (range.endInclusive - range.start) else 0f
 
     // Double tap the label or value to reset. Hold either for the control's help.
     val reset = Modifier.pointerInput(help) {
@@ -222,57 +217,15 @@ internal fun ParamSlider(
     // the name and its explanation above the track, where there is room for the text.
     val compact = !(describe && help != null)
     val slider: @Composable (Modifier) -> Unit = { sliderModifier ->
-        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides SLIDER_ROW_HEIGHT) {
-            Slider(
-                value = value,
-                onValueChange = onChange,
-                onValueChangeFinished = onChangeFinished,
-                valueRange = range,
-                interactionSource = interaction,
-                modifier = sliderModifier.clearOfEdgeGestures()
-                    .semantics { contentDescription = label },
-                thumb = {
-                    // A solid white disc with a soft shadow, larger while it is held.
-                    Canvas(Modifier.size(22.dp)) {
-                        val radius = (if (dragging) 9.dp else 7.5.dp).toPx()
-                        drawCircle(Color.Black.copy(alpha = 0.35f), radius = radius + 1.dp.toPx(), center = center + Offset(0f, 1.dp.toPx()))
-                        drawCircle(Color.White, radius = radius)
-                        drawCircle(colors.outline.copy(alpha = 0.35f), radius = radius, style = Stroke(0.75.dp.toPx()))
-                    }
-                },
-                track = {
-                    Canvas(Modifier.fillMaxWidth().height(14.dp)) {
-                        fun x(fraction: Float): Float = size.width *
-                            if (direction == LayoutDirection.Rtl) 1f - fraction else fraction
-                        val mid = size.height / 2
-                        if (gradient != null && gradient.size >= 2) {
-                            val stops = if (direction == LayoutDirection.Rtl) gradient.asReversed() else gradient
-                            drawLine(
-                                Brush.horizontalGradient(stops), Offset(0f, mid), Offset(size.width, mid),
-                                strokeWidth = 4.dp.toPx(), cap = StrokeCap.Round,
-                            )
-                        } else {
-                            drawLine(
-                                colors.onSurface.copy(alpha = 0.28f), Offset(0f, mid), Offset(size.width, mid),
-                                strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round,
-                            )
-                            if (position != zero) {
-                                drawLine(
-                                    colors.primary, Offset(x(zero), mid), Offset(x(position), mid),
-                                    strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round,
-                                )
-                            }
-                        }
-                        if (bipolar) {
-                            drawLine(
-                                colors.onSurfaceVariant, Offset(x(zero), mid - 4.dp.toPx()),
-                                Offset(x(zero), mid + 4.dp.toPx()), strokeWidth = 1.dp.toPx(),
-                            )
-                        }
-                    }
-                },
-            )
-        }
+        CompactSlider(
+            value = value,
+            onValueChange = onChange,
+            onValueChangeFinished = onChangeFinished,
+            valueRange = range,
+            interactionSource = interaction,
+            gradient = gradient,
+            modifier = sliderModifier.semantics { contentDescription = label },
+        )
     }
     if (compact) {
         Row(
@@ -326,10 +279,177 @@ internal fun ParamSlider(
     }
 }
 
+/**
+ * The one slider of the app: a thin track and a small white thumb in a row [SLIDER_ROW_HEIGHT]
+ * tall, so every screen (editor, video, camera, export) shows sliders of the same size instead of
+ * Material's tall default. Bipolar ranges get a tick at zero and fill from it, as in Lightroom.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun CompactSlider(
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+    valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
+    enabled: Boolean = true,
+    onValueChangeFinished: (() -> Unit)? = null,
+    interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
+    /** Colors painted along the track, left to right, as Lightroom does for color sliders. */
+    gradient: List<Color>? = null,
+) {
+    val dragging by interactionSource.collectIsDraggedAsState()
+    val colors = MaterialTheme.colorScheme
+    val direction = LocalLayoutDirection.current
+    val span = (valueRange.endInclusive - valueRange.start).takeIf { it > 0f } ?: 1f
+    val bipolar = valueRange.start < 0f && valueRange.endInclusive > 0f
+    val position = ((value - valueRange.start) / span).coerceIn(0f, 1f)
+    val zero = if (bipolar) -valueRange.start / span else 0f
+    val alpha = if (enabled) 1f else 0.38f
+    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides SLIDER_ROW_HEIGHT) {
+        Slider(
+            value = value,
+            onValueChange = onValueChange,
+            onValueChangeFinished = onValueChangeFinished,
+            valueRange = valueRange,
+            enabled = enabled,
+            interactionSource = interactionSource,
+            modifier = modifier.clearOfEdgeGestures(),
+            thumb = { SliderThumb(held = dragging, alpha = alpha) },
+            track = {
+                Canvas(Modifier.fillMaxWidth().height(14.dp)) {
+                    fun x(fraction: Float): Float = size.width *
+                        if (direction == LayoutDirection.Rtl) 1f - fraction else fraction
+                    val mid = size.height / 2
+                    if (gradient != null && gradient.size >= 2) {
+                        val stops = if (direction == LayoutDirection.Rtl) gradient.asReversed() else gradient
+                        drawLine(
+                            Brush.horizontalGradient(stops), Offset(0f, mid), Offset(size.width, mid),
+                            strokeWidth = 4.dp.toPx(), cap = StrokeCap.Round, alpha = alpha,
+                        )
+                    } else {
+                        drawLine(
+                            colors.onSurface.copy(alpha = 0.28f * alpha), Offset(0f, mid), Offset(size.width, mid),
+                            strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round,
+                        )
+                        if (position != zero) {
+                            drawLine(
+                                colors.primary.copy(alpha = alpha), Offset(x(zero), mid), Offset(x(position), mid),
+                                strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round,
+                            )
+                        }
+                    }
+                    if (bipolar) {
+                        drawLine(
+                            colors.onSurfaceVariant.copy(alpha = alpha), Offset(x(zero), mid - 4.dp.toPx()),
+                            Offset(x(zero), mid + 4.dp.toPx()), strokeWidth = 1.dp.toPx(),
+                        )
+                    }
+                }
+            },
+        )
+    }
+}
+
+/** A range of the same size and look as [CompactSlider]: two small thumbs on a thin track. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun CompactRangeSlider(
+    value: ClosedFloatingPointRange<Float>,
+    onValueChange: (ClosedFloatingPointRange<Float>) -> Unit,
+    modifier: Modifier = Modifier,
+    valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
+    enabled: Boolean = true,
+    onValueChangeFinished: (() -> Unit)? = null,
+    /** Colors painted along the track; the part outside the range is dimmed. */
+    gradient: List<Color>? = null,
+) {
+    val startInteraction = remember { MutableInteractionSource() }
+    val endInteraction = remember { MutableInteractionSource() }
+    val startHeld by startInteraction.collectIsDraggedAsState()
+    val endHeld by endInteraction.collectIsDraggedAsState()
+    val colors = MaterialTheme.colorScheme
+    val direction = LocalLayoutDirection.current
+    val span = (valueRange.endInclusive - valueRange.start).takeIf { it > 0f } ?: 1f
+    val from = ((value.start - valueRange.start) / span).coerceIn(0f, 1f)
+    val to = ((value.endInclusive - valueRange.start) / span).coerceIn(0f, 1f)
+    val alpha = if (enabled) 1f else 0.38f
+    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides SLIDER_ROW_HEIGHT) {
+        RangeSlider(
+            value = value,
+            onValueChange = onValueChange,
+            onValueChangeFinished = onValueChangeFinished,
+            valueRange = valueRange,
+            enabled = enabled,
+            startInteractionSource = startInteraction,
+            endInteractionSource = endInteraction,
+            modifier = modifier.clearOfEdgeGestures(),
+            startThumb = { SliderThumb(held = startHeld, alpha = alpha) },
+            endThumb = { SliderThumb(held = endHeld, alpha = alpha) },
+            track = {
+                Canvas(Modifier.fillMaxWidth().height(14.dp)) {
+                    fun x(fraction: Float): Float = size.width *
+                        if (direction == LayoutDirection.Rtl) 1f - fraction else fraction
+                    val mid = size.height / 2
+                    if (gradient != null && gradient.size >= 2) {
+                        val stops = if (direction == LayoutDirection.Rtl) gradient.asReversed() else gradient
+                        val stroke = 4.dp.toPx()
+                        drawLine(
+                            Brush.horizontalGradient(stops), Offset(0f, mid), Offset(size.width, mid),
+                            strokeWidth = stroke, cap = StrokeCap.Round, alpha = 0.3f * alpha,
+                        )
+                        drawLine(
+                            Brush.horizontalGradient(stops, startX = 0f, endX = size.width),
+                            Offset(x(from), mid), Offset(x(to), mid),
+                            strokeWidth = stroke, cap = StrokeCap.Round, alpha = alpha,
+                        )
+                    } else {
+                        drawLine(
+                            colors.onSurface.copy(alpha = 0.28f * alpha), Offset(0f, mid), Offset(size.width, mid),
+                            strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round,
+                        )
+                        drawLine(
+                            colors.primary.copy(alpha = alpha), Offset(x(from), mid), Offset(x(to), mid),
+                            strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round,
+                        )
+                    }
+                }
+            },
+        )
+    }
+}
+
+/** A solid white disc with a soft shadow, larger while it is held. */
+@Composable
+private fun SliderThumb(held: Boolean, alpha: Float) {
+    val outline = MaterialTheme.colorScheme.outline
+    Canvas(Modifier.size(22.dp)) {
+        val radius = (if (held) 9.dp else 7.5.dp).toPx()
+        drawCircle(Color.Black.copy(alpha = 0.35f * alpha), radius = radius + 1.dp.toPx(), center = center + Offset(0f, 1.dp.toPx()))
+        drawCircle(Color.White.copy(alpha = alpha), radius = radius)
+        drawCircle(outline.copy(alpha = 0.35f), radius = radius, style = Stroke(0.75.dp.toPx()))
+    }
+}
+
 /** Height of one slider row: name, track and value share it, as in Lightroom. */
 internal val SLIDER_ROW_HEIGHT = 40.dp
-/** About four and a half slider rows: the half row says there is more below. */
-internal val ADJUSTMENT_PANEL_HEIGHT = 184.dp
+/**
+ * Height the open tool panel has under the photo (or beside it, sideways). The editor provides
+ * it from the space actually left, so every panel scrolls in one area that fills that space,
+ * instead of each panel having its own fixed height and a scroll inside another scroll.
+ */
+internal val LocalPanelMaxHeight = compositionLocalOf { 300.dp }
+
+/** Caps a panel's scrolling area at the space the editor left for it: see [LocalPanelMaxHeight]. */
+@Composable
+internal fun Modifier.panelHeight(): Modifier = heightIn(max = LocalPanelMaxHeight.current)
+
+/** Gives the panels inside [content] all the height this area has: see [LocalPanelMaxHeight]. */
+@Composable
+internal fun PanelArea(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    BoxWithConstraints(modifier) {
+        CompositionLocalProvider(LocalPanelMaxHeight provides maxHeight, content = content)
+    }
+}
 private val SLIDER_LABEL_WIDTH = 104.dp
 private val SLIDER_VALUE_WIDTH = 52.dp
 
@@ -338,7 +458,7 @@ private val SLIDER_VALUE_WIDTH = 52.dp
  * "back", so grabbing a slider at either end of its track does not close the screen.
  */
 @Composable
-private fun Modifier.clearOfEdgeGestures(): Modifier {
+internal fun Modifier.clearOfEdgeGestures(): Modifier {
     val density = LocalDensity.current
     val direction = LocalLayoutDirection.current
     val gestures = WindowInsets.systemGestures
@@ -403,7 +523,7 @@ fun CropPanel(
     Column(
         Modifier
             .fillMaxWidth()
-            .heightIn(max = 300.dp)
+            .panelHeight()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 4.dp),
     ) {

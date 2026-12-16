@@ -38,6 +38,13 @@ object ObjectRemover {
         return handle
     }
 
+    /** Frees the model: it loads again the next time it is needed (see [AiModels]). */
+    @Synchronized
+    fun free() {
+        if (handle != 0L) nativeFree(handle)
+        handle = 0L
+    }
+
     /**
      * [image] with the holes filled: it is scaled to the model's square, filled, and scaled
      * back. Blocking: call from a background thread.
@@ -93,4 +100,5 @@ object ObjectRemover {
 
     @JvmStatic private external fun nativeLoad(assets: AssetManager, param: String, model: String): Long
     @JvmStatic private external fun nativeRun(handle: Long, image: Bitmap, mask: ByteArray)
+    @JvmStatic private external fun nativeFree(handle: Long)
 }

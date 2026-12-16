@@ -88,6 +88,8 @@ data class CameraUiState(
     val liveExposureNs: Long? = null,
     val liveFocus: Float? = null,
     val capturing: Boolean = false,
+    /** Counts shots as the sensor takes them, so the viewfinder can blink for each one. */
+    val shots: Int = 0,
     /** The last photo taken (the DNG when shooting RAW), and a small picture of it. */
     val lastPhoto: Uri? = null,
     val lastThumbnail: Bitmap? = null,
@@ -116,6 +118,10 @@ internal class CameraController(
     private var surfaceTexture: SurfaceTexture? = null
     private val frameCount = AtomicInteger()
     private val sound = MediaActionSound()
+
+    /** Whether this phone must make a shutter sound by law (known from Android 13). */
+    private fun mustPlayShutterSound(): Boolean =
+        Build.VERSION.SDK_INT >= 33 && MediaActionSound.mustPlayShutterSound()
     private var targetRotation = Surface.ROTATION_0
 
     /** Starts the camera for [lifecycleOwner]; it stops and resumes with it. */
@@ -355,7 +361,10 @@ internal class CameraController(
         val expected = if (raw) 2 else 1
         val callback = object : ImageCapture.OnImageSavedCallback {
             override fun onCaptureStarted() {
-                runCatching { sound.play(MediaActionSound.SHUTTER_CLICK) }
+                // Silent like Lightroom: the viewfinder blinks instead. The system click
+                // plays only where the law requires it (e.g. Japan and Korea).
+                _state.update { it.copy(shots = it.shots + 1) }
+                if (mustPlayShutterSound()) runCatching { sound.play(MediaActionSound.SHUTTER_CLICK) }
             }
 
             override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {

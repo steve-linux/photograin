@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.steve_linux.photograin.ui.editor
 
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.layout.BoxWithConstraints
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -819,26 +823,37 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                 VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Column(Modifier.width(SIDE_PANEL_WIDTH).fillMaxHeight().onGloballyPositioned { peekArea.panel = it.boundsInWindow() }) {
                     panelTop()
-                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) { panels() }
+                    PanelArea(Modifier.weight(1f).fillMaxWidth()) {
+                        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { panels() }
+                    }
                     toolbar()
                 }
             }
         } else {
-            Column(Modifier.fillMaxSize().padding(padding).peek()) {
-                photo(Modifier.weight(1f).fillMaxWidth())
-                if (state.image != null && !fullPhoto) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    panelTop()
-                    // Lightroom keeps the photo on most of the screen: the panel takes at most this
-                    // share of it and scrolls past that, and can fold away completely.
-                    if (panelOpen) {
-                        val maxPanel = (LocalConfiguration.current.screenHeightDp * PANEL_SCREEN_SHARE).dp
-                        Column(
-                            Modifier.fillMaxWidth().heightIn(max = maxPanel)
-                                .onGloballyPositioned { peekArea.panel = it.boundsInWindow() }
-                                .verticalScroll(rememberScrollState()),
-                        ) {
-                            panels()
+            BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
+                // The photo always keeps at least half of the screen: the tools under it get only
+                // what is left, and their panel scrolls inside that or folds away completely.
+                // Crop leaves a wider margin around the picture for its handles: see PhotoView.
+                val photoMargin = if (state.tool == ToolGroup.CROP) 28.dp else 8.dp
+                val toolsMax = (maxHeight - photoMinHeight(photoMargin)).coerceAtLeast(0.dp)
+                Column(Modifier.fillMaxSize().peek()) {
+                    photo(Modifier.weight(1f).fillMaxWidth())
+                    if (state.image != null && !fullPhoto) {
+                        Column(Modifier.fillMaxWidth().heightIn(max = toolsMax)) {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            panelTop()
+                            if (panelOpen) {
+                                // One scrolling area that fills all the space left under the photo.
+                                PanelArea(Modifier.fillMaxWidth().weight(1f, fill = false)) {
+                                    Column(
+                                        Modifier.fillMaxWidth()
+                                            .onGloballyPositioned { peekArea.panel = it.boundsInWindow() }
+                                            .verticalScroll(rememberScrollState()),
+                                    ) {
+                                        panels()
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -983,8 +998,21 @@ private class CreateImageDocument : ActivityResultContract<Pair<String, String>,
     override fun parseResult(resultCode: Int, intent: Intent?): Uri? = intent?.data
 }
 
-/** The most of the screen's height the open panel takes when the phone is upright. */
-private const val PANEL_SCREEN_SHARE = 0.42f
+/** The least share of the screen's height the photo or video keeps while editing, upright. */
+private const val PHOTO_MIN_SCREEN_SHARE = 0.52f
+
+/**
+ * Height the photo (or video) area keeps at least, upright: half of the whole screen, status and
+ * navigation bars included, whatever the panel, plus the [margin] the view leaves around the
+ * picture on each side, so the picture itself, not just its area, gets half the screen.
+ */
+@Composable
+internal fun photoMinHeight(margin: Dp = 8.dp): Dp {
+    // The window's full height: Configuration.screenHeightDp leaves the system bars out, and
+    // half of that came to only about 45% of the real screen.
+    val screen = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+    return screen * PHOTO_MIN_SCREEN_SHARE + margin * 2
+}
 
 /** Width of the tool column beside the photo when the phone is held sideways. */
 private val SIDE_PANEL_WIDTH = 340.dp

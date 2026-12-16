@@ -421,17 +421,23 @@ float mixMonochrome(float gray, vec3 source) {
     return mix(gray, step(0.0, amount), abs(amount));
 }
 
+// Share of band i in a hue: 1 at the band's own hue, easing to 0 at its neighbours' hues, so the
+// shares of the two bands around any hue add up to 1. With bandWeight a sky blue halfway between
+// Aqua and Blue (about 210 degrees) got only 11% of each band, and both at -100 barely moved it.
+float hslBandWeight(float hue, int i) {
+    float before = BAND_HUE[(i + 7) % 8];
+    float after = BAND_HUE[(i + 1) % 8];
+    float d = mod(hue - BAND_HUE[i] + 180.0, 360.0) - 180.0;
+    float span = d < 0.0 ? mod(BAND_HUE[i] - before + 360.0, 360.0) : mod(after - BAND_HUE[i] + 360.0, 360.0);
+    float w = clamp(1.0 - abs(d) / span, 0.0, 1.0);
+    return w * w * (3.0 - 2.0 * w);
+}
+
 vec3 applyHsl(vec3 v) {
     vec3 hsv = rgbToHsv(v);
     float h = hsv.x * 360.0;
     vec3 acc = vec3(0.0);
-    float wsum = 0.0;
-    for (int i = 0; i < 8; i++) {
-        float w = bandWeight(h, i);
-        acc += w * uHsl[i];
-        wsum += w;
-    }
-    acc /= max(wsum, 1.0);
+    for (int i = 0; i < 8; i++) acc += hslBandWeight(h, i) * uHsl[i];
     hsv.x = fract(hsv.x + acc.x * 30.0 / 360.0 + 1.0);
     hsv.y = clamp(hsv.y * (1.0 + acc.y), 0.0, 1.0);
     // Luminance only moves colored pixels; grays have no hue to belong to.

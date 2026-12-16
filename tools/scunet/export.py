@@ -2,8 +2,11 @@
 """Traces SCUNet (real-noise PSNR weights) for ncnn on a fixed 256x256 tile. See convert.sh.
 
 WMSA.forward is rewritten without changing its result: the windows use at most 4 dimensions
-(ncnn has 4 besides the batch) and stay behind a batch of 1, and the shifted-window mask is
-two small constants instead of one of tens of megabytes. SCUNet.forward loses its padding to a
+(ncnn has 4 besides the batch) and stay behind a batch of 1, the shifted-window mask is two
+small constants instead of one of tens of megabytes, and the attention is
+F.scaled_dot_product_attention, which pnnx turns into ncnn's SDPA layer. SDPA runs on the GPU
+with Vulkan; the two MatMul per block it replaces have no Vulkan code in ncnn, so every block
+sent the tile back to the CPU. SCUNet.forward loses its padding to a
 multiple of 64: the app always gives it a whole tile (app/src/main/cpp/denoiser.cpp).
 """
 import sys
@@ -42,15 +45,24 @@ def wmsa_forward(self, x):
     x = x.reshape(nH, ws, nW, ws * C).transpose(1, 2).reshape(1, nH * nW, ws * ws, C)
     qkv = self.embedding_layer(x).reshape(nH * nW, ws * ws, 3 * nh, hd).permute(2, 0, 1, 3)
     q, k, v = qkv[:nh], qkv[nh:2 * nh], qkv[2 * nh:]
-    sim = (q @ k.transpose(-2, -1)) * self.scale + self.relative_embedding().unsqueeze(1)
+    # One attention per head and window: [nh * windows, ws^2, hd], 3 dimensions as the SDPA layer
+    # of ncnn wants. The relative embedding and the shift mask become its additive mask.
+    mask = self.relative_embedding().unsqueeze(1)
+    # Zero, but computed from the input: pnnx folds every constant expression, and a mask of
+    # one value per head, window and pixel pair would weigh megabytes in the model file. As a
+    # sum done while running it costs no more than the scores the attention computes anyway.
+    zero = q[:, :, :1, :1] * 0.0
+    mask = mask + zero
     if shifted:
-        # The mask only covers the last row and the last column of windows: as one constant per
-        # row plus one per column it takes kilobytes instead of tens of megabytes.
+        # The shift mask only covers the last row and the last column of windows: as one
+        # constant per row plus one per column it takes kilobytes instead of tens of megabytes.
         rows, cols = shift_masks(nH, nW, ws)
-        sim = sim.reshape(nh, nH, nW, ws ** 4) + rows + cols
-        sim = sim.reshape(nh, nH * nW, ws * ws, ws * ws)
-    probs = sim.softmax(dim=-1)
-    out = (probs @ v).permute(1, 2, 0, 3).reshape(1, nH * nW, ws * ws, nh * hd)
+        mask = mask.reshape(nh, nH, nW, ws ** 4) + rows + cols
+    mask = mask.reshape(nh * nH * nW, ws * ws, ws * ws)
+    out = torch.nn.functional.scaled_dot_product_attention(
+        q.reshape(nh * nH * nW, ws * ws, hd), k.reshape(nh * nH * nW, ws * ws, hd),
+        v.reshape(nh * nH * nW, ws * ws, hd), attn_mask=mask, scale=self.scale)
+    out = out.reshape(nh, nH * nW, ws * ws, hd).permute(1, 2, 0, 3).reshape(1, nH * nW, ws * ws, nh * hd)
     out = self.linear(out)
     out = out.reshape(nH, nW, ws, ws * C).transpose(1, 2).reshape(1, H, W, C)
     if shifted:
