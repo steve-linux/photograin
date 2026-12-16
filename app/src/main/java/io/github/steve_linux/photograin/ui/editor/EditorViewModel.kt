@@ -8,7 +8,10 @@ import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.steve_linux.photograin.data.AiDenoiseSource
 import io.github.steve_linux.photograin.data.AiDenoiser
+import io.github.steve_linux.photograin.data.DenoiseBlocks
+import io.github.steve_linux.photograin.data.DenoiseCache
 import io.github.steve_linux.photograin.data.AiModels
 import io.github.steve_linux.photograin.data.Backdrops
 import io.github.steve_linux.photograin.data.ExportDestination
@@ -126,6 +129,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.io.IOException
 import kotlin.math.roundToInt
 
@@ -1720,9 +1724,11 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * Keeps [EditorUiState.denoisedPreview] in step with the AI noise reduction. The model runs
-     * once per preview, on a smaller copy of it (AiDenoiser.denoisePreview), the first time the
-     * strength is above 0, and is not stopped by the slider moving; a new strength only blends
-     * the result with the preview again.
+     * once per preview, the first time the strength is above 0, and is not stopped by the slider
+     * moving; a new strength only blends the result with the preview again. It runs on a smaller
+     * copy of the preview (AiDenoiser.denoisePreview), or, for a small photo or one whose
+     * full-size result is on disk already, on the blocks an export uses (sharedDenoiseFolder),
+     * so the export reads them instead of running the model a second time.
      */
     private fun watchDenoise() {
         val app = getApplication<Application>()
@@ -1745,13 +1751,20 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                         return@collectLatest
                     }
                     if (_state.value.denoised?.of === preview) return@collectLatest
+                    val image = _state.value.image?.takeIf { it.preview === preview }
                     _state.update { it.copy(denoiseProgress = 0f) }
                     val full = try {
                         withContext(Dispatchers.Default) {
                             val job = coroutineContext[Job]
-                            AiDenoiser.denoisePreview(app, preview) { done, total ->
-                                _state.update { it.copy(denoiseProgress = done / total.toFloat()) }
+                            val step = AiDenoiser.Progress { done, total ->
+                                _state.update { it.copy(denoiseProgress = if (total > 0) done / total.toFloat() else 1f) }
                                 job?.isActive != false
+                            }
+                            val shared = image?.let { sharedDenoiseFolder(app, it) }
+                            if (image != null && shared != null) {
+                                AiDenoiseSource(app, RegionSource.open(app, image.uri), 1f, shared).use { it.preview(preview, step) }
+                            } else {
+                                AiDenoiser.denoisePreview(app, preview, step)
                             }
                         }
                     } catch (e: AiDenoiser.NotEnoughMemory) {
@@ -1789,6 +1802,21 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                 _state.update { if (it.image?.preview === denoised.of) it.copy(denoisedPreview = blended) else it }
             }
         }
+    }
+
+    /**
+     * The disk cache to work out the denoised preview of [image] in, when the preview takes its
+     * noise reduction from the photo's full-size blocks, the ones an export uses (see
+     * AiDenoiseSource.preview): when they are all there already, so the model need not run, or
+     * when the photo is small enough that doing them all costs little more than the smaller
+     * copy, so the first export finds them done. Null for the smaller copy.
+     */
+    private fun sharedDenoiseFolder(app: Application, image: LoadedImage): File? {
+        val folder = DenoiseCache.folder(app, image.uri) ?: return null
+        val w = image.sourceWidth
+        val h = image.sourceHeight
+        if (DenoiseBlocks.allStored(folder, w, h)) return folder
+        return folder.takeIf { DenoiseBlocks.sharePreview(w, h, AiDenoiser.previewTiles(image.preview)) }
     }
 
     /** Keeps [EditorUiState.retouchedPreview] in step with the spots, reusing unchanged ones. */

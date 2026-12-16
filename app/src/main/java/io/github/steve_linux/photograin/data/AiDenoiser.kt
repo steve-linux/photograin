@@ -9,6 +9,7 @@ import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
+import android.graphics.RectF
 import android.util.Log
 import io.github.steve_linux.photograin.model.ColorProfile
 import io.github.steve_linux.photograin.model.ModelPack
@@ -136,6 +137,13 @@ object AiDenoiser {
         return Bitmap.createScaledBitmap(clean, preview.width, preview.height, true).also { if (it !== clean) clean.recycle() }
     }
 
+    /** The model's tiles [denoisePreview] works through for [preview]. */
+    fun previewTiles(preview: Bitmap): Int {
+        val long = max(preview.width, preview.height)
+        val scale = if (long <= PREVIEW_LONG_EDGE) 1f else PREVIEW_LONG_EDGE.toFloat() / long
+        return DenoiseBlocks.modelTiles(max(1, (preview.width * scale).roundToInt()), max(1, (preview.height * scale).roundToInt()))
+    }
+
     /**
      * [original] moved towards [denoised] by [amount] (0..1), as a new bitmap; both have the same
      * size and format, as [denoise] gives them.
@@ -179,7 +187,9 @@ object AiDenoiser {
  * [base] with its noise removed by [AiDenoiser] at strength [amount]. The photo is worked out in
  * [DenoiseBlocks] blocks, each once, whatever the regions asked for, and kept on disk: in
  * [cache] (see [DenoiseCache]) when there is one, so later exports of the same photo reuse them,
- * otherwise in a folder of their own for this export only.
+ * otherwise in a folder of their own for this export only. The editor works out its preview in
+ * the same blocks for small photos (see [preview]), and a block either of them is working on is
+ * waited for, then read, by the other (see [DenoiseCache.withBlock]).
  */
 class AiDenoiseSource(
     private val context: Context,
@@ -238,12 +248,18 @@ class AiDenoiseSource(
     }
 
     /** Block [bx], [by] without its noise: from memory, from the cache or worked out now. */
-    private fun block(bx: Int, by: Int, sampleSize: Int, decodedW: Int, decodedH: Int, like: Bitmap): Bitmap {
+    private fun block(
+        bx: Int, by: Int, sampleSize: Int, decodedW: Int, decodedH: Int, like: Bitmap,
+        progress: AiDenoiser.Progress = AiDenoiser.Progress { _, _ -> true },
+    ): Bitmap {
         val key = Triple(sampleSize, bx, by)
         recent.remove(key)?.let { recent[key] = it; return it }
         val file = DenoiseCache.blockFile(folder, sampleSize, bx, by)
-        val stored = DenoiseCache.read(file, like.colorSpace!!)?.takeIf { it.config == like.config }
-        val block = stored ?: compute(bx, by, sampleSize, decodedW, decodedH).also { DenoiseCache.write(file, it) }
+        // Read again once the lock is ours: the editor may have just written it.
+        val block = DenoiseCache.withBlock(file) {
+            DenoiseCache.read(file, like.colorSpace!!)?.takeIf { it.config == like.config }
+                ?: compute(bx, by, sampleSize, decodedW, decodedH, progress).also { DenoiseCache.write(file, it) }
+        }
         recent[key] = block
         // A 2048 px block in half floats takes 32 MB, and the model needs more while it runs:
         // the others are read back from disk, which takes a fraction of a second.
@@ -251,7 +267,7 @@ class AiDenoiseSource(
         return block
     }
 
-    private fun compute(bx: Int, by: Int, sampleSize: Int, decodedW: Int, decodedH: Int): Bitmap {
+    private fun compute(bx: Int, by: Int, sampleSize: Int, decodedW: Int, decodedH: Int, progress: AiDenoiser.Progress): Bitmap {
         val xs = DenoiseBlocks.withContext(bx, decodedW)
         val ys = DenoiseBlocks.withContext(by, decodedH)
         val region = Rect(
@@ -260,7 +276,7 @@ class AiDenoiseSource(
         )
         val original = base.decode(region, sampleSize)
         val denoised = try {
-            AiDenoiser.denoise(context, original) ?: throw IOException("AI noise reduction stopped")
+            AiDenoiser.denoise(context, original, progress) ?: throw Stopped()
         } finally {
             original.recycle()
         }
@@ -273,6 +289,56 @@ class AiDenoiseSource(
         val ch = minOf(rows.last + 1 - rows.first, denoised.height - cy)
         return Bitmap.createBitmap(denoised, cx, cy, cw, ch).also { if (it !== denoised) denoised.recycle() }
     }
+
+    /**
+     * The whole photo without its noise, at full strength, drawn at the size, format and color
+     * space of [like] (the editor's preview), or null when [progress] stopped the work. It is
+     * worked out on every pixel of the photo, in the same blocks an export uses, so with a
+     * [cache] the export that follows reads them instead of running the model again; blocks
+     * already there are only read. [progress] counts the model's tiles of the blocks still to do.
+     */
+    fun preview(like: Bitmap, progress: AiDenoiser.Progress): Bitmap? {
+        val cols = DenoiseBlocks.count(width)
+        val rows = DenoiseBlocks.count(height)
+        fun stored(bx: Int, by: Int) = DenoiseCache.blockFile(folder, 1, bx, by).isFile
+        var total = 0
+        for (by in 0 until rows) for (bx in 0 until cols) {
+            if (!stored(bx, by)) total += DenoiseBlocks.blockTiles(bx, by, width, height)
+        }
+        var done = 0
+        if (!progress.step(0, total)) return null
+        // The format and color space the blocks are decoded in, from a pixel of the photo.
+        val sample = base.decode(Rect(0, 0, 1, 1), 1)
+        val out = Bitmap.createBitmap(like.width, like.height, like.config!!, like.hasAlpha(), like.colorSpace!!)
+        val canvas = Canvas(out)
+        val paint = Paint(Paint.FILTER_BITMAP_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC) }
+        val sx = like.width / width.toFloat()
+        val sy = like.height / height.toFloat()
+        try {
+            for (by in 0 until rows) for (bx in 0 until cols) {
+                val tiles = if (stored(bx, by)) 0 else DenoiseBlocks.blockTiles(bx, by, width, height)
+                val before = done
+                val block = block(bx, by, 1, width, height, sample) { d, _ -> progress.step(before + d, total) }
+                done += tiles
+                val xs = DenoiseBlocks.span(bx, width)
+                val ys = DenoiseBlocks.span(by, height)
+                val dst = RectF(xs.first * sx, ys.first * sy, (xs.last + 1) * sx, (ys.last + 1) * sy)
+                canvas.drawBitmap(block, null, dst, paint)
+            }
+        } catch (e: Stopped) {
+            out.recycle()
+            return null
+        } catch (e: Throwable) {
+            out.recycle()
+            throw e
+        } finally {
+            sample.recycle()
+        }
+        return out
+    }
+
+    /** The model was stopped by its progress callback. */
+    private class Stopped : IOException("AI noise reduction stopped")
 
     override fun close() {
         recent.values.forEach(Bitmap::recycle)

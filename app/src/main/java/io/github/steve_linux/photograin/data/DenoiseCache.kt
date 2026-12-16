@@ -108,6 +108,19 @@ object DenoiseCache {
 
     private fun size(folder: File): Long = folder.listFiles()?.sumOf { it.length() } ?: 0L
 
+    /** One lock for each block file, so the editor and an export never work out the same block twice. */
+    private val locks = HashMap<String, Any>()
+
+    /**
+     * Runs [action] while no one else works on the block in [file]: an export that needs a block
+     * the editor is working out waits for it and then reads it from disk, instead of running the
+     * model on it a second time.
+     */
+    fun <T> withBlock(file: File, action: () -> T): T {
+        val lock = synchronized(locks) { locks.getOrPut(file.path) { Any() } }
+        return synchronized(lock) { action() }
+    }
+
     /** The file of the block [bx], [by] of the photo decoded with [sampleSize]. */
     fun blockFile(folder: File, sampleSize: Int, bx: Int, by: Int) = File(folder, "s${sampleSize}_${bx}_$by.px")
 
@@ -182,5 +195,57 @@ object DenoiseBlocks {
     fun withContext(index: Int, decoded: Int): IntRange {
         val span = span(index, decoded)
         return maxOf(0, span.first - CONTEXT) until minOf(decoded, span.last + 1 + CONTEXT)
+    }
+
+    /** Side of the model's square tile, as in denoiser.h (kTile). */
+    const val MODEL_TILE = 256
+
+    /** Pixels neighbouring model tiles share on each side, as in denoiser.h (kOverlap). */
+    const val MODEL_OVERLAP = 24
+
+    /** The model's tiles along a side of [n] pixels, as Denoiser::tileOrigins counts them. */
+    fun modelTiles(n: Int): Int {
+        if (n <= MODEL_TILE) return 1
+        val step = MODEL_TILE - 2 * MODEL_OVERLAP
+        return (n - MODEL_TILE + step - 1) / step + 1
+    }
+
+    /** The model's tiles for a [w] x [h] picture worked out in one go. */
+    fun modelTiles(w: Int, h: Int): Int = modelTiles(w) * modelTiles(h)
+
+    /** The model's tiles for block [bx], [by] of a [w] x [h] decoded photo, with its context. */
+    fun blockTiles(bx: Int, by: Int, w: Int, h: Int): Int =
+        modelTiles(withContext(bx, w).count(), withContext(by, h).count())
+
+    /** The model's tiles for every block of a [w] x [h] decoded photo. */
+    fun photoTiles(w: Int, h: Int): Int {
+        var total = 0
+        for (by in 0 until count(h)) for (bx in 0 until count(w)) total += blockTiles(bx, by, w, h)
+        return total
+    }
+
+    /**
+     * How much longer the editor may take on its preview so that the export finds the work done:
+     * the preview is worked out on every pixel of the photo, the same blocks the export uses,
+     * when that takes at most this many times the model's tiles of the smaller preview.
+     */
+    const val SHARED_PREVIEW_FACTOR = 2
+
+    /**
+     * Whether the editor works out the preview of a [w] x [h] photo on its full-size blocks,
+     * which the export then reads from disk, rather than on a smaller copy that takes
+     * [previewTiles] of the model's tiles and that the export cannot use. A 1600 x 1066 photo
+     * takes 40 tiles in full against 24 for its copy: 40 in all before the first export is
+     * written, instead of 64.
+     */
+    fun sharePreview(w: Int, h: Int, previewTiles: Int): Boolean =
+        photoTiles(w, h) <= SHARED_PREVIEW_FACTOR * previewTiles
+
+    /** Whether every block of a [w] x [h] photo decoded at full size is in [folder]. */
+    fun allStored(folder: File, w: Int, h: Int): Boolean {
+        for (by in 0 until count(h)) for (bx in 0 until count(w)) {
+            if (!DenoiseCache.blockFile(folder, 1, bx, by).isFile) return false
+        }
+        return true
     }
 }
