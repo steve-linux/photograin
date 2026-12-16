@@ -81,9 +81,13 @@ const fs = require('fs');
     out.manualGreen = px(render(gf, manual([250, 320, 0], [80, 160, 0.5])), 7, 4);
     // The automatic switch alone on the same yellow-green fringe, and on a flat green area.
     const auto = () => { manual([250, 320, 0], [80, 160, 0])(); gl.uniform1i(L('uDefringeAuto'), 1); };
+    const noAuto = () => { manual([250, 320, 0], [80, 160, 0])(); gl.uniform1i(L('uDefringeAuto'), 0); };
     out.autoGreen = px(render(gf, auto), 7, 4);
     const flatGreen = image((x, y) => y >= 12 ? [120, 180, 40] : (x < 7 ? [0, 0, 0] : [255, 255, 255]));
-    out.autoFlatGreen = [px(render(flatGreen, manual([250, 320, 0], [80, 160, 0])), 7, 14), px(render(flatGreen, auto), 7, 14)];
+    out.autoFlatGreen = [px(render(flatGreen, noAuto), 7, 14), px(render(flatGreen, auto), 7, 14)];
+    // Leaves: a fine checker of bright and dark green, strong local contrast but all green.
+    const leaves = image((x, y) => (x + y) % 2 ? [90, 170, 40] : [20, 60, 10]);
+    out.autoLeaves = [px(render(leaves, noAuto), 8, 7), px(render(leaves, auto), 8, 7), px(render(leaves, noAuto), 7, 7), px(render(leaves, auto), 7, 7)];
     gl.uniform1i(L('uDefringeAuto'), 0);
     out.manualOutsideRange = px(render(fr, manual([300, 340, 1], [80, 160, 0])), 7, 4);
     gl.uniform1i(L('uDefringe'), 0); gl.uniform4f(L('uFringePurple'), 0, 0, 0, 0); gl.uniform4f(L('uFringeGreen'), 0, 0, 0, 0);
@@ -193,6 +197,7 @@ const fs = require('fs');
     'manual green defringe clears a yellow-green fringe with the default range': !gray(res.greenFringeBefore) && gray(res.manualGreen),
     'automatic defringe clears a yellow-green fringe': !gray(res.greenFringeBefore) && gray(res.autoGreen),
     'automatic defringe keeps flat green': same(res.autoFlatGreen[1], res.autoFlatGreen[0]),
+    'automatic defringe keeps textured leaves': same(res.autoLeaves[1], res.autoLeaves[0]) && same(res.autoLeaves[3], res.autoLeaves[2]),
     'manual defringe leaves hues outside its range': same(res.manualOutsideRange, res.noDefringe[0]),
     'backdrop keeps the subject': same(res.backdrop[0], res.base[0]),
     'backdrop fills outside the subject, top': same(res.backdrop[1], [220, 30, 30]),

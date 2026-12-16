@@ -823,13 +823,24 @@ vec3 defringe(vec3 s) {
     float l = dot(s, LUMA);
     float lo = l;
     float hi = l;
+    // How many neighbors share this pixel's color: a fringe is a thin line along an edge, so only
+    // the few neighbors along that line do, while in leaves or grass most of them do.
+    vec3 chroma = s - l;
+    float chromaLen = length(chroma);
+    float alike = 0.0;
     for (int i = 0; i < 8; i++) {
         float a = float(i) * 0.7853982;
         vec2 o = vec2(cos(a), sin(a)) * r;
-        float n1 = dot(textureLod(uGeo, vCoord + o, gGeoLod).rgb, LUMA);
-        float n2 = dot(textureLod(uGeo, vCoord + 2.0 * o, gGeoLod).rgb, LUMA);
+        vec3 c1 = textureLod(uGeo, vCoord + o, gGeoLod).rgb;
+        vec3 c2 = textureLod(uGeo, vCoord + 2.0 * o, gGeoLod).rgb;
+        float n1 = dot(c1, LUMA);
+        float n2 = dot(c2, LUMA);
         lo = min(lo, min(n1, n2));
         hi = max(hi, max(n1, n2));
+        vec3 k1 = c1 - n1;
+        vec3 k2 = c2 - n2;
+        alike += step(0.8 * chromaLen * length(k1), dot(chroma, k1)) * step(0.5 * chromaLen, length(k1));
+        alike += step(0.8 * chromaLen * length(k2), dot(chroma, k2)) * step(0.5 * chromaLen, length(k2));
     }
     float contrast = hi - lo;
     if (contrast < 0.02) return s;
@@ -839,9 +850,12 @@ vec3 defringe(vec3 s) {
     if (uDefringeAuto) {
         float purple = smoothstep(250.0, 275.0, h) * (1.0 - smoothstep(315.0, 340.0, h));
         fringe = purple * smoothstep(0.08, 0.25, hsv.y) * smoothstep(0.12, 0.30, contrast);
-        // Green fringes are fainter and run from yellow-green to blue-green: the switch removes
-        // them as the manual green amount at 0.5 does, over its default range (80 to 160).
-        fringe = max(fringe, manualFringe(h, hsv.y, contrast, vec4(80.0, 160.0, 0.5, 0.0)));
+        // Green fringes run from yellow-green to blue-green (80 to 160 degrees), but leaves and
+        // grass have those hues too: only a thin green line on a strong edge counts, never a
+        // green area, however textured.
+        float green = smoothstep(70.0, 80.0, h) * (1.0 - smoothstep(160.0, 170.0, h));
+        float thin = 1.0 - smoothstep(0.35, 0.6, alike / 16.0);
+        fringe = max(fringe, green * thin * smoothstep(0.06, 0.2, hsv.y) * smoothstep(0.2, 0.4, contrast));
     }
     fringe = max(fringe, manualFringe(h, hsv.y, contrast, uFringePurple));
     fringe = max(fringe, manualFringe(h, hsv.y, contrast, uFringeGreen));
