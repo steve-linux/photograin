@@ -8,9 +8,11 @@ import android.graphics.BitmapRegionDecoder
 import android.graphics.Rect
 import android.net.Uri
 import android.os.Build
+import android.os.ParcelFileDescriptor
 import io.github.steve_linux.photograin.model.ColorProfile
 import io.github.steve_linux.photograin.model.RawColor
 import java.io.Closeable
+import java.io.FileInputStream
 import java.io.IOException
 
 /** Decodes arbitrary rectangles of the full-resolution original, as stored (no EXIF rotation). */
@@ -42,8 +44,11 @@ interface RegionSource : Closeable {
                 val (bitmap, profile) = ImageCodecs.decodeJxl(context, uri)
                 return BitmapRegionSource(bitmap, profile)
             }
+            if (TiffReader.isTiff(resolver.getType(uri), ImageLoader.queryName(context, uri))) return TiffRegionSource.open(context, uri)
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+            // A TIFF whose name and type do not say so: Android cannot decode it, this reader can.
+            if (bounds.outWidth <= 0 && TiffRegionSource.looksLikeTiff(context, uri)) return TiffRegionSource.open(context, uri)
             val profile = ColorSpaces.workingSpaceFor(bounds.outColorSpace)
             val decoder = runCatching {
                 resolver.openInputStream(uri)?.use { stream ->
@@ -104,4 +109,60 @@ private class BitmapRegionSource(
     }
 
     override fun close() = bitmap.recycle()
+}
+
+/**
+ * A TIFF read a region at a time by [TiffReader]: only the strips or tiles a region covers are
+ * read, so the whole photo never sits in memory, which a 16-bit TIFF of a large photo would need.
+ */
+class TiffRegionSource private constructor(
+    private val file: ParcelFileDescriptor,
+    private val stream: FileInputStream,
+    val reader: TiffReader,
+) : RegionSource {
+    override val width get() = reader.width
+    override val height get() = reader.height
+    override val profile get() = reader.profile
+
+    override fun decode(rect: Rect, sampleSize: Int): Bitmap {
+        val w = maxOf(1, (rect.width() + sampleSize - 1) / sampleSize)
+        val h = maxOf(1, (rect.height() + sampleSize - 1) / sampleSize)
+        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888, false, ColorSpaces.of(profile))
+        try {
+            reader.decode(rect.left, rect.top, rect.right, rect.bottom, sampleSize) { y, row -> bitmap.setPixels(row, 0, w, 0, y, w, 1) }
+        } catch (e: Exception) {
+            bitmap.recycle()
+            throw e
+        }
+        return bitmap
+    }
+
+    override fun close() {
+        stream.close()
+        file.close()
+    }
+
+    companion object {
+        fun open(context: Context, uri: Uri): TiffRegionSource {
+            val file = context.contentResolver.openFileDescriptor(uri, "r") ?: throw IOException("Cannot open $uri")
+            val stream = FileInputStream(file.fileDescriptor)
+            return try {
+                TiffRegionSource(file, stream, TiffReader.open(stream.channel))
+            } catch (e: Exception) {
+                stream.close()
+                file.close()
+                throw e
+            }
+        }
+
+        /** Whether [uri] starts like a TIFF file, whatever its name. */
+        fun looksLikeTiff(context: Context, uri: Uri): Boolean = runCatching {
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                val head = ByteArray(4)
+                input.read(head) == 4 && (
+                    head.contentEquals(byteArrayOf(0x49, 0x49, 42, 0)) || head.contentEquals(byteArrayOf(0x4D, 0x4D, 0, 42))
+                    )
+            }
+        }.getOrNull() == true
+    }
 }

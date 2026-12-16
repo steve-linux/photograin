@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Converts SCUNet (Apache-2.0), the weights for real-world noise, to the model pack that
 # Photograin imports from Settings: photograin-denoise.zip, with scunet.ncnn.param and .bin.
+# The app reads only the .bin from the pack: the .param also goes to the app's assets, so the
+# description can change (as it did for the GPU attention) without a new pack to download.
 #
 # Usage, from this folder, with torch 2.9, timm, einops and pnnx installed (see docs/MODELS.md):
 #     curl -LO https://github.com/cszn/KAIR/releases/download/v1.0/scunet_color_real_psnr.pth
@@ -26,4 +28,5 @@ with zipfile.ZipFile("photograin-denoise.zip", "w", zipfile.ZIP_STORED) as z:
         with open(name, "rb") as f:
             z.writestr(info, f.read())
 PY
+cp scunet.ncnn.param ../../app/src/main/assets/models/scunet.ncnn.param
 sha256sum scunet.ncnn.param scunet.ncnn.bin photograin-denoise.zip

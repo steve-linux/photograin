@@ -158,6 +158,12 @@ Java_io_github_steve_1linux_photograin_data_AiUpscaler_nativeUsesGpu(JNIEnv*, jo
     return reinterpret_cast<Upscaler*>(handle)->gpu();
 }
 
+/** Frees an upscaling model loaded by nativeLoad. */
+JNIEXPORT void JNICALL
+Java_io_github_steve_1linux_photograin_data_AiUpscaler_nativeFree(JNIEnv*, jobject, jlong handle) {
+    delete reinterpret_cast<Upscaler*>(handle);
+}
+
 /** Enlarges [input] four times into [output], which must be exactly four times its size. */
 JNIEXPORT void JNICALL
 Java_io_github_steve_1linux_photograin_data_AiUpscaler_nativeRun(
@@ -281,6 +287,12 @@ Java_io_github_steve_1linux_photograin_data_SkySelector_nativeRun(
     return Java_io_github_steve_1linux_photograin_data_SubjectSegmenter_nativeRun(env, instance, handle, input);
 }
 
+/** Frees the sky model loaded by nativeLoad. */
+JNIEXPORT void JNICALL
+Java_io_github_steve_1linux_photograin_data_SkySelector_nativeFree(JNIEnv*, jobject, jlong handle) {
+    delete reinterpret_cast<Segmenter*>(handle);
+}
+
 /** Loads the inpainting model from the app's assets; returns a handle, or 0 after throwing. */
 JNIEXPORT jlong JNICALL
 Java_io_github_steve_1linux_photograin_data_ObjectRemover_nativeLoad(
@@ -295,6 +307,12 @@ Java_io_github_steve_1linux_photograin_data_ObjectRemover_nativeLoad(
         return 0;
     }
     return reinterpret_cast<jlong>(inpainter);
+}
+
+/** Frees the inpainting model loaded by nativeLoad. */
+JNIEXPORT void JNICALL
+Java_io_github_steve_1linux_photograin_data_ObjectRemover_nativeFree(JNIEnv*, jobject, jlong handle) {
+    delete reinterpret_cast<Inpainter*>(handle);
 }
 
 /**
@@ -350,6 +368,12 @@ Java_io_github_steve_1linux_photograin_data_ObjectSelector_nativeLoad(
         return 0;
     }
     return reinterpret_cast<jlong>(selector);
+}
+
+/** Frees the object selection models loaded by nativeLoad. */
+JNIEXPORT void JNICALL
+Java_io_github_steve_1linux_photograin_data_ObjectSelector_nativeFree(JNIEnv*, jobject, jlong handle) {
+    delete reinterpret_cast<Selector*>(handle);
 }
 
 /** Reads [image], upright with a long edge of at most Selector::kSize, for later selections. */

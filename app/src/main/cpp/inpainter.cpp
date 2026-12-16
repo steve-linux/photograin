@@ -5,6 +5,8 @@
 #include <cmath>
 
 #include "net.h"
+#include "ncnn_cpu.h"
+#include "run_memory.h"
 
 namespace photograin {
 
@@ -22,6 +24,7 @@ bool Inpainter::load(const std::string& param, std::vector<unsigned char> model,
     net_->opt.use_fp16_storage = false;
     net_->opt.use_fp16_arithmetic = false;
     net_->opt.use_bf16_storage = false;
+    useSafeCpuKernels(*net_);
     if (net_->load_param_mem(param.c_str()) != 0) {
         *error = "Cannot read the model description";
         return false;
@@ -49,7 +52,9 @@ bool Inpainter::run(const uint8_t* rgba, const uint8_t* mask, uint8_t* out, std:
         for (int i = 0; i < n; i++) p[i] = mask[i] ? 0.f : rgba[i * 4 + c] / 127.5f - 1.f;
     }
 
+    RunMemory memory(*net_);
     ncnn::Extractor ex = net_->create_extractor();
+    memory.attach(ex);
     ex.input("in0", in);
     ncnn::Mat result;
     if (ex.extract("out0", result) != 0 || result.w != kSize || result.h != kSize || result.c != 3) {

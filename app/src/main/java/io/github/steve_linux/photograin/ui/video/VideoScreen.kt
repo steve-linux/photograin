@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.steve_linux.photograin.ui.video
 
+import io.github.steve_linux.photograin.ui.editor.CompactSlider
+import io.github.steve_linux.photograin.ui.editor.photoMinHeight
+import io.github.steve_linux.photograin.ui.editor.PanelArea
+import io.github.steve_linux.photograin.ui.editor.CompactRangeSlider
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.SurfaceTexture
@@ -15,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -44,9 +49,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RangeSlider
-import androidx.compose.material3.Slider
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -103,7 +108,13 @@ import io.github.steve_linux.photograin.ui.components.horizontalScrollWithHint
  */
 @Composable
 fun VideoScreen(viewModel: VideoViewModel, onClose: () -> Unit) {
-    PhotoWorkspaceTheme { VideoWorkspace(viewModel, onClose) }
+    PhotoWorkspaceTheme {
+        // The editor's Scaffold sets the text and icon color; here the plain background does not,
+        // so without this the top bar and the time stayed black on the dark workspace.
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
+            VideoWorkspace(viewModel, onClose)
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -277,89 +288,98 @@ private fun VideoWorkspace(viewModel: VideoViewModel, onClose: () -> Unit) {
                 }
             }
 
-            // Preview: a tap plays or pauses, holding shows the original.
-            Box(
-                Modifier.weight(1f).fillMaxWidth().pointerInput(Unit) {
-                    detectTapGestures(
-                        onTap = { togglePlayRef.value() },
-                        onLongPress = { holding = true },
-                        onPress = {
-                            tryAwaitRelease()
-                            holding = false
+            // As in the photo editor, the video always keeps at least half of the screen: the
+            // controls under it get only what is left.
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                val controlsMax = (maxHeight - photoMinHeight(margin = 0.dp)).coerceAtLeast(0.dp)
+                Column(Modifier.fillMaxSize()) {
+                    // Preview: a tap plays or pauses, holding shows the original.
+                    Box(
+                        Modifier.weight(1f).fillMaxWidth().pointerInput(Unit) {
+                            detectTapGestures(
+                                onTap = { togglePlayRef.value() },
+                                onLongPress = { holding = true },
+                                onPress = {
+                                    tryAwaitRelease()
+                                    holding = false
+                                },
+                            )
                         },
-                    )
-                },
-                contentAlignment = Alignment.Center,
-            ) {
-                LiveView(
-                    renderer = renderer,
-                    look = LiveLook(VideoAdjustments.sanitize(state.edit.adjustments), state.lut),
-                    showOriginal = holding,
-                    modifier = Modifier.fillMaxSize(),
-                )
-                if (state.loading) CircularProgressIndicator()
-                if (!playing && !state.loading && !holding && state.durationMs > 0) {
-                    Icon(
-                        Icons.Outlined.PlayArrow,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(64.dp).background(Color.Black.copy(alpha = 0.4f), CircleShape).padding(8.dp),
-                    )
-                }
-                if (holding) {
-                    Text(
-                        stringResource(R.string.video_original),
-                        style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier.align(Alignment.TopCenter).padding(8.dp)
-                            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.7f)).padding(horizontal = 8.dp, vertical = 2.dp),
-                    )
-                }
-            }
-
-            // Transport: play/pause and the playhead within the whole video.
-            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                FilledTonalIconButton(onClick = ::togglePlay, enabled = state.durationMs > 0) {
-                    Icon(
-                        if (playing) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
-                        contentDescription = stringResource(if (playing) R.string.video_pause else R.string.video_play),
-                    )
-                }
-                Slider(
-                    value = position.toFloat().coerceIn(0f, state.durationMs.toFloat().coerceAtLeast(1f)),
-                    onValueChange = { player.seekTo(it.toLong()); position = it.toLong() },
-                    valueRange = 0f..state.durationMs.toFloat().coerceAtLeast(1f),
-                    enabled = state.durationMs > 0,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    VideoTrim.format(position) + " / " + VideoTrim.format(state.durationMs),
-                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                    modifier = Modifier.padding(horizontal = 8.dp),
-                )
-            }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-            // The open tool's panel.
-            Box(Modifier.fillMaxWidth()) {
-                ToolPanel(viewModel, state, player::seekTo, onPlayKept = ::playKept, onExport = ::startExport, canExport = canExport)
-            }
-
-            // Tools.
-            Row(
-                Modifier.fillMaxWidth().horizontalScrollWithHint(rememberScrollState()).padding(horizontal = 8.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                for (tool in VideoTool.entries) {
-                    val edited = when (tool) {
-                        VideoTool.LOOK -> state.edit.adjustments.look.isActive
-                        VideoTool.TRIM -> state.edit.startMs > 0 || state.edit.endMs != null || state.edit.removeAudio
-                        else -> tool.group()?.let { groupEdited(it, state.edit.adjustments) } ?: false
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        LiveView(
+                            renderer = renderer,
+                            look = LiveLook(VideoAdjustments.sanitize(state.edit.adjustments), state.lut),
+                            showOriginal = holding,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        if (state.loading) CircularProgressIndicator()
+                        if (!playing && !state.loading && !holding && state.durationMs > 0) {
+                            Icon(
+                                Icons.Outlined.PlayArrow,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(64.dp).background(Color.Black.copy(alpha = 0.4f), CircleShape).padding(8.dp),
+                            )
+                        }
+                        if (holding) {
+                            Text(
+                                stringResource(R.string.video_original),
+                                style = MaterialTheme.typography.labelMedium,
+                                modifier = Modifier.align(Alignment.TopCenter).padding(8.dp)
+                                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.7f)).padding(horizontal = 8.dp, vertical = 2.dp),
+                            )
+                        }
                     }
-                    FilterChip(
-                        selected = state.tool == tool,
-                        onClick = { viewModel.selectTool(tool) },
-                        label = { Text(stringResource(tool.label()) + if (edited) " •" else "") },
-                    )
+
+                    Column(Modifier.fillMaxWidth().heightIn(max = controlsMax)) {
+                        // Transport: play/pause and the playhead within the whole video.
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            FilledTonalIconButton(onClick = ::togglePlay, enabled = state.durationMs > 0) {
+                                Icon(
+                                    if (playing) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
+                                    contentDescription = stringResource(if (playing) R.string.video_pause else R.string.video_play),
+                                )
+                            }
+                            CompactSlider(
+                                value = position.toFloat().coerceIn(0f, state.durationMs.toFloat().coerceAtLeast(1f)),
+                                onValueChange = { player.seekTo(it.toLong()); position = it.toLong() },
+                                valueRange = 0f..state.durationMs.toFloat().coerceAtLeast(1f),
+                                enabled = state.durationMs > 0,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                VideoTrim.format(position) + " / " + VideoTrim.format(state.durationMs),
+                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                modifier = Modifier.padding(horizontal = 8.dp),
+                            )
+                        }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                        // The open tool's panel gets what is left and scrolls inside it.
+                        PanelArea(Modifier.fillMaxWidth().weight(1f, fill = false)) {
+                            ToolPanel(viewModel, state, player::seekTo, onPlayKept = ::playKept, onExport = ::startExport, canExport = canExport)
+                        }
+
+                        // Tools.
+                        Row(
+                            Modifier.fillMaxWidth().horizontalScrollWithHint(rememberScrollState()).padding(horizontal = 8.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            for (tool in VideoTool.entries) {
+                                val edited = when (tool) {
+                                    VideoTool.LOOK -> state.edit.adjustments.look.isActive
+                                    VideoTool.TRIM -> state.edit.startMs > 0 || state.edit.endMs != null || state.edit.removeAudio
+                                    else -> tool.group()?.let { groupEdited(it, state.edit.adjustments) } ?: false
+                                }
+                                FilterChip(
+                                    selected = state.tool == tool,
+                                    onClick = { viewModel.selectTool(tool) },
+                                    label = { Text(stringResource(tool.label()) + if (edited) " •" else "") },
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -446,7 +466,6 @@ private fun ToolPanel(
                 onChangeFinished = {},
                 onReset = viewModel::resetParam,
                 parameterIds = Params.forGroup(group).map { it.id }.filter { it in VideoAdjustments.parameterIds }.toSet(),
-                describe = true,
             )
         }
     }
@@ -468,11 +487,11 @@ private fun TrimPanel(
     var dragging by remember { mutableStateOf<ClosedFloatingPointRange<Float>?>(null) }
     var lastStart by remember { mutableFloatStateOf(range.first.toFloat()) }
     Column(
-        Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(rememberScrollState())
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         Text(stringResource(R.string.video_trim), style = MaterialTheme.typography.titleSmall)
-        RangeSlider(
+        CompactRangeSlider(
             value = dragging ?: (range.first.toFloat()..range.last.toFloat()),
             onValueChange = { value ->
                 dragging = value
