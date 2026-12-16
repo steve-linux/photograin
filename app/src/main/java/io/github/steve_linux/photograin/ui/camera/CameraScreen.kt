@@ -115,6 +115,15 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import io.github.steve_linux.photograin.model.ShootingReadings
+import io.github.steve_linux.photograin.model.ShootingHint
+import io.github.steve_linux.photograin.model.ShootingCoach
+import io.github.steve_linux.photograin.model.ShootingAdvisor
+import io.github.steve_linux.photograin.model.ShootingAction
+import io.github.steve_linux.photograin.model.FrameTones
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.material.icons.outlined.Lightbulb
+import android.os.SystemClock
 
 /** The controls row under the viewfinder; the manual ones only where the phone allows them. */
 private enum class CameraControl { EV, WB, ISO, SHUTTER, FOCUS }
@@ -231,6 +240,11 @@ private fun CameraContent(onClose: () -> Unit, onOpenPhoto: (Uri) -> Unit) {
     var control by rememberSaveable { mutableStateOf(CameraControl.EV) }
     var presetId by rememberSaveable { mutableStateOf(Preset.BUILT_IN.first().id) }
     var histogram by remember { mutableStateOf<RgbHistogram?>(null) }
+    // The assistant: a level and one hint at a time about light, shake and framing.
+    var assistant by rememberSaveable { mutableStateOf(true) }
+    val motion by rememberPhoneMotion(assistant)
+    val coach = remember { ShootingCoach() }
+    var hint by remember { mutableStateOf<ShootingHint?>(null) }
     var frameSize by remember { mutableStateOf<PxSize?>(null) }
     var focusPoint by remember { mutableStateOf<Offset?>(null) }
 
@@ -245,8 +259,29 @@ private fun CameraContent(onClose: () -> Unit, onOpenPhoto: (Uri) -> Unit) {
     }
 
     SideEffect {
-        renderer.onHistogram = if (showHistogram) ({ histogram = it }) else null
+        renderer.onHistogram = if (showHistogram || assistant) ({ histogram = it }) else null
         renderer.onFrameSize = { frameSize = it }
+    }
+    val readings by rememberUpdatedState(
+        ShootingReadings(
+            tilt = motion.roll?.let(ShootingAdvisor::tilt),
+            tones = histogram?.let { FrameTones.of(it.red, it.green, it.blue) },
+            exposureNs = state.liveExposureNs,
+            iso = state.liveIso,
+            motion = motion.turning,
+            faces = state.faces,
+            canLowerEv = state.evIndex > state.evRange.first,
+            canRaiseEv = state.evIndex < state.evRange.last,
+            manualExposure = state.manual.manualExposure,
+            rawAvailable = state.rawSupported && !state.raw,
+        ),
+    )
+    LaunchedEffect(assistant) {
+        hint = null
+        while (assistant) {
+            delay(250)
+            hint = coach.update(readings, SystemClock.uptimeMillis())
+        }
     }
     LaunchedEffect(focusPoint) {
         if (focusPoint != null) {
@@ -286,6 +321,13 @@ private fun CameraContent(onClose: () -> Unit, onOpenPhoto: (Uri) -> Unit) {
                     if (showGrid) Icons.Outlined.Grid3x3 else Icons.Outlined.GridOff,
                     stringResource(R.string.camera_grid),
                     tint = Color.White,
+                )
+            }
+            IconButton(onClick = { assistant = !assistant }) {
+                Icon(
+                    Icons.Outlined.Lightbulb,
+                    stringResource(R.string.camera_assistant),
+                    tint = if (assistant) MaterialTheme.colorScheme.primary else Color.White,
                 )
             }
             IconButton(onClick = { showHistogram = !showHistogram }) {
@@ -356,6 +398,28 @@ private fun CameraContent(onClose: () -> Unit, onOpenPhoto: (Uri) -> Unit) {
                             drawLine(line, Offset(x, top), Offset(x, top + frameH), strokeWidth = 1.dp.toPx())
                             drawLine(line, Offset(left, y), Offset(left + frameW, y), strokeWidth = 1.dp.toPx())
                         }
+                    }
+                }
+                if (assistant) {
+                    motion.roll?.let { roll -> LevelLine(roll, Modifier.fillMaxSize()) }
+                    hint?.let { h ->
+                        ShootingHintCard(
+                            h,
+                            onAction = { action ->
+                                when (action) {
+                                    ShootingAction.EV_DOWN -> controller.stepExposure(-1)
+                                    ShootingAction.EV_UP -> controller.stepExposure(1)
+                                    ShootingAction.RAW -> controller.setRaw(true)
+                                }
+                                coach.dismiss(h.kind)
+                                hint = null
+                            },
+                            onDismiss = {
+                                coach.dismiss(h.kind)
+                                hint = null
+                            },
+                            modifier = Modifier.align(Alignment.TopCenter).padding(top = 80.dp, start = 12.dp, end = 12.dp),
+                        )
                     }
                 }
                 focusPoint?.let { point ->
