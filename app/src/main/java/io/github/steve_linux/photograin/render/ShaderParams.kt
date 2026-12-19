@@ -355,6 +355,16 @@ object ShaderParams {
         return if (pic > out) floatArrayOf(0f, 0f, out / pic, 1f) else floatArrayOf(0f, 0f, 1f, pic / out)
     }
 
+    /** The placement of a backdrop of [backdropWidth] x [backdropHeight] that covers the whole output. */
+    fun coveringBackdrop(
+        outputWidth: Int, outputHeight: Int, backdropWidth: Int, backdropHeight: Int, placement: Placement,
+    ): Placement {
+        val map = backdropMap(outputWidth, outputHeight, backdropWidth, backdropHeight)
+        val w = max(1, outputWidth).toDouble()
+        val h = max(1, outputHeight).toDouble()
+        return placement.coveringFrame(w, h, w / map[2], h / map[3])
+    }
+
     /**
      * Output position (0..1) -> backdrop UV: the "cover" fit of [backdropMap], after undoing
      * where [placement] moved the picture in the frame.
@@ -365,8 +375,10 @@ object ShaderParams {
         val map = backdropMap(outputWidth, outputHeight, backdropWidth, backdropHeight)
         val w = max(1, outputWidth).toDouble()
         val h = max(1, outputHeight).toDouble()
+        // The picture always covers the frame, also after a crop or for a placement saved before.
+        val covering = coveringBackdrop(outputWidth, outputHeight, backdropWidth, backdropHeight, placement)
         return Affine.scale(w, h)
-            .then(placement.toFrame(w, h).inverse())
+            .then(covering.toFrame(w, h).inverse())
             .then(Affine.scale(1 / w, 1 / h))
             .then(Affine.translate(-0.5, -0.5))
             .then(Affine.scale(map[2].toDouble(), map[3].toDouble()))

@@ -40,9 +40,36 @@ class PlacementTest {
     }
 
     @Test fun movedBackdropFollowsTheFinger() {
-        // The picture moved down by half the frame: the bottom of the frame shows its middle.
-        val uv = ShaderParams.backdropUv(400, 300, 800, 600, Placement(y = 0.5f))
+        // Enlarged twice and moved down by half the frame: the bottom of the frame shows its middle.
+        val uv = ShaderParams.backdropUv(400, 300, 800, 600, Placement(y = 0.5f, scale = 2f))
         assertEquals(0.5, uv.apply(0.5, 1.0).y, 1e-6)
+    }
+
+    /** Every corner of the frame lands on the picture: no empty, black part. */
+    private fun assertCovers(uv: io.github.steve_linux.photograin.math.Affine) {
+        for ((x, y) in listOf(0.0 to 0.0, 1.0 to 0.0, 0.0 to 1.0, 1.0 to 1.0)) {
+            val p = uv.apply(x, y)
+            assertTrue("corner $x,$y -> $p", p.x in -1e-6..1.000001 && p.y in -1e-6..1.000001)
+        }
+    }
+
+    @Test fun backdropDraggedPastTheEdgeStillCoversTheFrame() {
+        val uv = ShaderParams.backdropUv(400, 300, 800, 600, Placement(x = 0.6f, y = -0.4f))
+        assertCovers(uv)
+        // It stops at the edge: the frame's left side shows the picture's left edge.
+        assertEquals(0.0, uv.apply(0.0, 0.5).x, 1e-6)
+    }
+
+    @Test fun turnedBackdropGrowsToCoverTheCorners() {
+        for (deg in listOf(10f, 45f, -30f, 90f, 170f)) {
+            assertCovers(ShaderParams.backdropUv(400, 300, 1920, 1080, Placement(x = 0.3f, rotation = deg)))
+            assertCovers(ShaderParams.backdropUv(300, 400, 1000, 1000, Placement(y = -0.2f, scale = 0.5f, rotation = deg)))
+        }
+    }
+
+    @Test fun coveringPlacementIsLeftAlone() {
+        val p = Placement(x = 0.1f, scale = 1.5f, rotation = 5f)
+        assertSame(p, ShaderParams.coveringBackdrop(400, 300, 800, 600, p))
     }
 
     @Test fun gesturesStayInRange() {

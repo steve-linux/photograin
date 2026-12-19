@@ -122,6 +122,7 @@ import io.github.steve_linux.photograin.math.LineSegments
 import io.github.steve_linux.photograin.model.Upright
 import io.github.steve_linux.photograin.model.UprightMode
 import io.github.steve_linux.photograin.render.Exporter
+import io.github.steve_linux.photograin.render.ShaderParams
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
@@ -1254,10 +1255,20 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                 when {
                     i != index -> l
                     target == PlaceTarget.SUBJECT -> l.copy(subjectPlacement = transform(l.subjectPlacement))
-                    else -> l.copy(backgroundPlacement = transform(l.backgroundPlacement))
+                    else -> l.copy(backgroundPlacement = coveringBackdrop(e, transform(l.backgroundPlacement)))
                 }
             })
         }
+    }
+
+    /**
+     * [placement] of the picture behind the cutout, held back so the picture still covers the
+     * whole frame of [edit]: dragged or turned too far it would leave an empty, black part.
+     */
+    private fun coveringBackdrop(edit: EditState, placement: Placement): Placement {
+        val backdrop = _state.value.backdrop ?: return placement
+        val out = mapper(edit.geometry)?.outputSize ?: return placement
+        return ShaderParams.coveringBackdrop(out.width, out.height, backdrop.width, backdrop.height, placement)
     }
 
     /** Adds a subject mask that removes the background, with no other change, and selects it. */
