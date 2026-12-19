@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SCUNet on the phone's GPU: tile times and difference from the CPU in fp32 under different
 // precisions and with the app's GemmAsConvolution, on a synthetic noisy picture.
-// Usage: gpu_probe param bin [prof]. With "prof", built with NCNN_BENCHMARK, it prints the time of
-// every layer of a warm run instead (stderr, after a line "=== profile <variant>").
+// Usage: gpu_probe param bin before.param [prof]: the app's description, the pack's weights and the
+// description before simplify_param.py. With "prof", built with NCNN_BENCHMARK, it prints the
+// time of every layer of a warm run instead (stderr, after a line "=== profile <variant>").
 #include "gemm_conv.h"
 #include "gpu.h"
 #include "layer.h"
@@ -24,6 +25,7 @@ struct Variant {
     bool fp16Math;
     const char* fp32Layers;  // comma separated layer types kept in fp32 math
     bool gemmAsConv;         // the app's GemmAsConvolution in place of ncnn's Gemm
+    bool before;             // the description as it was, not the app's simplified one
 };
 
 ncnn::Mat picture(int size) {
@@ -45,7 +47,10 @@ ncnn::Mat picture(int size) {
     return in;
 }
 
+const char* beforeParam = nullptr;
+
 bool load(ncnn::Net& net, const Variant& v, const char* param, const char* bin) {
+    if (v.before) param = beforeParam;
     net.opt.use_vulkan_compute = v.gpu;
     net.opt.use_subgroup_ops = false;  // as the app: wrong values on the Adreno 642L
     net.opt.use_fp16_packed = true;
@@ -104,15 +109,16 @@ void difference(const ncnn::Mat& a, const ncnn::Mat& b, double* max, double* mea
 }  // namespace
 
 int main(int argc, char** argv) {
-    if (argc < 3) return 1;
+    if (argc < 4) return 1;
+    beforeParam = argv[3];
     const char* param = argv[1];
     const char* bin = argv[2];
     printf("GPU: %s\n", ncnn::get_gpu_count() ? ncnn::get_gpu_info(0).device_name() : "none");
-    const Variant now = {"before: fp16 storage, fp32 math", true, false, "", false};
-    const Variant conv = {"Gemm as convolution", true, false, "", true};
-    const Variant fp16 = {"Gemm as convolution, fp16 math", true, true, "", true};
-    if (argc > 3 && strcmp(argv[3], "prof") == 0) {
-        for (const Variant* v : {&now, &conv}) {
+    const Variant now = {"before: fp16 storage, fp32 math", true, false, "", false, true};
+    const Variant conv = {"Gemm as convolution", true, false, "", true, true};
+    const Variant both = {"Gemm as convolution, fewer Reshape", true, false, "", true, false};
+    if (argc > 4 && strcmp(argv[4], "prof") == 0) {
+        for (const Variant* v : {&now, &both}) {
             ncnn::Net net;
             if (!load(net, *v, param, bin)) return 1;
             const ncnn::Mat in = picture(256);
@@ -129,13 +135,20 @@ int main(int argc, char** argv) {
         return 0;
     }
     ncnn::Mat reference;
-    const double cpu = run({"cpu fp32", false, false, "", false}, param, bin, 256, 0, &reference);
+    const double cpu = run({"cpu fp32", false, false, "", false, true}, param, bin, 256, 0, &reference);
     printf("%-44s %6.2f s\n", "CPU fp32, 4 threads (reference)", cpu);
+    {
+        ncnn::Mat simplified;
+        const double t = run({"cpu fp32", false, false, "", false, false}, param, bin, 256, 0, &simplified);
+        double max, mean;
+        difference(simplified, reference, &max, &mean);
+        printf("%-44s %6.2f s  max %.4f mean %.5f levels of 255\n", "CPU fp32, fewer Reshape", t, max, mean);
+    }
     fflush(stdout);
     const Variant variants[] = {
         now,
         conv,
-        fp16,
+        both,
     };
     for (const Variant& v : variants) {
         ncnn::Mat out;

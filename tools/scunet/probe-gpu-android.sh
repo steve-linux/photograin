@@ -35,12 +35,13 @@ done
 adb shell mkdir -p /data/local/tmp/pg
 adb push $OUT/plain/build/gpu_probe /data/local/tmp/pg/gpu_probe
 adb push $OUT/prof/build/gpu_probe /data/local/tmp/pg/gpu_prof
-adb push app/src/main/assets/models/scunet.ncnn.param "$BIN" /data/local/tmp/pg/
-adb shell "cd /data/local/tmp/pg && chmod 755 gpu_probe gpu_prof && ./gpu_probe scunet.ncnn.param $(basename "$BIN")"
-adb shell "cd /data/local/tmp/pg && ./gpu_prof scunet.ncnn.param $(basename "$BIN") prof 2>&1 >/dev/null" > $OUT/profile.txt
+git show origin/main:app/src/main/assets/models/scunet.ncnn.param > $OUT/before.param
+adb push app/src/main/assets/models/scunet.ncnn.param "$BIN" $OUT/before.param /data/local/tmp/pg/
+adb shell "cd /data/local/tmp/pg && chmod 755 gpu_probe gpu_prof && ./gpu_probe scunet.ncnn.param $(basename "$BIN") before.param"
+adb shell "cd /data/local/tmp/pg && ./gpu_prof scunet.ncnn.param $(basename "$BIN") before.param prof 2>&1 >/dev/null" > $OUT/profile.txt
 awk '/^=== profile/ { name = $0; on = 1; delete t; delete n; total = 0; next }
      /^=== end/ { print name; for (k in t) printf "  %-14s %4d layers %9.1f ms  %4.1f%%\n", k, n[k], t[k] / 1000, 100 * t[k] / total | "sort -k4 -rn"; close("sort -k4 -rn"); printf "  total %.1f ms\n", total / 1000; on = 0; next }
      on && $3 ~ /us$/ { v = $3; sub(/us/, "", v); t[$1] += v; n[$1]++; total += v }' $OUT/profile.txt
-echo "slowest layers with Gemm as convolution:"
-awk '/^=== profile Gemm as convolution/ { on = 1; next } /^=== end/ { on = 0 } on && $3 ~ /us$/' $OUT/profile.txt | sort -k3 -rn | head -25
+echo "slowest layers with both changes:"
+awk '/^=== profile Gemm as convolution, fewer Reshape/ { on = 1; next } /^=== end/ { on = 0 } on && $3 ~ /us$/' $OUT/profile.txt | sort -k3 -rn | head -25
 adb shell rm -rf /data/local/tmp/pg
