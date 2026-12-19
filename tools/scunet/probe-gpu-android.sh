@@ -24,7 +24,8 @@ set(NCNN_BENCHMARK $bench CACHE BOOL "" FORCE)
 set(NCNN_SIMPLEOMP ON CACHE BOOL "" FORCE)
 add_library(pthread INTERFACE)
 add_subdirectory($PWD/app/src/main/cpp/ncnn ncnn EXCLUDE_FROM_ALL)
-add_executable(gpu_probe $PWD/tools/scunet/gpu_probe.cpp)
+add_executable(gpu_probe $PWD/tools/scunet/gpu_probe.cpp $PWD/app/src/main/cpp/gemm_conv.cpp)
+target_include_directories(gpu_probe PRIVATE $PWD/app/src/main/cpp)
 target_link_libraries(gpu_probe ncnn)
 CMAKE
     cmake -S $OUT/$kind -B $OUT/$kind/build -DCMAKE_TOOLCHAIN_FILE=$NDK/build/cmake/android.toolchain.cmake \
@@ -40,6 +41,6 @@ adb shell "cd /data/local/tmp/pg && ./gpu_prof scunet.ncnn.param $(basename "$BI
 awk '/^=== profile/ { name = $0; on = 1; delete t; delete n; total = 0; next }
      /^=== end/ { print name; for (k in t) printf "  %-14s %4d layers %9.1f ms  %4.1f%%\n", k, n[k], t[k] / 1000, 100 * t[k] / total | "sort -k4 -rn"; close("sort -k4 -rn"); printf "  total %.1f ms\n", total / 1000; on = 0; next }
      on && $3 ~ /us$/ { v = $3; sub(/us/, "", v); t[$1] += v; n[$1]++; total += v }' $OUT/profile.txt
-echo "slowest layers of the current setup:"
-awk '/^=== profile now/ { on = 1; next } /^=== end/ { on = 0 } on && $3 ~ /us$/' $OUT/profile.txt | sort -k3 -rn | head -25
+echo "slowest layers with Gemm as convolution:"
+awk '/^=== profile Gemm as convolution/ { on = 1; next } /^=== end/ { on = 0 } on && $3 ~ /us$/' $OUT/profile.txt | sort -k3 -rn | head -25
 adb shell rm -rf /data/local/tmp/pg

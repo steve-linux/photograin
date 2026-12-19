@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SCUNet on the phone's GPU: tile times and difference from the CPU in fp32 under different
-// precisions and tile sizes, on a synthetic noisy picture.
+// precisions and with the app's GemmAsConvolution, on a synthetic noisy picture.
 // Usage: gpu_probe param bin [prof]. With "prof", built with NCNN_BENCHMARK, it prints the time of
 // every layer of a warm run instead (stderr, after a line "=== profile <variant>").
+#include "gemm_conv.h"
 #include "gpu.h"
 #include "layer.h"
 #include "net.h"
@@ -22,6 +23,7 @@ struct Variant {
     bool gpu;
     bool fp16Math;
     const char* fp32Layers;  // comma separated layer types kept in fp32 math
+    bool gemmAsConv;         // the app's GemmAsConvolution in place of ncnn's Gemm
 };
 
 ncnn::Mat picture(int size) {
@@ -50,6 +52,7 @@ bool load(ncnn::Net& net, const Variant& v, const char* param, const char* bin) 
     net.opt.use_fp16_storage = true;
     net.opt.use_fp16_arithmetic = v.fp16Math;
     net.opt.num_threads = 4;
+    if (v.gemmAsConv) net.register_custom_layer("Gemm", photograin::GemmAsConvolution::create, photograin::GemmAsConvolution::destroy);
     if (net.load_param(param) != 0) return false;
     const std::string keep = std::string(",") + v.fp32Layers + ",";
     for (ncnn::Layer* layer : net.layers()) {
@@ -105,10 +108,11 @@ int main(int argc, char** argv) {
     const char* param = argv[1];
     const char* bin = argv[2];
     printf("GPU: %s\n", ncnn::get_gpu_count() ? ncnn::get_gpu_info(0).device_name() : "none");
-    const Variant now = {"now: fp16 storage, fp32 math", true, false, ""};
-    const Variant fp16 = {"fp16 math, LayerNorm fp32", true, true, "LayerNorm"};
+    const Variant now = {"before: fp16 storage, fp32 math", true, false, "", false};
+    const Variant conv = {"Gemm as convolution", true, false, "", true};
+    const Variant fp16 = {"Gemm as convolution, fp16 math", true, true, "", true};
     if (argc > 3 && strcmp(argv[3], "prof") == 0) {
-        for (const Variant* v : {&now, &fp16}) {
+        for (const Variant* v : {&now, &conv}) {
             ncnn::Net net;
             if (!load(net, *v, param, bin)) return 1;
             const ncnn::Mat in = picture(256);
@@ -125,14 +129,13 @@ int main(int argc, char** argv) {
         return 0;
     }
     ncnn::Mat reference;
-    const double cpu = run({"cpu fp32", false, false, ""}, param, bin, 256, 0, &reference);
+    const double cpu = run({"cpu fp32", false, false, "", false}, param, bin, 256, 0, &reference);
     printf("%-44s %6.2f s\n", "CPU fp32, 4 threads (reference)", cpu);
     fflush(stdout);
     const Variant variants[] = {
         now,
-        {"fp16 math everywhere", true, true, ""},
+        conv,
         fp16,
-        {"fp16 math, LayerNorm+SDPA fp32", true, true, "LayerNorm,SDPA"},
     };
     for (const Variant& v : variants) {
         ncnn::Mat out;
@@ -141,13 +144,6 @@ int main(int argc, char** argv) {
         difference(out, reference, &max, &mean);
         printf("%-44s %6.2f s  max %.2f mean %.3f levels of 255\n", v.name, t, max, mean);
         fflush(stdout);
-    }
-    for (int size : {384, 512}) {
-        for (const Variant* v : {&now, &fp16}) {
-            const double t = run(*v, param, bin, size, 1, nullptr);
-            printf("%-34s tile %d %6.2f s = %.2f s per 256x256\n", v->name, size, t, t * 65536 / (size * size));
-            fflush(stdout);
-        }
     }
     ncnn::destroy_gpu_instance();
     return 0;

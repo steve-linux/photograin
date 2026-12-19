@@ -156,7 +156,7 @@ add_subdirectory(ncnn EXCLUDE_FROM_ALL)
 
 # Portable core, like raw_core.
 add_library(ai_core STATIC upscaler.cpp segmenter.cpp inpainter.cpp selector.cpp denoiser.cpp
-            scene.cpp)
+            gemm_conv.cpp scene.cpp)
 target_link_libraries(ai_core PUBLIC ncnn)
 target_compile_options(ai_core PRIVATE -Wall -O2)
 
