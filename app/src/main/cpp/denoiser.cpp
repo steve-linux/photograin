@@ -3,6 +3,7 @@
 
 #include <algorithm>
 
+#include "gemm_conv.h"
 #include "net.h"
 #include "ncnn_cpu.h"
 #include "run_memory.h"
@@ -73,6 +74,8 @@ bool Denoiser::loadFiles(const std::string& paramPath, const std::string& modelP
     net_->opt.use_fp16_storage = true;
     net_->opt.use_fp16_arithmetic = false;
     useSafeCpuKernels(*net_);
+    // The linear layers as convolutions: ncnn's Gemm shader made half of each tile's time.
+    if (gpu_) net_->register_custom_layer("Gemm", GemmAsConvolution::create, GemmAsConvolution::destroy);
     if (net_->load_param(paramPath.c_str()) != 0) {
         *error = "Cannot read the model description";
         return false;

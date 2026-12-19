@@ -28,5 +28,6 @@ with zipfile.ZipFile("photograin-denoise.zip", "w", zipfile.ZIP_STORED) as z:
         with open(name, "rb") as f:
             z.writestr(info, f.read())
 PY
-cp scunet.ncnn.param ../../app/src/main/assets/models/scunet.ncnn.param
+# The app's copy without the Reshape layers that only cost time on the GPU; the weights are the same.
+python3 simplify_param.py scunet.ncnn.param ../../app/src/main/assets/models/scunet.ncnn.param
 sha256sum scunet.ncnn.param scunet.ncnn.bin photograin-denoise.zip
