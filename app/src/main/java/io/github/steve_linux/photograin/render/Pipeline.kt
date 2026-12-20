@@ -14,6 +14,7 @@ import io.github.steve_linux.photograin.model.CubeLut
 import io.github.steve_linux.photograin.model.Curves
 import io.github.steve_linux.photograin.model.Hdr
 import io.github.steve_linux.photograin.model.Defringe
+import io.github.steve_linux.photograin.model.DepthMap
 import io.github.steve_linux.photograin.model.LensMapping
 import io.github.steve_linux.photograin.model.LocalAdjustment
 import io.github.steve_linux.photograin.model.MaskType
@@ -37,9 +38,11 @@ import kotlin.math.max
  *     shadows/highlights, clarity and dehaze)
  *  3. color: every global adjustment, to the screen or to an export tile
  *
- * With glow on, step 2 also blurs the photo's bright parts, wider, for the halo step 3 adds.
- * Steps 1 and 2 only depend on geometry and on the glow's size and threshold, so moving any
- * other slider re-runs step 3 alone.
+ * With glow or halation on, step 2 also blurs the photo's bright parts, wider, for the halo
+ * step 3 adds. Steps 1 and 2 only depend on geometry and on the size and threshold of those
+ * halos, so moving any other slider re-runs step 3 alone. The light rays gather from the whole
+ * photo: from the geometry target when it holds it all (the preview), else from a small copy
+ * of the whole photo rendered once with [renderOverview] (an export, tile by tile).
  * Must be created, used and released on the thread that owns the GL context.
  */
 internal class Pipeline {
@@ -58,11 +61,11 @@ internal class Pipeline {
         private set
     private var blurA: RenderTarget? = null
     private var blurB: RenderTarget? = null
-    private var glowBright: RenderTarget? = null
-    private var glowA: RenderTarget? = null
-    private var glowB: RenderTarget? = null
-    /** Whether the last [renderIntermediate] blurred the glow into [glowB]. */
-    private var glowReady = false
+    private val glowBlur = BrightBlur()
+    private val halationBlur = BrightBlur()
+    /** The whole photo, small, for the light rays of an export; see [renderOverview]. */
+    private var overview: RenderTarget? = null
+    private var overviewReady = false
     private var curveTexture = 0
     private var uploadedCurves: Curves? = null
     private var maskCurveTexture = 0
@@ -72,6 +75,8 @@ internal class Pipeline {
     private var profileTexture = 0
     private var uploadedProfile: CubeLut? = null
     private var brushTexture = 0
+    private var depthTexture = 0
+    private var uploadedDepth: DepthMap? = null
     private var backdropTexture = 0
     private var uploadedBackdrop: Bitmap? = null
     private var brushTextureSize: PxSize? = null
@@ -110,6 +115,8 @@ internal class Pipeline {
         sourceRect: FloatArray = UNIT_RECT,
         /** The glow's blur, from [ShaderParams.glow], or null when the glow is off. */
         glow: ShaderParams.Glow? = null,
+        /** The halation's blur, from [ShaderParams.halation], or null when it is off. */
+        halation: ShaderParams.Glow? = null,
     ) {
         val geoTarget = geo?.takeIf { it.matches(width, height) } ?: run {
             geo?.release()
@@ -166,64 +173,130 @@ internal class Pipeline {
         blurProgram.vec2("uStep", 0f, 1f / bh)
         drawQuad(blurProgram, FULL_CLIP, UNIT_RECT)
 
-        glowReady = false
-        if (glow != null) renderGlow(geoTarget, glow, longEdgePx)
+        glowBlur.ready = false
+        if (glow != null) glowBlur.render(geoTarget, glow, longEdgePx)
+        halationBlur.ready = false
+        if (halation != null) halationBlur.render(geoTarget, halation, longEdgePx)
     }
 
     /**
-     * Blurs the bright parts of [geoTarget] into [glowB]: a half-size copy of the light above
-     * the threshold, mipmapped, then a separable Gaussian of the glow's size, as for the local blur.
+     * Renders the whole output, [width] x [height] (a small copy, see
+     * [ShaderParams.OVERVIEW_LONG_EDGE]), from [sourceTexture] into a mipmapped target the light
+     * rays gather from, for an export whose tiles each hold only part of the photo. It stays in
+     * use until [clearOverview]. [outputToUv] maps its pixels to UVs of [sourceTexture].
      */
-    private fun renderGlow(geoTarget: RenderTarget, glow: ShaderParams.Glow, longEdgePx: Int) {
-        val width = geoTarget.width
-        val height = geoTarget.height
-        val hw = max(1, ceil(width / 2.0).toInt())
-        val hh = max(1, ceil(height / 2.0).toInt())
-        val bright = glowBright?.takeIf { it.matches(hw, hh) } ?: run {
-            glowBright?.release()
-            RenderTarget(hw, hh, mipmap = true, halfFloat = halfFloatTargets).also { glowBright = it }
+    fun renderOverview(
+        sourceTexture: Int,
+        outputToUv: Homography,
+        width: Int,
+        height: Int,
+        lens: LensMapping? = null,
+    ) {
+        val target = overview?.takeIf { it.matches(width, height) } ?: run {
+            overview?.release()
+            RenderTarget(width, height, mipmap = true, halfFloat = halfFloatTargets).also { overview = it }
         }
-        bright.bind()
-        glowBrightProgram.use()
-        glowBrightProgram.texture("uTex", 0, geoTarget.texture)
-        glowBrightProgram.ivec2("uSize", width, height)
-        val knee = ShaderParams.glowKnee(glow.threshold)
-        glowBrightProgram.vec2("uKnee", knee[0], knee[1])
-        glowBrightProgram.vec3("uLuma", 0.2126f, 0.7152f, 0.0722f)
-        glowBrightProgram.int("uEncode", if (halfFloatTargets) 0 else 1)
-        drawQuad(glowBrightProgram, FULL_CLIP, UNIT_RECT)
-        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, bright.texture)
+        GLES30.glDisable(GLES30.GL_BLEND)
+        target.bind()
+        geometryProgram.use()
+        geometryProgram.texture("uTex", 0, sourceTexture)
+        geometryProgram.mat3("uM", outputToUv.toGlMat3())
+        setLens(geometryProgram, lens)
+        if (lens != null) {
+            val profile = lens.profile
+            geometryProgram.vec4("uLensRegion", UNIT_RECT)
+            geometryProgram.vec3("uLensRed", profile.red[0].toFloat(), profile.red[1].toFloat(), profile.red[2].toFloat())
+            geometryProgram.vec3("uLensBlue", profile.blue[0].toFloat(), profile.blue[1].toFloat(), profile.blue[2].toFloat())
+            geometryProgram.vec4("uLensVignette", floatArrayOf(
+                profile.vignette[0].toFloat(), profile.vignette[1].toFloat(), profile.vignette[2].toFloat(),
+                (profile.vignetteScale / profile.calibrationScale).toFloat(),
+            ))
+        }
+        geometryProgram.int("uCubic", 0)
+        geometryProgram.vec2("uTexSize", 1f, 1f)
+        drawQuad(geometryProgram, FULL_CLIP, floatArrayOf(0f, 0f, width.toFloat(), height.toFloat()))
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, target.texture)
         GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D)
+        overviewReady = true
+    }
 
-        val sigma = glow.sigmaPx(longEdgePx)
-        val down = ShaderParams.glowDownsample(sigma)
-        val gw = max(1, ceil(width / down.toDouble()).toInt())
-        val gh = max(1, ceil(height / down.toDouble()).toInt())
-        val a = glowA?.takeIf { it.matches(gw, gh) } ?: run {
-            glowA?.release()
-            RenderTarget(gw, gh, mipmap = false, halfFloat = halfFloatTargets).also { glowA = it }
+    /** Goes back to gathering the light rays from the geometry target. */
+    fun clearOverview() {
+        overviewReady = false
+    }
+
+    /**
+     * A blur of the photo's bright parts: the glow's, and the halation's. [render] keeps a
+     * half-size copy of the light above the threshold, mipmapped, then blurs it with a
+     * separable Gaussian of the given size, as for the local blur.
+     */
+    private inner class BrightBlur {
+        private var brightTarget: RenderTarget? = null
+        private var firstPass: RenderTarget? = null
+        private var secondPass: RenderTarget? = null
+        /** Whether the last [renderIntermediate] blurred this into [texture]. */
+        var ready = false
+
+        val texture: Int get() = checkNotNull(secondPass).texture
+
+        fun render(geoTarget: RenderTarget, glow: ShaderParams.Glow, longEdgePx: Int) {
+            val width = geoTarget.width
+            val height = geoTarget.height
+            val hw = max(1, ceil(width / 2.0).toInt())
+            val hh = max(1, ceil(height / 2.0).toInt())
+            val bright = brightTarget?.takeIf { it.matches(hw, hh) } ?: run {
+                brightTarget?.release()
+                RenderTarget(hw, hh, mipmap = true, halfFloat = halfFloatTargets).also { brightTarget = it }
+            }
+            bright.bind()
+            glowBrightProgram.use()
+            glowBrightProgram.texture("uTex", 0, geoTarget.texture)
+            glowBrightProgram.ivec2("uSize", width, height)
+            val knee = ShaderParams.glowKnee(glow.threshold)
+            glowBrightProgram.vec2("uKnee", knee[0], knee[1])
+            glowBrightProgram.vec3("uLuma", 0.2126f, 0.7152f, 0.0722f)
+            glowBrightProgram.int("uEncode", if (halfFloatTargets) 0 else 1)
+            drawQuad(glowBrightProgram, FULL_CLIP, UNIT_RECT)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, bright.texture)
+            GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D)
+
+            val sigma = glow.sigmaPx(longEdgePx)
+            val down = ShaderParams.glowDownsample(sigma)
+            val gw = max(1, ceil(width / down.toDouble()).toInt())
+            val gh = max(1, ceil(height / down.toDouble()).toInt())
+            val a = firstPass?.takeIf { it.matches(gw, gh) } ?: run {
+                firstPass?.release()
+                RenderTarget(gw, gh, mipmap = false, halfFloat = halfFloatTargets).also { firstPass = it }
+            }
+            val b = secondPass?.takeIf { it.matches(gw, gh) } ?: run {
+                secondPass?.release()
+                RenderTarget(gw, gh, mipmap = false, halfFloat = halfFloatTargets).also { secondPass = it }
+            }
+
+            blurProgram.use()
+            blurProgram.float("uSigma", (sigma / down).toFloat())
+
+            a.bind()
+            blurProgram.texture("uTex", 0, bright.texture)
+            // The half-size copy is already one level down.
+            blurProgram.float("uLod", log2(down / 2f))
+            blurProgram.vec2("uStep", down.toFloat() / width, 0f)
+            drawQuad(blurProgram, FULL_CLIP, UNIT_RECT)
+
+            b.bind()
+            blurProgram.texture("uTex", 0, a.texture)
+            blurProgram.float("uLod", 0f)
+            blurProgram.vec2("uStep", 0f, 1f / gh)
+            drawQuad(blurProgram, FULL_CLIP, UNIT_RECT)
+            ready = true
         }
-        val b = glowB?.takeIf { it.matches(gw, gh) } ?: run {
-            glowB?.release()
-            RenderTarget(gw, gh, mipmap = false, halfFloat = halfFloatTargets).also { glowB = it }
+
+        fun release() {
+            brightTarget?.release(); brightTarget = null
+            firstPass?.release(); firstPass = null
+            secondPass?.release(); secondPass = null
+            ready = false
         }
-
-        blurProgram.use()
-        blurProgram.float("uSigma", (sigma / down).toFloat())
-
-        a.bind()
-        blurProgram.texture("uTex", 0, bright.texture)
-        // The half-size copy is already one level down.
-        blurProgram.float("uLod", log2(down / 2f))
-        blurProgram.vec2("uStep", down.toFloat() / width, 0f)
-        drawQuad(blurProgram, FULL_CLIP, UNIT_RECT)
-
-        b.bind()
-        blurProgram.texture("uTex", 0, a.texture)
-        blurProgram.float("uLod", 0f)
-        blurProgram.vec2("uStep", 0f, 1f / gh)
-        drawQuad(blurProgram, FULL_CLIP, UNIT_RECT)
-        glowReady = true
     }
 
     /**
@@ -340,11 +413,26 @@ internal class Pipeline {
                 adjustments.vignetteHighlights.coerceIn(0f, 1f),
             ))
         }
-        val glowOn = glowReady && adjustments.glow > 0f
+        val glowOn = glowBlur.ready && adjustments.glow > 0f
         p.float("uGlow", if (glowOn) adjustments.glow.coerceIn(0f, 1f) else 0f)
         p.int("uGlowEncoded", if (halfFloatTargets) 0 else 1)
-        // The sampler must always point at a texture, even when unused.
-        p.texture("uGlowTex", 8, if (glowOn) glowB!!.texture else blurred.texture)
+        // The samplers must always point at a texture, even when unused.
+        p.texture("uGlowTex", 8, if (glowOn) glowBlur.texture else blurred.texture)
+        val halationOn = halationBlur.ready && adjustments.halation > 0f
+        p.float("uHalation", if (halationOn) adjustments.halation.coerceIn(0f, 1f) else 0f)
+        p.texture("uHalTex", 9, if (halationOn) halationBlur.texture else blurred.texture)
+        val motion = ShaderParams.motionVector(adjustments)
+        val zoom = ShaderParams.zoomUniform(adjustments)
+        p.int("uStreakOn", if (motion[0] != 0f || motion[1] != 0f || zoom[2] > 0f) 1 else 0)
+        p.vec2("uMotion", motion[0], motion[1])
+        p.vec3("uZoom", zoom[0], zoom[1], zoom[2])
+        val rays = ShaderParams.lightRays(adjustments)
+        p.int("uRaysOn", if (rays != null) 1 else 0)
+        val raysSource = if (overviewReady) overview!! else geoTarget
+        p.int("uRaysOverview", if (overviewReady) 1 else 0)
+        p.texture("uRaysTex", 10, raysSource.texture)
+        p.vec2("uRaysTexSize", raysSource.width.toFloat(), raysSource.height.toFloat())
+        if (rays != null) p.vec4("uRays", floatArrayOf(rays.x, rays.y, rays.reach, rays.amount))
         p.float("uGrain", adjustments.grain)
         p.float("uGrainCell", ShaderParams.grainCellFraction(adjustments))
         p.vec4("uGrainShape", ShaderParams.grainShape(adjustments))
@@ -421,7 +509,22 @@ internal class Pipeline {
         GLES30.glActiveTexture(GLES30.GL_TEXTURE4)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D_ARRAY, brushTexture(masks, sourceWidth, sourceHeight, subjects))
         p.int("uBrush", 4)
-        if (mu.count > 0 || shown >= 0) {
+        // Fog and added light need the depth of the photo; until it is known they do nothing.
+        val depth = subjects?.depth?.takeIf { ShaderParams.usesDepth(adjustments) }
+        p.int("uDepthOn", if (depth != null) 1 else 0)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE11)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, depthTexture(depth))
+        p.int("uDepth", 11)
+        if (depth != null) {
+            val fog = ShaderParams.fogUniform(adjustments)
+            p.vec2("uFog", fog[0], fog[1])
+            val fogColor = ShaderParams.fogColor(adjustments)
+            p.vec3("uFogColor", fogColor[0], fogColor[1], fogColor[2])
+            p.vec4("uRelight", ShaderParams.relightUniform(adjustments))
+            val light = ShaderParams.relightColor(adjustments)
+            p.vec3("uRelightColor", light[0], light[1], light[2])
+        }
+        if (mu.count > 0 || shown >= 0 || depth != null) {
             p.mat3("uPosToSrc", posToSource.toGlMat3())
             val srcLong = max(sourceWidth, sourceHeight).toFloat()
             p.vec2("uSrcAspect", sourceWidth / srcLong, sourceHeight / srcLong)
@@ -572,6 +675,28 @@ internal class Pipeline {
     }
 
     /**
+     * Texture of the depth of the photo ([DepthMap]'s values over the source as stored), uploaded
+     * again only when the map changes; with none, whatever is there (or a 1x1 placeholder) keeps
+     * the sampler valid.
+     */
+    private fun depthTexture(depth: DepthMap?): Int {
+        if (depthTexture != 0 && (depth == null || depth === uploadedDepth)) return depthTexture
+        if (depthTexture == 0) depthTexture = GlUtil.genTexture()
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE11)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, depthTexture)
+        GlUtil.setSampling(mipmap = false)
+        val w = depth?.width ?: 1
+        val h = depth?.height ?: 1
+        val data = ByteBuffer.allocateDirect(w * h).order(ByteOrder.nativeOrder())
+        if (depth != null) data.put(depth.map.data)
+        data.position(0)
+        GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
+        GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_R8, w, h, 0, GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, data)
+        uploadedDepth = depth
+        return depthTexture
+    }
+
+    /**
      * Texture array with one layer per mask index, holding the rasters of the brush and
      * subject masks. Layers are re-uploaded only when their strokes or [subjects] change.
      * Without such masks it is a 1x1 texture, so the sampler stays valid.
@@ -637,16 +762,18 @@ internal class Pipeline {
         geo?.release(); geo = null
         blurA?.release(); blurA = null
         blurB?.release(); blurB = null
-        glowBright?.release(); glowBright = null
-        glowA?.release(); glowA = null
-        glowB?.release(); glowB = null
-        glowReady = false
+        glowBlur.release()
+        halationBlur.release()
+        overview?.release(); overview = null
+        overviewReady = false
         GlUtil.deleteTexture(curveTexture); curveTexture = 0
         GlUtil.deleteTexture(maskCurveTexture); maskCurveTexture = 0; uploadedMaskCurves = null
         GlUtil.deleteTexture(lutTexture); lutTexture = 0
         GlUtil.deleteTexture(profileTexture); profileTexture = 0
         uploadedProfile = null
         GlUtil.deleteTexture(brushTexture); brushTexture = 0
+        GlUtil.deleteTexture(depthTexture); depthTexture = 0
+        uploadedDepth = null
         GlUtil.deleteTexture(backdropTexture); backdropTexture = 0
         uploadedBackdrop = null
         brushTextureSize = null

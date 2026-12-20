@@ -124,6 +124,12 @@ fun AdjustmentPanel(
                 if (spec.id in setOf("sharpnessRadius", "sharpnessMasking") && adjustments.sharpness == 0f) continue
                 if (spec.id in setOf("grainSize", "grainRoughness") && adjustments.grain == 0f) continue
                 if (spec.id in setOf("glowSize", "glowThreshold") && adjustments.glow == 0f) continue
+                if (spec.id == "halationSize" && adjustments.halation == 0f) continue
+                if (spec.id == "motionAngle" && adjustments.motionBlur == 0f) continue
+                if (spec.id in setOf("zoomX", "zoomY") && adjustments.zoomBlur == 0f) continue
+                if (spec.id in setOf("lightRaysLength", "lightRaysX", "lightRaysY") && adjustments.lightRays == 0f) continue
+                if (spec.id in setOf("fogDistance", "fogWarmth") && adjustments.fog == 0f) continue
+                if (spec.id.startsWith("relight") && spec.id != "relight" && adjustments.relight == 0f) continue
                 if (spec.id.startsWith("vignette") && spec.id != "vignette" && adjustments.vignette == 0f) continue
                 if (spec.id == "vignetteHighlights" && adjustments.vignette > 0f) continue
                 key(spec.id) {
@@ -750,6 +756,7 @@ private fun formatValue(spec: ParamSpec, value: Float): String {
     val shown = value * spec.displayScale
     if (spec.id == "sharpnessRadius") return String.format(Locale.getDefault(), "%.1f px", shown)
     if (spec.id == "hdrHeadroom") return String.format(Locale.getDefault(), "+%.1f EV", shown)
+    if (spec.id == "motionAngle") return "${Math.round(shown)}°"
     return if (spec.decimals == 0) {
         val n = Math.round(shown)
         if (n > 0 && spec.min < 0f) "+$n" else "$n"
@@ -791,6 +798,25 @@ internal fun paramLabel(id: String): Int = when (id) {
     "glow" -> R.string.param_glow
     "glowSize" -> R.string.param_glow_size
     "glowThreshold" -> R.string.param_glow_threshold
+    "halation" -> R.string.param_halation
+    "halationSize" -> R.string.param_halation_size
+    "motionBlur" -> R.string.param_motion_blur
+    "motionAngle" -> R.string.param_motion_angle
+    "zoomBlur" -> R.string.param_zoom_blur
+    "zoomX" -> R.string.param_zoom_x
+    "zoomY" -> R.string.param_zoom_y
+    "lightRays" -> R.string.param_light_rays
+    "lightRaysLength" -> R.string.param_light_rays_length
+    "lightRaysX" -> R.string.param_light_rays_x
+    "lightRaysY" -> R.string.param_light_rays_y
+    "fog" -> R.string.param_fog
+    "fogDistance" -> R.string.param_fog_distance
+    "fogWarmth" -> R.string.param_fog_warmth
+    "relight" -> R.string.param_relight
+    "relightX" -> R.string.param_relight_x
+    "relightY" -> R.string.param_relight_y
+    "relightSize" -> R.string.param_relight_size
+    "relightWarmth" -> R.string.param_relight_warmth
     "grain" -> R.string.param_grain
     "grainSize" -> R.string.param_grain_size
     "grainRoughness" -> R.string.param_grain_roughness
@@ -858,6 +884,25 @@ internal fun helpFor(@StringRes label: Int): Int? = when (label) {
     R.string.param_glow -> R.string.help_param_glow
     R.string.param_glow_size -> R.string.help_param_glow_size
     R.string.param_glow_threshold -> R.string.help_param_glow_threshold
+    R.string.param_halation -> R.string.help_param_halation
+    R.string.param_halation_size -> R.string.help_param_halation_size
+    R.string.param_motion_blur -> R.string.help_param_motion_blur
+    R.string.param_motion_angle -> R.string.help_param_motion_angle
+    R.string.param_zoom_blur -> R.string.help_param_zoom_blur
+    R.string.param_zoom_x -> R.string.help_param_zoom_x
+    R.string.param_zoom_y -> R.string.help_param_zoom_y
+    R.string.param_light_rays -> R.string.help_param_light_rays
+    R.string.param_light_rays_length -> R.string.help_param_light_rays_length
+    R.string.param_light_rays_x -> R.string.help_param_light_rays_x
+    R.string.param_light_rays_y -> R.string.help_param_light_rays_y
+    R.string.param_fog -> R.string.help_param_fog
+    R.string.param_fog_distance -> R.string.help_param_fog_distance
+    R.string.param_fog_warmth -> R.string.help_param_fog_warmth
+    R.string.param_relight -> R.string.help_param_relight
+    R.string.param_relight_x -> R.string.help_param_relight_x
+    R.string.param_relight_y -> R.string.help_param_relight_y
+    R.string.param_relight_size -> R.string.help_param_relight_size
+    R.string.param_relight_warmth -> R.string.help_param_relight_warmth
     R.string.param_moire -> R.string.help_param_moire
     R.string.frame_width -> R.string.help_frame_width
     R.string.text_size -> R.string.help_text_size

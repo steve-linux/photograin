@@ -65,11 +65,17 @@ object VideoTrim {
 
 /** Which adjustments a video takes: the global ones that work frame by frame. */
 object VideoAdjustments {
-    /** Sliders shown in the video editor; the AI noise reduction and HDR work on single photos only. */
-    val parameterIds: Set<String> = Params.all.map { it.id }.toSet() - "aiDenoise" - Hdr.SLIDERS
+    /** The fog and added light, which need the depth of a photo. */
+    private val DEPTH_SLIDERS = Params.all.map { it.id }.filter { it.startsWith("fog") || it.startsWith("relight") }.toSet()
+
+    /**
+     * Sliders shown in the video editor; the AI noise reduction, HDR, and the fog and added light
+     * (which need the depth of a photo) work on single photos only.
+     */
+    val parameterIds: Set<String> = Params.all.map { it.id }.toSet() - "aiDenoise" - Hdr.SLIDERS - DEPTH_SLIDERS
 
     /** [adjustments] without what a video cannot use. */
-    fun sanitize(adjustments: Adjustments): Adjustments = adjustments.copy(aiDenoise = 0f, hdr = false)
+    fun sanitize(adjustments: Adjustments): Adjustments = adjustments.copy(aiDenoise = 0f, hdr = false, fog = 0f, relight = 0f)
 
     fun neutral(adjustments: Adjustments): Boolean = sanitize(adjustments).copy(look = Look()) == Adjustments() &&
         !adjustments.look.isActive

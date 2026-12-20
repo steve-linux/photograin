@@ -254,7 +254,10 @@ data class EditorUiState(
     val spotSensitivity: Float = 0.5f,
     /** The spot view of the retouched preview, once computed. */
     val spotView: Bitmap? = null,
-    /** In the Effects tab: 0 effects, 1 frame, 2 text, 3 shapes, 4 vignette, 5 grain, 6 glow. */
+    /**
+     * In the Effects tab: 0 effects, 1 frame, 2 text, 3 shapes, 4 vignette, 5 grain, 6 glow,
+     * 7 halation, 8 motion and zoom blur, 9 light rays, 10 fog, 11 added light.
+     */
     val effectsMode: Int = 0,
     /** The text being edited, by index in [EditState.texts]. */
     val selectedText: Int? = null,
@@ -2090,7 +2093,12 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
      */
     private fun watchDepth() {
         viewModelScope.launch {
-            _state.map { s -> s.image?.preview?.takeIf { s.edit.masks.any { it.mask.selections().any { m -> m.type == MaskType.DEPTH } } } }
+            _state.map { s ->
+                s.image?.preview?.takeIf {
+                    ShaderParams.usesDepth(s.edit.adjustments) ||
+                        s.edit.masks.any { it.mask.selections().any { m -> m.type == MaskType.DEPTH } }
+                }
+            }
                 .distinctUntilChanged()
                 .collectLatest { preview ->
                     val image = _state.value.image ?: return@collectLatest

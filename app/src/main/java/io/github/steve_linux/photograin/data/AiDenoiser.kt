@@ -198,6 +198,7 @@ class AiDenoiseSource(
     private val cache: File? = null,
 ) : RegionSource {
     override val width get() = base.width
+    override val plain get() = base.plain
     override val height get() = base.height
     override val profile get() = base.profile
     override val rawColor get() = base.rawColor

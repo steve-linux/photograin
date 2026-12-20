@@ -29,6 +29,13 @@ interface RegionSource : Closeable {
     /** Decodes [rect] (source pixels), downsampled by the power of two [sampleSize]. */
     fun decode(rect: Rect, sampleSize: Int): Bitmap
 
+    /**
+     * The photo this source is worked out from, without the slow AI steps (noise reduction,
+     * enlargement), for a quick small look at the whole of it: the same picture over the same
+     * normalized area, maybe of another size.
+     */
+    val plain: RegionSource get() = this
+
     companion object {
         /**
          * Opens [uri] with [BitmapRegionDecoder] so huge images never need to fit in memory

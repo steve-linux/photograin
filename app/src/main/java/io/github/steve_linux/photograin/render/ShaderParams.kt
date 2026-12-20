@@ -17,9 +17,12 @@ import io.github.steve_linux.photograin.model.Mat3
 import io.github.steve_linux.photograin.model.RangeType
 import io.github.steve_linux.photograin.model.TonalRange
 import kotlin.math.ceil
+import kotlin.math.cos
 import kotlin.math.log2
 import kotlin.math.max
 import kotlin.math.pow
+import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * Converts user-facing [Adjustments] into the values the color shader consumes.
@@ -74,10 +77,19 @@ object ShaderParams {
      * the margin for the masks alone.
      */
     fun tileMarginPx(longEdgePx: Int, masks: List<LocalAdjustment>, adjustments: Adjustments): Int {
-        val base = tileMarginPx(longEdgePx, masks)
-        val glow = glow(adjustments) ?: return base
-        val sigma = glow.sigmaPx(longEdgePx)
-        return max(base, ceil(3.5 * sigma).toInt() + 2 * glowDownsample(sigma) + 4)
+        var margin = tileMarginPx(longEdgePx, masks)
+        for (bloom in listOfNotNull(glow(adjustments), halation(adjustments))) {
+            val sigma = bloom.sigmaPx(longEdgePx)
+            margin = max(margin, ceil(3.5 * sigma).toInt() + 2 * glowDownsample(sigma) + 4)
+        }
+        val streak = streakReachPx(adjustments, longEdgePx)
+        if (streak > 0.0) {
+            // The taps are read from the mip level that fills the gaps between them, which reaches
+            // about one more spacing.
+            val spacing = 2.0 * streak / STREAK_TAPS
+            margin = max(margin, ceil(streak + 2.0 * spacing).toInt() + 4)
+        }
+        return margin
     }
 
     /** Glow sigma, as a fraction of the output long edge, at size 0 and at size 1. */
@@ -100,6 +112,139 @@ object ShaderParams {
         val sigma = GLOW_SIGMA_MIN * (GLOW_SIGMA_MAX / GLOW_SIGMA_MIN).pow(size)
         return Glow(sigma, a.glowThreshold.coerceIn(0f, 1f))
     }
+
+    /** Halation sigma, as a fraction of the output long edge, at size 0 and at size 1. */
+    const val HALATION_SIGMA_MIN = 0.0015
+    const val HALATION_SIGMA_MAX = 0.012
+
+    /** Only strong lights leave a halation: the brightness the halo starts from (see [glowKnee]). */
+    const val HALATION_THRESHOLD = 0.75f
+
+    /**
+     * The halation's blur for [a], or null when it is off: a bright-parts blur like the glow's,
+     * tighter, from the strong lights only. The shader tints it red-orange.
+     */
+    fun halation(a: Adjustments): Glow? {
+        if (a.halation <= 0f) return null
+        val size = a.halationSize.coerceIn(0f, 1f).toDouble()
+        val sigma = HALATION_SIGMA_MIN * (HALATION_SIGMA_MAX / HALATION_SIGMA_MIN).pow(size)
+        return Glow(sigma, HALATION_THRESHOLD)
+    }
+
+    /** Length of the motion blur's streak at full strength, as a fraction of the output long edge. */
+    const val MOTION_BLUR_FRACTION = 0.05
+
+    /**
+     * Length of the zoom blur's streak at full strength, as a fraction of the distance from its
+     * center: the farther from the center, the longer the streak.
+     */
+    const val ZOOM_BLUR_FRACTION = 0.16
+
+    /** Taps along a motion or zoom streak; must match STREAK_TAPS in the color shader. */
+    const val STREAK_TAPS = 32
+
+    /**
+     * The motion blur as the shader's uMotion: the whole streak, centered on the pixel, in units of
+     * the output long edge, x to the right and y down. The angle turns counterclockwise as seen.
+     */
+    fun motionVector(a: Adjustments): FloatArray {
+        val length = a.motionBlur.coerceIn(0f, 1f) * MOTION_BLUR_FRACTION
+        if (length <= 0.0) return floatArrayOf(0f, 0f)
+        val angle = Math.toRadians(a.motionAngle.coerceIn(0f, 180f).toDouble())
+        return floatArrayOf((length * cos(angle)).toFloat(), (-length * sin(angle)).toFloat())
+    }
+
+    /** The zoom blur as the shader's uZoom: center (0..1 of the output) and streak per unit of distance. */
+    fun zoomUniform(a: Adjustments): FloatArray = floatArrayOf(
+        a.zoomX.coerceIn(0f, 1f),
+        a.zoomY.coerceIn(0f, 1f),
+        (a.zoomBlur.coerceIn(0f, 1f) * ZOOM_BLUR_FRACTION).toFloat(),
+    )
+
+    /**
+     * How far, in output pixels, a motion or zoom streak reads from the pixel it blurs: half of
+     * the longest streak, which for the zoom is at the corner farthest from its center (at most
+     * the diagonal of a square photo, in units of the long edge). 0 when both are off.
+     */
+    fun streakReachPx(a: Adjustments, longEdgePx: Int): Double {
+        val motion = a.motionBlur.coerceIn(0f, 1f) * MOTION_BLUR_FRACTION
+        val zoom = a.zoomBlur.coerceIn(0f, 1f) * ZOOM_BLUR_FRACTION * sqrt(2.0)
+        return 0.5 * (motion + zoom) * longEdgePx
+    }
+
+    /**
+     * What the light rays need: where the light is (0..1 of the output), how much of the way to
+     * it each pixel gathers light from ([reach], 0..1) and how strong they are ([amount]).
+     */
+    data class LightRays(val x: Float, val y: Float, val reach: Float, val amount: Float)
+
+    /** The light rays of [a], or null when they are off. */
+    fun lightRays(a: Adjustments): LightRays? {
+        if (a.lightRays <= 0f) return null
+        return LightRays(
+            a.lightRaysX.coerceIn(0f, 1f),
+            a.lightRaysY.coerceIn(0f, 1f),
+            0.15f + 0.85f * a.lightRaysLength.coerceIn(0f, 1f),
+            a.lightRays.coerceIn(0f, 1f),
+        )
+    }
+
+    /** Whether [a] uses the depth of the photo: fog or added light. */
+    fun usesDepth(a: Adjustments): Boolean = a.fog > 0f || a.relight > 0f
+
+    /**
+     * The fog as the shader's uFog: strength, and the farness (0 nearest .. 1 farthest, the
+     * opposite of [io.github.steve_linux.photograin.model.DepthMap]'s depth) where it starts.
+     */
+    fun fogUniform(a: Adjustments): FloatArray = floatArrayOf(
+        a.fog.coerceIn(0f, 1f),
+        FOG_START_MAX * a.fogDistance.coerceIn(0f, 1f),
+    )
+
+    /** Where the fog starts at fog distance 1, in farness; the farthest things always get some. */
+    const val FOG_START_MAX = 0.8f
+
+    /**
+     * Display-referred color of the fog for its warmth: a light gray, bluish when cool, golden
+     * when warm.
+     */
+    fun fogColor(a: Adjustments): FloatArray {
+        val w = a.fogWarmth.coerceIn(-1f, 1f)
+        return floatArrayOf(0.82f + 0.08f * w, 0.84f + 0.02f * w, 0.86f - 0.12f * w)
+    }
+
+    /**
+     * The added light as the shader's uRelight: where it is (0..1 of the output), its strength,
+     * and its reach in units of the output long edge.
+     */
+    fun relightUniform(a: Adjustments): FloatArray = floatArrayOf(
+        a.relightX.coerceIn(0f, 1f),
+        a.relightY.coerceIn(0f, 1f),
+        a.relight.coerceIn(0f, 1f),
+        RELIGHT_REACH_MIN + (RELIGHT_REACH_MAX - RELIGHT_REACH_MIN) * a.relightSize.coerceIn(0f, 1f),
+    )
+
+    const val RELIGHT_REACH_MIN = 0.06f
+    const val RELIGHT_REACH_MAX = 0.6f
+
+    /** Linear gains of the added light for its warmth, with the luminance of white light. */
+    fun relightColor(a: Adjustments): FloatArray {
+        val w = a.relightWarmth.coerceIn(-1f, 1f).toDouble()
+        val r = 1.0 + 0.45 * w
+        val g = 1.0 + 0.05 * w
+        val b = 1.0 - 0.55 * w
+        val lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
+        return floatArrayOf((r / lum).toFloat(), (g / lum).toFloat(), (b / lum).toFloat())
+    }
+
+    /** Taps the light rays gather per pixel; must match RAY_TAPS in the color shader. */
+    const val RAY_TAPS = 40
+
+    /**
+     * Long edge of the small copy of the whole photo the light rays gather from in an export,
+     * where each tile only holds its own part of the photo: rays are soft, so this is plenty.
+     */
+    const val OVERVIEW_LONG_EDGE = 1024
 
     /**
      * Brightness window, in display-referred luminance, over which a pixel starts to glow:

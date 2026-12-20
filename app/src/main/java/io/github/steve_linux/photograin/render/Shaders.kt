@@ -188,6 +188,33 @@ uniform sampler2D uBlur;
 uniform sampler2D uGlowTex;
 uniform float uGlow;
 uniform bool uGlowEncoded;
+// The halation: the strong lights blurred as for the glow (encoded the same way), and its strength.
+uniform sampler2D uHalTex;
+uniform float uHalation;
+// Motion and zoom blur: the motion streak (in units of the long edge, y down) and the zoom's
+// center (0..1 of the output) with its streak per unit of distance from it.
+uniform bool uStreakOn;
+uniform vec2 uMotion;
+uniform vec3 uZoom;
+// Light rays: where the light is (xy, 0..1 of the output), how much of the way to it each pixel
+// gathers from (z) and their strength (w). They gather from uRaysTex, mipmapped and of
+// uRaysTexSize pixels: the whole photo when uRaysOverview, else the geometry texture (uGeo).
+uniform bool uRaysOn;
+uniform vec4 uRays;
+uniform sampler2D uRaysTex;
+uniform bool uRaysOverview;
+uniform vec2 uRaysTexSize;
+// The depth of the photo over the source (0 farthest .. 1 nearest), read through uPosToSrc,
+// when the fog or the added light needs it and it is known.
+uniform bool uDepthOn;
+uniform mediump sampler2D uDepth;
+// Fog: strength (x) and the farness (0 nearest .. 1 farthest) where it starts (y); its color.
+uniform vec2 uFog;
+uniform vec3 uFogColor;
+// Added light: where it is (xy, 0..1 of the output), its strength (z) and reach (w, in long
+// edges); its color as linear gains.
+uniform vec4 uRelight;
+uniform vec3 uRelightColor;
 uniform vec2 uGeoTexel;
 // Maps vCoord to the position in the whole output image (0..1): xy + vCoord * zw.
 uniform vec4 uImgMap;
@@ -734,6 +761,87 @@ vec3 lensBlur(vec3 s, float radius) {
     return toSrgb(acc / total);
 }
 
+const int STREAK_TAPS = 32;
+
+// Motion and zoom blur of the pixel [s] at [pos]: the photo averaged in linear light along a
+// streak centered on the pixel, the same everywhere for the motion and pointing away from the
+// zoom's center, growing with the distance from it. The taps start at a different offset for
+// each pixel, so no stepping shows, and are read from the mip level that fills the gaps.
+vec3 streakBlur(vec3 s, vec2 pos) {
+    vec2 streak = uMotion + (pos - uZoom.xy) * uAspect * uZoom.z;
+    vec2 px = streak * uLongEdgePx;
+    float len = length(px);
+    if (len < 1.0) return s;
+    vec2 lo = -uImgMap.xy / uImgMap.zw;
+    vec2 hi = (vec2(1.0) - uImgMap.xy) / uImgMap.zw;
+    float lod = max(0.0, log2(len / float(STREAK_TAPS)));
+    float jitter = hash(gl_FragCoord.xy + 3.7);
+    vec3 acc = vec3(0.0);
+    float total = 0.0;
+    for (int k = 0; k < STREAK_TAPS; k++) {
+        float t = (float(k) + jitter) / float(STREAK_TAPS) - 0.5;
+        vec2 uv = vCoord + px * t * uGeoTexel;
+        // Past the photo's edge there is nothing to gather.
+        if (any(lessThan(uv, lo)) || any(greaterThan(uv, hi))) continue;
+        vec4 tx = textureLod(uGeo, uv, lod);
+        if (tx.a <= 0.001) continue;
+        acc += toLinear(tx.rgb) * tx.a;
+        total += tx.a;
+    }
+    return total > 0.0 ? toSrgb(acc / total) : s;
+}
+
+const int RAY_TAPS = 40;
+
+// Light rays reaching the pixel at [pos], in linear light before any adjustment: the bright
+// parts of the photo on the way from the pixel towards the light, nearer ones weighing more, so
+// each bright gap (sky through leaves, a window) casts a beam away from the light and darker
+// things in between cast shadows in it. The rays fade with the distance from the light.
+vec3 lightRays(vec2 pos) {
+    vec2 toLight = (uRays.xy - pos) * uRays.z;
+    // Spacing between taps in texels of the texture gathered from, for the mip level that fills it.
+    vec2 scale = uRaysOverview ? vec2(1.0) : 1.0 / uImgMap.zw;
+    vec2 spacing = abs(toLight * scale) * uRaysTexSize / float(RAY_TAPS);
+    float lod = max(0.0, log2(max(max(spacing.x, spacing.y), 1.0)));
+    float jitter = hash(gl_FragCoord.xy + 11.3);
+    vec3 acc = vec3(0.0);
+    for (int k = 0; k < RAY_TAPS; k++) {
+        float t = (float(k) + jitter) / float(RAY_TAPS);
+        vec2 p = pos + toLight * t;
+        vec2 uv = uRaysOverview ? p : (p - uImgMap.xy) / uImgMap.zw;
+        if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) continue;
+        vec4 tx = textureLod(uRaysTex, uv, lod);
+        vec3 lin = toLinear(tx.rgb) * tx.a;
+        float near = 1.0 - t;
+        float w = smoothstep(0.25, 0.75, dot(lin, LUMA)) * near * near;
+        acc += lin * w;
+    }
+    float dist = length((uRays.xy - pos) * uAspect);
+    return acc * (6.0 / float(RAY_TAPS)) / (1.0 + 6.0 * dist * dist);
+}
+
+// Depth of the photo (0 farthest .. 1 nearest) at the output position [pos].
+float depthAt(vec2 pos) {
+    vec3 hp = uPosToSrc * vec3(pos, 1.0);
+    vec2 source = hp.xy / hp.z;
+    if (uLensOn) source = lensPoint(clamp(source, 0.0, 1.0));
+    return textureLod(uDepth, clamp(source, 0.0, 1.0), 0.0).r;
+}
+
+// How much depth counts against distance across the photo when the added light falls off: the
+// depth model says what is nearer, not by how much, so this is a guess that looks natural.
+const float RELIGHT_DEPTH_SCALE = 0.7;
+
+// The added light reaching the pixel at [pos] of depth [d]: a lamp set at the depth of what is
+// where it is put, falling off with the distance in the photo and in depth, so it lights the
+// subject it is put on and not the background far behind it.
+float relightFalloff(vec2 pos, float d) {
+    float lightDepth = depthAt(uRelight.xy);
+    vec3 toLight = vec3((uRelight.xy - pos) * uAspect, (lightDepth - d) * RELIGHT_DEPTH_SCALE);
+    float r = uRelight.w;
+    return exp(-dot(toLight, toLight) / (r * r));
+}
+
 // Unsharp mask on encoded RGB. The masking slider rejects weak luminance gradients.
 vec3 sharpen(vec3 source, float amount) {
     vec2 radius = uGeoTexel * uSharpnessRadius;
@@ -969,6 +1077,34 @@ vec3 process(vec3 s, vec2 pos) {
         c += g * (1.0 - clamp(c, 0.0, 1.0));
     }
 
+    if (uHalation > 0.0) {
+        // Film's halation: light from the strong lights, scattered back by the film base into
+        // the red layer, so the halo around them is red-orange whatever their color. Screened
+        // on like the glow, it shows around the lights, not in them, which are white already.
+        vec3 h = texture(uHalTex, vCoord).rgb;
+        if (uGlowEncoded) h = toLinear(h);
+        if (uRawWbOn) h = max(uRawWb * h, 0.0);
+        float e = dot(h * wb * gain, LUMA);
+        vec3 halo = clamp(e * vec3(1.0, 0.24, 0.06) * (3.0 * uHalation), 0.0, 1.0);
+        c += halo * (1.0 - clamp(c, 0.0, 1.0));
+    }
+
+    if (uRaysOn) {
+        // Brightened by the same exposure and white balance as the photo, and screened on.
+        vec3 r = lightRays(pos);
+        if (uRawWbOn) r = max(uRawWb * r, 0.0);
+        r = clamp(r * wb * gain * (2.5 * uRays.w), 0.0, 1.0);
+        c += r * (1.0 - clamp(c, 0.0, 1.0));
+    }
+
+    float depth = uDepthOn ? depthAt(pos) : 0.0;
+    if (uDepthOn && uRelight.z > 0.0) {
+        // Light falling on the surfaces: it multiplies what is there, so blacks stay black and
+        // lit things brighten in the light's color.
+        float lit = relightFalloff(pos, depth) * uRelight.z * 3.0;
+        c *= vec3(1.0) + lit * uRelightColor;
+    }
+
     // Shadows and highlights driven by local (blurred) luminance to limit halos.
     float localL = toSrgb(vec3(dot(bl, LUMA))).x;
     float wS = 1.0 - smoothstep(0.0, 0.6, localL);
@@ -983,6 +1119,13 @@ vec3 process(vec3 s, vec2 pos) {
         v = (v - haze) / max(1.0 - haze, 0.05);
     } else if (dehaze < 0.0) {
         v = mix(v, vec3(0.85), -dehaze * 0.5);
+    }
+
+    if (uDepthOn && uFog.x > 0.0) {
+        // A veil that thickens with the distance: nothing before its start, then more and more.
+        float far = 1.0 - depth;
+        float veil = smoothstep(uFog.y - 0.2, 1.0, far) * uFog.x * 0.9;
+        v = mix(v, uFogColor, veil);
     }
 
     float bp = -(uBlacks + lc.y) * 0.15;
@@ -1108,6 +1251,16 @@ void main() {
         float radius = lensRadius(pos, src.rgb);
         gDefocus = clamp(radius - 0.5, 0.0, 1.0);
         if (radius > 0.5) base = lensBlur(src.rgb, radius);
+    }
+    if (uStreakOn && !original && src.a > 0.0) {
+        // A streak gathers from the photo as it is, so where a mask's lens blur also works the
+        // streak takes its place. Detail filters fade out over it, as over a lens blur.
+        vec2 streak = (uMotion + (pos - uZoom.xy) * uAspect * uZoom.z) * uLongEdgePx;
+        float len = length(streak);
+        if (len >= 1.0) {
+            base = streakBlur(src.rgb, pos);
+            gDefocus = max(gDefocus, clamp(len / 4.0 - 0.25, 0.0, 1.0));
+        }
     }
     vec3 rgb = original ? src.rgb : process(base, pos);
     // How much of the photo the cutout keeps; the original side of the comparison keeps it all.
