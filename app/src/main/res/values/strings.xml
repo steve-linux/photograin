@@ -63,6 +63,18 @@
     <string name="param_glow">Glow</string>
     <string name="param_glow_size">Glow size</string>
     <string name="param_glow_threshold">Glow threshold</string>
+    <string name="param_halation">Halation</string>
+    <string name="param_halation_size">Halation size</string>
+    <string name="mode_blur">Blur</string>
+    <string name="param_motion_blur">Motion blur</string>
+    <string name="param_motion_angle">Direction</string>
+    <string name="param_zoom_blur">Zoom blur</string>
+    <string name="param_zoom_x">Zoom center, across</string>
+    <string name="param_zoom_y">Zoom center, down</string>
+    <string name="param_light_rays">Light rays</string>
+    <string name="param_light_rays_length">Ray length</string>
+    <string name="param_light_rays_x">Light position, across</string>
+    <string name="param_light_rays_y">Light position, down</string>
 
     <string name="straighten">Straighten</string>
     <string name="rotate">Rotate 90°</string>
@@ -544,6 +556,17 @@
     <string name="help_param_glow">Adds a soft halo of light around the bright parts of the photo, like a diffusion filter.</string>
     <string name="help_param_glow_size">Sets how far the glow spreads: low is a tight halo around the lights, high a wide, dreamy bloom.</string>
     <string name="help_param_glow_threshold">Sets which tones glow: low lets the whole photo shine softly, high keeps the glow to the brightest lights.</string>
+    <string name="help_param_halation">Adds the red-orange halo that film leaves around strong lights, such as street lamps, windows or the sun through leaves.</string>
+    <string name="help_param_halation_size">Sets how far the halation spreads: low is a thin red rim around the lights, high a wider halo.</string>
+    <string name="help_param_motion_blur">Streaks the whole photo in one direction, as if the camera moved during the shot.</string>
+    <string name="help_param_motion_angle">The direction of the streaks: 0° is horizontal, 90° vertical.</string>
+    <string name="help_param_zoom_blur">Streaks the photo out from a center, as when zooming the lens during the shot: the center stays sharp and the blur grows towards the edges.</string>
+    <string name="help_param_zoom_x">Where the zoom blur starts, from the left edge (0) to the right edge (100).</string>
+    <string name="help_param_zoom_y">Where the zoom blur starts, from the top edge (0) to the bottom edge (100).</string>
+    <string name="help_param_light_rays">Adds beams of light that fall from a light through the bright gaps of the photo, as sunbeams through trees, clouds or a window. Darker things in the way cast shadows in them.</string>
+    <string name="help_param_light_rays_length">Sets how far the rays reach from the light.</string>
+    <string name="help_param_light_rays_x">Where the light is, from the left edge (0) to the right edge (100). Put it on the sun or on the brightest part of the sky.</string>
+    <string name="help_param_light_rays_y">Where the light is, from the top edge (0) to the bottom edge (100).</string>
     <string name="help_param_moire">Removes the rainbow stripes and rings that fine patterns, such as fabrics, screens or roof tiles, can leave in a photo. In a mask it works only there; below 0 it spares that area.</string>
     <string name="help_frame_width">How thick the border around the photo is.</string>
     <string name="help_text_size">How big the selected text is.</string>

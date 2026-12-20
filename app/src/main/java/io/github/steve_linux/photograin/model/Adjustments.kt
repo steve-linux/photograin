@@ -83,6 +83,37 @@ data class Adjustments(
     val glowSize: Float = 0.5f,
     /** From which brightness the photo glows (0..1): 0 every tone, 1 only the near-white ones. */
     val glowThreshold: Float = 0.6f,
+    /**
+     * Strength of the halation (0..1): the red-orange halo that film leaves around strong lights,
+     * as light passes the emulsion, bounces off the film base and exposes the red layer again.
+     */
+    val halation: Float = 0f,
+    /** How far the halation spreads (0..1), from a thin rim to a wide halo. */
+    val halationSize: Float = 0.4f,
+    /** Strength of the motion blur (0..1): the whole photo streaked along [motionAngle]. */
+    val motionBlur: Float = 0f,
+    /** Direction of the motion blur in degrees, 0 horizontal to 180, counterclockwise. */
+    val motionAngle: Float = 0f,
+    /**
+     * Strength of the zoom blur (0..1): streaks out from ([zoomX], [zoomY]), as when zooming the
+     * lens during the exposure. The center stays sharp and the blur grows towards the edges.
+     */
+    val zoomBlur: Float = 0f,
+    /** Center of the zoom blur across the photo as shown (0 left .. 1 right). */
+    val zoomX: Float = 0.5f,
+    /** Center of the zoom blur down the photo as shown (0 top .. 1 bottom). */
+    val zoomY: Float = 0.5f,
+    /**
+     * Strength of the light rays (0..1): beams of light from ([lightRaysX], [lightRaysY]) through
+     * the bright parts of the photo, broken by what is darker, as sunbeams through trees or mist.
+     */
+    val lightRays: Float = 0f,
+    /** How far the rays reach from where the light is (0..1). */
+    val lightRaysLength: Float = 0.5f,
+    /** Where the light comes from, across the photo as shown (0 left .. 1 right). */
+    val lightRaysX: Float = 0.5f,
+    /** Where the light comes from, down the photo as shown (0 top .. 1 bottom). */
+    val lightRaysY: Float = 0.2f,
 )
 
 /** An imported .cube LUT applied after the other color adjustments, blended by [amount]. */
@@ -155,6 +186,20 @@ object Params {
         ParamSpec("glowSize", ToolGroup.EFFECTS, 0f, 1f, { it.glowSize }, { a, v -> a.copy(glowSize = v) }),
         ParamSpec("glowThreshold", ToolGroup.EFFECTS, 0f, 1f,
             { it.glowThreshold }, { a, v -> a.copy(glowThreshold = v) }),
+        ParamSpec("halation", ToolGroup.EFFECTS, 0f, 1f, { it.halation }, { a, v -> a.copy(halation = v) }),
+        ParamSpec("halationSize", ToolGroup.EFFECTS, 0f, 1f,
+            { it.halationSize }, { a, v -> a.copy(halationSize = v) }),
+        ParamSpec("motionBlur", ToolGroup.EFFECTS, 0f, 1f, { it.motionBlur }, { a, v -> a.copy(motionBlur = v) }),
+        ParamSpec("motionAngle", ToolGroup.EFFECTS, 0f, 180f,
+            { it.motionAngle }, { a, v -> a.copy(motionAngle = v) }, displayScale = 1f),
+        ParamSpec("zoomBlur", ToolGroup.EFFECTS, 0f, 1f, { it.zoomBlur }, { a, v -> a.copy(zoomBlur = v) }),
+        ParamSpec("zoomX", ToolGroup.EFFECTS, 0f, 1f, { it.zoomX }, { a, v -> a.copy(zoomX = v) }),
+        ParamSpec("zoomY", ToolGroup.EFFECTS, 0f, 1f, { it.zoomY }, { a, v -> a.copy(zoomY = v) }),
+        ParamSpec("lightRays", ToolGroup.EFFECTS, 0f, 1f, { it.lightRays }, { a, v -> a.copy(lightRays = v) }),
+        ParamSpec("lightRaysLength", ToolGroup.EFFECTS, 0f, 1f,
+            { it.lightRaysLength }, { a, v -> a.copy(lightRaysLength = v) }),
+        ParamSpec("lightRaysX", ToolGroup.EFFECTS, 0f, 1f, { it.lightRaysX }, { a, v -> a.copy(lightRaysX = v) }),
+        ParamSpec("lightRaysY", ToolGroup.EFFECTS, 0f, 1f, { it.lightRaysY }, { a, v -> a.copy(lightRaysY = v) }),
         ParamSpec("grain", ToolGroup.EFFECTS, 0f, 1f, { it.grain }, { a, v -> a.copy(grain = v) }),
         ParamSpec("grainSize", ToolGroup.EFFECTS, 0f, 1f, { it.grainSize }, { a, v -> a.copy(grainSize = v) }),
         ParamSpec("grainRoughness", ToolGroup.EFFECTS, 0f, 1f,

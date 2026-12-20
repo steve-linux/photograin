@@ -533,6 +533,9 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                         4 -> Params.all.filter { it.id.startsWith("vignette") }.map { it.id }.toSet()
                         5 -> setOf("grain", "grainSize", "grainRoughness")
                         6 -> setOf("glow", "glowSize", "glowThreshold")
+                        7 -> setOf("halation", "halationSize")
+                        8 -> setOf("motionBlur", "motionAngle", "zoomBlur", "zoomX", "zoomY")
+                        9 -> setOf("lightRays", "lightRaysLength", "lightRaysX", "lightRaysY")
                         else -> setOf("texture", "clarity", "dehaze")
                     },
                     adjustments = state.edit.adjustments,

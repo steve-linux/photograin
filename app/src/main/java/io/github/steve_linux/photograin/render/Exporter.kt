@@ -213,6 +213,12 @@ object Exporter {
                     return true
                 }
                 while (tile > 256 && !fitsTexture(tile)) tile /= 2
+                // The light rays gather from the whole photo, which no tile holds.
+                val overviewTexture = if (ShaderParams.lightRays(edit.adjustments) != null) {
+                    renderOverview(pipeline, source, outToSource, out, lens)
+                } else {
+                    0
+                }
 
                 val cols = ceil(out.width / tile.toDouble()).toInt()
                 val rows = ceil(out.height / tile.toDouble()).toInt()
@@ -261,6 +267,7 @@ object Exporter {
                         cubicSize = textureSize.takeIf { cubic },
                         lens = lens,
                         glow = ShaderParams.glow(edit.adjustments),
+                        halation = ShaderParams.halation(edit.adjustments),
                         sourceRect = if (lens == null) Pipeline.UNIT_RECT else floatArrayOf(
                             region.left.toFloat() / source.width, region.top.toFloat() / source.height,
                             (coveredW / source.width).toFloat(), (coveredH / source.height).toFloat(),
@@ -333,6 +340,10 @@ object Exporter {
                     onProgress((row * cols + col + 1f) / (rows * cols))
                 }
                 GlUtil.deleteTexture(sourceTexture)
+                if (overviewTexture != 0) {
+                    pipeline.clearOverview()
+                    GlUtil.deleteTexture(overviewTexture)
+                }
                 target.release()
                 gainTarget.release()
                 gainTiles.values.forEach(Bitmap::recycle)
@@ -357,6 +368,32 @@ object Exporter {
      * bitmap. Float reads are always allowed from a float buffer; half floats only when the
      * driver says so, which saves the conversion.
      */
+    /**
+     * Renders the small copy of the whole photo that the light rays gather from (see
+     * [Pipeline.renderOverview]), from a quick decode of [source] at a fraction of its size, and
+     * returns the texture it was drawn from, to delete once the export is done.
+     */
+    private fun renderOverview(pipeline: Pipeline, source: RegionSource, outToSource: Homography, out: PxSize, lens: LensMapping?): Int {
+        val plain = source.plain
+        var sample = 1
+        while (max(plain.width, plain.height) / (sample * 2) >= ShaderParams.OVERVIEW_LONG_EDGE) sample *= 2
+        val bitmap = plain.decode(Rect(0, 0, plain.width, plain.height), sample)
+        val texture = try {
+            GlUtil.uploadBitmap(bitmap)
+        } finally {
+            bitmap.recycle()
+        }
+        val k = min(1.0, ShaderParams.OVERVIEW_LONG_EDGE / out.longEdge.toDouble())
+        val ow = max(1, (out.width * k).roundToInt())
+        val oh = max(1, (out.height * k).roundToInt())
+        // Overview pixel -> output pixel -> normalized source: the same area whatever the plain source's size.
+        val toUv = Affine.scale(out.width.toDouble() / ow, out.height.toDouble() / oh)
+            .then(outToSource)
+            .then(Affine.scale(1.0 / source.width, 1.0 / source.height))
+        pipeline.renderOverview(texture, toUv, ow, oh, lens)
+        return texture
+    }
+
     private fun readHalfFloat(w: Int, h: Int, out: ByteBuffer, floats: ByteBuffer) {
         val q = IntArray(2)
         GLES30.glGetIntegerv(GLES30.GL_IMPLEMENTATION_COLOR_READ_FORMAT, q, 0)

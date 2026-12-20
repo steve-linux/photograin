@@ -170,11 +170,12 @@ class PreviewRenderer : GLSurfaceView.Renderer {
         if (original != null) drawOriginal(p, frame, original, clip, splitX)
 
         val glow = ShaderParams.glow(frame.adjustments)
-        val key = listOf(bitmap, frame.base, frame.geometry, frame.lens, frame.placement, glow)
+        val halation = ShaderParams.halation(frame.adjustments)
+        val key = listOf(bitmap, frame.base, frame.geometry, frame.lens, frame.placement, glow, halation)
         if (key != intermediateKey) {
             val toUv = mapper.outputToSource()
                 .then(Affine.scale(1.0 / bitmap.width, 1.0 / bitmap.height))
-            p.renderIntermediate(sourceTexture, toUv, 0f, 0f, out.width, out.height, out.longEdge, lens = frame.lens, glow = glow)
+            p.renderIntermediate(sourceTexture, toUv, 0f, 0f, out.width, out.height, out.longEdge, lens = frame.lens, glow = glow, halation = halation)
             intermediateKey = key
         }
 

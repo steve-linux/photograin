@@ -49,6 +49,7 @@ private class PipelineShaderProgram(
             p.renderIntermediate(
                 inputTexId, Homography(a = 1.0 / width, e = 1.0 / height), 0f, 0f, width, height, max(width, height),
                 glow = ShaderParams.glow(adjustments),
+                halation = ShaderParams.halation(adjustments),
             )
             GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, framebuffer[0])
             GLES30.glViewport(0, 0, width, height)

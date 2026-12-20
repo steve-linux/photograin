@@ -81,6 +81,7 @@ class AiUpscaleSource(
 ) : RegionSource {
     override val width = max(1, (base.width * factor).roundToInt())
     override val height = max(1, (base.height * factor).roundToInt())
+    override val plain get() = base.plain
     override val profile get() = base.profile
     override val rawColor get() = base.rawColor
 

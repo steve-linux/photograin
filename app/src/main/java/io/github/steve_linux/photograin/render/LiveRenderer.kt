@@ -159,6 +159,7 @@ internal class LiveRenderer(
         p.renderIntermediate(
             target.texture, Homography(a = 1.0 / w, e = 1.0 / h), 0f, 0f, w, h, max(w, h),
             glow = ShaderParams.glow(adjustments),
+            halation = ShaderParams.halation(adjustments),
         )
 
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
