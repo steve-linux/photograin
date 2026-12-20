@@ -31,6 +31,8 @@ import io.github.steve_linux.photograin.ui.editor.EditorScreen
 import io.github.steve_linux.photograin.ui.editor.EditorViewModel
 import io.github.steve_linux.photograin.ui.editor.QuickAction
 import io.github.steve_linux.photograin.ui.guide.GuideScreen
+import io.github.steve_linux.photograin.ui.focus.FocusScreen
+import io.github.steve_linux.photograin.ui.focus.FocusViewModel
 import io.github.steve_linux.photograin.ui.hdr.HdrScreen
 import io.github.steve_linux.photograin.ui.hdr.HdrViewModel
 import io.github.steve_linux.photograin.ui.home.HomeScreen
@@ -49,6 +51,7 @@ class MainActivity : ComponentActivity() {
     private val editor: EditorViewModel by viewModels()
     private val batch: BatchViewModel by viewModels()
     private val hdr: HdrViewModel by viewModels()
+    private val focus: FocusViewModel by viewModels()
     private val panorama: PanoramaViewModel by viewModels()
     private val video: VideoViewModel by viewModels()
 
@@ -77,6 +80,7 @@ class MainActivity : ComponentActivity() {
                 val state by editor.state.collectAsStateWithLifecycle()
                 val batchState by batch.state.collectAsStateWithLifecycle()
                 val hdrState by hdr.state.collectAsStateWithLifecycle()
+                val focusState by focus.state.collectAsStateWithLifecycle()
                 val panoState by panorama.state.collectAsStateWithLifecycle()
                 val videoState by video.state.collectAsStateWithLifecycle()
                 var showCamera by rememberSaveable { mutableStateOf(false) }
@@ -97,6 +101,9 @@ class MainActivity : ComponentActivity() {
                 }
                 val hdrPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
                     if (uris.isNotEmpty()) hdr.start(uris)
+                }
+                val focusPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+                    if (uris.isNotEmpty()) focus.start(uris)
                 }
                 val panoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
                     if (uris.isNotEmpty()) panorama.start(uris)
@@ -148,6 +155,19 @@ class MainActivity : ComponentActivity() {
                             editor.open(uri)
                         },
                     )
+                } else if (focusState.uris.isNotEmpty()) {
+                    FocusScreen(
+                        focus,
+                        onClose = {
+                            focus.clear()
+                            recents = prefs.recents()
+                        },
+                        onMerged = { uri ->
+                            focus.clear()
+                            recents = prefs.recents()
+                            editor.open(uri)
+                        },
+                    )
                 } else if (panoState.uris.isNotEmpty()) {
                     PanoramaScreen(
                         panorama,
@@ -191,6 +211,7 @@ class MainActivity : ComponentActivity() {
                         },
                         onBatch = { multiPicker.launch(OPEN_TYPES) },
                         onHdr = { hdrPicker.launch(OPEN_TYPES) },
+                        onFocus = { focusPicker.launch(OPEN_TYPES) },
                         onPanorama = { panoPicker.launch(OPEN_TYPES) },
                         onCamera = { showCamera = true },
                         onVideo = { videoPicker.launch(arrayOf("video/*")) },

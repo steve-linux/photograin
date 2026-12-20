@@ -759,6 +759,13 @@
     <string name="hdr_failed">Could not merge the photos</string>
     <string name="guide_hdr_title">Merge HDR</string>
     <string name="guide_hdr_body">For scenes too contrasty for one shot, such as a window from inside or a sunset, take the same photo darker and brighter (exposure bracketing, often called AEB or HDR in the camera), then tap {icon} on the home screen and pick the shots. Photograin lines them up, keeps the best exposed part of each and opens the result in the editor. JPEG and RAW shots both work.</string>
+    <string name="home_focus">Merge focus stack</string>
+    <string name="focus_title">Focus stack (%1$d)</string>
+    <string name="focus_hint">Shots of the same scene focused at different distances, near to far, become one photo sharp from front to back. For macro and landscapes; a tripod gives the cleanest result. Shots are merged in the order of their file names.</string>
+    <string name="focus_align_body">Lines the shots up if the camera moved, and corrects the slight zoom that refocusing causes. The edges they do not share are cropped.</string>
+    <string name="focus_stack">Merge</string>
+    <string name="focus_running">Lining up and merging…</string>
+    <string name="focus_failed">Could not merge the photos. They may not be shots of the same scene.</string>
     <string name="home_panorama">Merge panorama</string>
     <string name="pano_title">Panorama (%1$d)</string>
     <string name="pano_hint">Shots taken by turning on the spot, each overlapping the next by about a third, become one wide photo. One row or several, up to a full circle.</string>

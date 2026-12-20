@@ -745,6 +745,13 @@
     <string name="hdr_failed">Impossibile unire le foto</string>
     <string name="guide_hdr_title">Unione HDR</string>
     <string name="guide_hdr_body">Per scene troppo contrastate per un solo scatto, come una finestra vista da dentro o un tramonto, fai la stessa foto più scura e più chiara (bracketing dell\'esposizione, spesso AEB o HDR nella fotocamera), poi tocca {icon} nella schermata iniziale e scegli gli scatti. Photograin li allinea, tiene la parte meglio esposta di ciascuno e apre il risultato nell\'editor. Vanno bene sia JPEG sia RAW.</string>
+    <string name="home_focus">Unisci messa a fuoco</string>
+    <string name="focus_title">Focus stacking (%1$d)</string>
+    <string name="focus_hint">Scatti della stessa scena messi a fuoco a distanze diverse, da vicino a lontano, diventano una sola foto nitida dal primo piano allo sfondo. Per macro e paesaggi; con il treppiede il risultato è più pulito. Gli scatti vengono uniti nell\'ordine dei nomi dei file.</string>
+    <string name="focus_align_body">Allinea gli scatti se la fotocamera si è mossa e corregge il leggero zoom dovuto alla messa a fuoco. I bordi non comuni vengono ritagliati.</string>
+    <string name="focus_stack">Unisci</string>
+    <string name="focus_running">Allineamento e unione…</string>
+    <string name="focus_failed">Impossibile unire le foto. Forse non sono scatti della stessa scena.</string>
     <string name="home_panorama">Unisci panorama</string>
     <string name="pano_title">Panorama (%1$d)</string>
     <string name="pano_hint">Gli scatti fatti ruotando sul posto, ciascuno sovrapposto al successivo per circa un terzo, diventano una sola foto ampia. Una fila o più, fino al giro completo.</string>

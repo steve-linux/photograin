@@ -35,14 +35,14 @@ if(ANDROID)
     target_link_options(photograin_raw PRIVATE "-Wl,-z,max-page-size=16384")
 endif()
 
-# HDR merge of bracketed exposures: own code only, so it builds in seconds.
-add_library(hdr_core STATIC hdr_merge.cpp)
-target_compile_options(hdr_core PRIVATE -Wall -O3)
+# HDR merge of bracketed exposures and focus stacking: own code only, so they build in seconds.
+add_library(hdr_core STATIC hdr_merge.cpp focus_stack.cpp)
+target_compile_options(hdr_core PRIVATE -Wall -O3 -fexceptions)
 
 if(ANDROID)
-    add_library(photograin_hdr SHARED hdr_jni.cpp)
+    add_library(photograin_hdr SHARED hdr_jni.cpp focus_jni.cpp)
     target_link_libraries(photograin_hdr PRIVATE hdr_core jnigraphics log)
-    target_compile_options(photograin_hdr PRIVATE -Wall)
+    target_compile_options(photograin_hdr PRIVATE -Wall -fexceptions)
     target_link_options(photograin_hdr PRIVATE "-Wl,-z,max-page-size=16384")
 endif()
 
