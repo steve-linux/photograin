@@ -1153,7 +1153,10 @@ void main() {
         // A transparent background shows as a checkerboard on screen.
         vec2 cell = floor(gl_FragCoord.xy / 12.0);
         vec3 bg = keep < 1.0 ? mix(vec3(0.42), vec3(0.58), mod(cell.x + cell.y, 2.0)) : uBg;
-        oColor = vec4(mix(uBg, mix(bg, rgb, keep), src.a), 1.0);
+        // A cutout fills the whole frame: where a moved subject left no photo (alpha 0) its new
+        // background shows, not the screen behind, just as in the export.
+        float cover = uCutout >= 0 && !original ? 1.0 : src.a;
+        oColor = vec4(mix(uBg, mix(bg, rgb, keep), cover), 1.0);
     } else {
         // Premultiplied, as Android bitmaps hold their pixels.
         oColor = vec4(rgb * keep, keep);

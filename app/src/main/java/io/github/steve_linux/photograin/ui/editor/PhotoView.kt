@@ -166,6 +166,8 @@ internal fun PhotoView(
         val frame = PreviewFrame(
             // Holding the photo shows it untouched, spots included.
             bitmap = if (state.showOriginal) image.preview else state.retouchedPreview ?: state.basePreview ?: image.preview,
+            // The left side of a comparison likewise: as shot, before removals and a moved subject.
+            original = image.preview,
             base = image.base,
             geometry = displayGeometry,
             adjustments = state.edit.adjustments,
@@ -185,7 +187,8 @@ internal fun PhotoView(
             removeFringes = state.edit.removeChromaticAberration,
             defringe = state.edit.defringe,
             backdrop = state.backdrop,
-            placement = placement,
+            // The original stays where it was shot, even when the subject was moved.
+            placement = if (state.showOriginal) Placement() else placement,
             showPointColor = if (state.tool == ToolGroup.COLOR && state.showPointRange && !state.showOriginal) {
                 state.activePointColor ?: -1
             } else {

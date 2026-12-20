@@ -52,6 +52,40 @@ data class Placement(
         )
     }
 
+    /**
+     * The nearest placement that still covers the whole frame of [width] x [height] with a layer
+     * of [layerWidth] x [layerHeight] (frame pixels, unmoved and centred): scaled up as far as
+     * the turn needs, then moved back only as far as the edges need. For the picture behind a
+     * cutout, which must leave no empty corner however it is dragged or turned.
+     */
+    fun coveringFrame(width: Double, height: Double, layerWidth: Double, layerHeight: Double): Placement {
+        if (width <= 0 || height <= 0 || layerWidth <= 0 || layerHeight <= 0) return this
+        val r = rotation * PI / 180
+        val cs = cos(r)
+        val sn = sin(r)
+        val hw = width / 2
+        val hh = height / 2
+        // Half the frame's extent along the layer's axes, before scaling.
+        val ex = hw * abs(cs) + hh * abs(sn)
+        val ey = hw * abs(sn) + hh * abs(cs)
+        val s = maxOf(scale.toDouble(), ex / (layerWidth / 2), ey / (layerHeight / 2))
+        // The shift in layer units (undoing the turn and the scale), kept within what the edges allow.
+        val tx = x * width
+        val ty = y * height
+        val roomX = maxOf(0.0, layerWidth / 2 - ex / s)
+        val roomY = maxOf(0.0, layerHeight / 2 - ey / s)
+        val ux = ((cs * tx + sn * ty) / s).coerceIn(-roomX, roomX)
+        val uy = ((-sn * tx + cs * ty) / s).coerceIn(-roomY, roomY)
+        val covered = Placement(
+            x = ((cs * ux - sn * uy) * s / width).toFloat(),
+            y = ((sn * ux + cs * uy) * s / height).toFloat(),
+            scale = s.toFloat(),
+            rotation = rotation,
+        )
+        // Leave a placement that already covers untouched, so rounding never nudges it.
+        return if (abs(covered.x - x) < 1e-5f && abs(covered.y - y) < 1e-5f && abs(covered.scale - scale) < 1e-5f) this else covered
+    }
+
     companion object {
         const val MIN_SCALE = 0.2f
         const val MAX_SCALE = 5f

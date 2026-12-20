@@ -25,6 +25,7 @@ import io.github.steve_linux.photograin.model.GeometryMapper
 import io.github.steve_linux.photograin.model.Placement
 import io.github.steve_linux.photograin.model.Subjects
 import java.nio.ByteBuffer
+import kotlin.math.roundToInt
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 
@@ -61,6 +62,12 @@ data class PreviewFrame(
     val backdrop: Bitmap? = null,
     /** Where the cut-out subject was moved in the frame. */
     val placement: Placement = Placement(),
+    /**
+     * The photo as shot, for the original side of a comparison ([compareSplit] between 0 and 1)
+     * when [bitmap] holds removals or the subject was moved: that side is then drawn from it,
+     * unmoved. Null draws both sides from [bitmap].
+     */
+    val original: Bitmap? = null,
     /** White balance data of a RAW photo; see [Pipeline.renderColor]. */
     val rawColor: RawColor? = null,
     /** The table of an imported profile, once loaded. */
@@ -84,6 +91,8 @@ class PreviewRenderer : GLSurfaceView.Renderer {
     private var pipeline: Pipeline? = null
     private var sourceTexture = 0
     private var uploadedBitmap: Bitmap? = null
+    private var originalTexture = 0
+    private var uploadedOriginal: Bitmap? = null
     private var intermediateKey: Any? = null
     private var surfaceWidth = 1
     private var surfaceHeight = 1
@@ -104,6 +113,8 @@ class PreviewRenderer : GLSurfaceView.Renderer {
         pipeline = Pipeline()
         sourceTexture = 0
         uploadedBitmap = null
+        originalTexture = 0
+        uploadedOriginal = null
         intermediateKey = null
         histogramTarget = null
         histogramKey = null
@@ -142,6 +153,22 @@ class PreviewRenderer : GLSurfaceView.Renderer {
 
         val mapper = GeometryMapper(bitmap.width, bitmap.height, frame.base, frame.geometry, frame.placement)
         val out = mapper.outputSize
+        val r = frame.imageRect
+        val clip = floatArrayOf(
+            r.left / surfaceWidth * 2f - 1f,
+            1f - r.top / surfaceHeight * 2f,
+            r.right / surfaceWidth * 2f - 1f,
+            1f - r.bottom / surfaceHeight * 2f,
+        )
+        // A comparison whose edited side holds removals or a moved subject: the original side is
+        // drawn on its own, from the photo as shot and unmoved, left of the divider.
+        val original = frame.original?.takeIf {
+            frame.compareSplit > 0f && frame.compareSplit < 1f && !it.isRecycled &&
+                (it !== bitmap || !frame.placement.isIdentity)
+        }
+        val splitX = (r.left + frame.compareSplit * r.width()).roundToInt().coerceIn(0, surfaceWidth)
+        if (original != null) drawOriginal(p, frame, original, clip, splitX)
+
         val glow = ShaderParams.glow(frame.adjustments)
         val key = listOf(bitmap, frame.base, frame.geometry, frame.lens, frame.placement, glow)
         if (key != intermediateKey) {
@@ -153,41 +180,36 @@ class PreviewRenderer : GLSurfaceView.Renderer {
 
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
         GLES30.glViewport(0, 0, surfaceWidth, surfaceHeight)
-        val r = frame.imageRect
-        val clip = floatArrayOf(
-            r.left / surfaceWidth * 2f - 1f,
-            1f - r.top / surfaceHeight * 2f,
-            r.right / surfaceWidth * 2f - 1f,
-            1f - r.bottom / surfaceHeight * 2f,
-        )
-        fun color(gainMap: Boolean) = p.renderColor(
-            adjustments = frame.adjustments,
-            lut = frame.lut,
-            clipRect = clip,
-            geoUvRect = Pipeline.UNIT_RECT,
-            imageMap = Pipeline.UNIT_RECT,
-            outputWidth = out.width,
-            outputHeight = out.height,
-            compareSplit = frame.compareSplit,
-            composite = true,
-            working = frame.profile,
-            background = frame.background,
-            masks = frame.masks,
-            posToSource = mapper.normalizedOutputToSource(),
-            sourceWidth = bitmap.width,
-            sourceHeight = bitmap.height,
-            subjects = frame.subjects,
-            lens = frame.lens,
-            showMask = frame.showMask,
-            showClipping = frame.showClipping,
-            showPointColor = frame.showPointColor,
-            removeFringes = frame.removeFringes,
-            defringe = frame.defringe,
-            backdrop = frame.backdrop,
-            rawColor = frame.rawColor,
-            profileLut = frame.profileLut,
-            gainMap = gainMap,
-        )
+        fun color(gainMap: Boolean) = scissored(if (original != null) splitX else null) {
+            p.renderColor(
+                adjustments = frame.adjustments,
+                lut = frame.lut,
+                clipRect = clip,
+                geoUvRect = Pipeline.UNIT_RECT,
+                imageMap = Pipeline.UNIT_RECT,
+                outputWidth = out.width,
+                outputHeight = out.height,
+                compareSplit = if (original != null) -1f else frame.compareSplit,
+                composite = true,
+                working = frame.profile,
+                background = frame.background,
+                masks = frame.masks,
+                posToSource = mapper.normalizedOutputToSource(),
+                sourceWidth = bitmap.width,
+                sourceHeight = bitmap.height,
+                subjects = frame.subjects,
+                lens = frame.lens,
+                showMask = frame.showMask,
+                showClipping = frame.showClipping,
+                showPointColor = frame.showPointColor,
+                removeFringes = frame.removeFringes,
+                defringe = frame.defringe,
+                backdrop = frame.backdrop,
+                rawColor = frame.rawColor,
+                profileLut = frame.profileLut,
+                gainMap = gainMap,
+            )
+        }
         color(gainMap = false)
         val capture = frame.hdrCapture
         if (capture != null && capture.id != capturedHdr && UltraHdr.supported) {
@@ -203,6 +225,68 @@ class PreviewRenderer : GLSurfaceView.Renderer {
             sampleHistogram(p, frame, bitmap, mapper, out.width, out.height)
         } finally {
             GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        }
+    }
+
+    /**
+     * Draws the original side of a comparison, left of [splitX] (surface pixels), from [original]
+     * with the frame's geometry but no moved subject. It leaves the intermediate holding the
+     * original, so the edited side must render its own again.
+     */
+    private fun drawOriginal(p: Pipeline, frame: PreviewFrame, original: Bitmap, clip: FloatArray, splitX: Int) {
+        // The same photo with only the subject moved needs no second upload.
+        val texture = if (original === uploadedBitmap) {
+            sourceTexture
+        } else {
+            if (uploadedOriginal !== original) {
+                originalTexture = GlUtil.uploadBitmap(original, originalTexture)
+                uploadedOriginal = original
+            }
+            originalTexture
+        }
+        val mapper = GeometryMapper(original.width, original.height, frame.base, frame.geometry)
+        val out = mapper.outputSize
+        val toUv = mapper.outputToSource().then(Affine.scale(1.0 / original.width, 1.0 / original.height))
+        // The original side shows no adjustment, so it needs no glow.
+        p.renderIntermediate(texture, toUv, 0f, 0f, out.width, out.height, out.longEdge, lens = frame.lens)
+        intermediateKey = null
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        GLES30.glViewport(0, 0, surfaceWidth, surfaceHeight)
+        GLES30.glEnable(GLES30.GL_SCISSOR_TEST)
+        GLES30.glScissor(0, 0, splitX, surfaceHeight)
+        try {
+            p.renderColor(
+                adjustments = frame.adjustments,
+                lut = frame.lut,
+                clipRect = clip,
+                geoUvRect = Pipeline.UNIT_RECT,
+                imageMap = Pipeline.UNIT_RECT,
+                outputWidth = out.width,
+                outputHeight = out.height,
+                compareSplit = 2f,
+                composite = true,
+                working = frame.profile,
+                background = frame.background,
+                sourceWidth = original.width,
+                sourceHeight = original.height,
+                lens = frame.lens,
+                rawColor = frame.rawColor,
+                profileLut = frame.profileLut,
+            )
+        } finally {
+            GLES30.glDisable(GLES30.GL_SCISSOR_TEST)
+        }
+    }
+
+    /** Runs [draw] only right of [fromX] (surface pixels), or everywhere when it is null. */
+    private inline fun scissored(fromX: Int?, draw: () -> Unit) {
+        if (fromX == null) return draw()
+        GLES30.glEnable(GLES30.GL_SCISSOR_TEST)
+        GLES30.glScissor(fromX, 0, surfaceWidth - fromX, surfaceHeight)
+        try {
+            draw()
+        } finally {
+            GLES30.glDisable(GLES30.GL_SCISSOR_TEST)
         }
     }
 
