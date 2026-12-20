@@ -97,16 +97,22 @@ object PhotoLocations {
         file(context.applicationContext).delete()
     }
 
+    /**
+     * Where [exif] says the photo was taken, or null. Zeros count as missing: some cameras write
+     * them without a fix, and Android hands them out in place of a position the app may not read.
+     */
+    fun position(exif: ExifInterface): LatLon? = exif.latLong?.let { (lat, lon) -> LatLon(lat, lon) }
+        ?.takeIf { !(it.lat == 0.0 && it.lon == 0.0) && it.lat in -90.0..90.0 && it.lon in -180.0..180.0 }
+
     private fun read(context: Context, uri: Uri, taken: Long): Entry {
         val exif = openExif(context, uri) ?: return Entry(null, taken)
-        val position = exif.latLong?.let { (lat, lon) -> LatLon(lat, lon) }
-            // Some cameras write zeros when they had no fix.
-            ?.takeIf { !(it.lat == 0.0 && it.lon == 0.0) && it.lat in -90.0..90.0 && it.lon in -180.0..180.0 }
+        val position = position(exif)
         val date = if (taken > 0) taken else exifDate(exif)
         return Entry(position, date)
     }
 
-    private fun openExif(context: Context, uri: Uri): ExifInterface? {
+    /** The EXIF of [uri], from the original with its GPS data when the system gives it. */
+    fun openExif(context: Context, uri: Uri): ExifInterface? {
         val resolver = context.contentResolver
         // The original, with its GPS data, is only given for a MediaStore address.
         val original: Uri? = if (Build.VERSION.SDK_INT >= 29) {

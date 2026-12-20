@@ -178,11 +178,18 @@ object ExportWriter {
     }
 
     private fun copyMetadata(context: Context, original: Uri, file: File, options: ExportOptions, iptc: IptcInfo) {
-        val source = runCatching { context.contentResolver.openInputStream(original)?.use { ExifInterface(it) } }.getOrNull()
+        val keepsLocation = MetadataGroup.LOCATION in options.keptGroups
+        // The position is only in the original, which the system gives with the media location permission.
+        val source = if (keepsLocation) {
+            PhotoLocations.openExif(context, original)
+        } else {
+            runCatching { context.contentResolver.openInputStream(original)?.use { ExifInterface(it) } }.getOrNull()
+        }
         val target = ExifInterface(file)
         if (source != null) {
-            val tags = options.keptGroups.flatMap { it.tags }
-            for (tag in tags) source.getAttribute(tag)?.let { target.setAttribute(tag, it) }
+            // Without a real position (no fix, or hidden by the system as zeros) no GPS block is written.
+            val groups = options.keptGroups.filter { it != MetadataGroup.LOCATION || PhotoLocations.position(source) != null }
+            for (tag in groups.flatMap { it.tags }) source.getAttribute(tag)?.let { target.setAttribute(tag, it) }
         }
         // What the user typed for this export wins over the camera's own author fields.
         if (iptc.creator.isNotBlank()) target.setAttribute(ExifInterface.TAG_ARTIST, iptc.creator)
