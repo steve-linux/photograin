@@ -17,6 +17,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.CenterFocusStrong
 import androidx.compose.material.icons.outlined.Collections
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Smartphone
@@ -129,6 +130,7 @@ import io.github.steve_linux.photograin.model.Album
 import io.github.steve_linux.photograin.ui.catalog.rememberContentTerms
 import io.github.steve_linux.photograin.model.PhotoLibraryQuery
 import io.github.steve_linux.photograin.model.EditState
+import io.github.steve_linux.photograin.data.FocusStacker
 import io.github.steve_linux.photograin.data.HdrMerger
 import io.github.steve_linux.photograin.data.PanoramaStitcher
 import io.github.steve_linux.photograin.data.ImageLoader
@@ -157,6 +159,7 @@ fun HomeScreen(
     onQuickAction: (QuickAction) -> Unit,
     onBatch: () -> Unit,
     onHdr: () -> Unit,
+    onFocus: () -> Unit,
     onPanorama: () -> Unit,
     onCamera: () -> Unit,
     onVideo: () -> Unit,
@@ -229,6 +232,13 @@ fun HomeScreen(
                                         text = { Text(stringResource(R.string.home_hdr)) },
                                         leadingIcon = { Icon(Icons.Outlined.HdrStrong, contentDescription = null) },
                                         onClick = { menu = false; onHdr() },
+                                    )
+                                }
+                                if (FocusStacker.available) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.home_focus)) },
+                                        leadingIcon = { Icon(Icons.Outlined.CenterFocusStrong, contentDescription = null) },
+                                        onClick = { menu = false; onFocus() },
                                     )
                                 }
                                 if (PanoramaStitcher.available) {
