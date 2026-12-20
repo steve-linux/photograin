@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import io.github.steve_linux.photograin.data.Backdrops
 import io.github.steve_linux.photograin.data.ExportDestination
 import io.github.steve_linux.photograin.data.Metadata
+import io.github.steve_linux.photograin.model.AiDisclosure
 import io.github.steve_linux.photograin.model.NameFields
 import io.github.steve_linux.photograin.data.ExportOptions
 import io.github.steve_linux.photograin.data.ExportWriter
@@ -167,6 +168,8 @@ class BatchViewModel(app: Application) : AndroidViewModel(app) {
         val lut = edit.adjustments.look.lutId?.let { library.loadLut(it) }
         val profileLut = library.profileLut(edit.adjustments.profile)
         val original = RegionSource.open(app, uri)
+        // Declared in the file when generative AI substantially changed the photo (EU AI Act).
+        val aiSource = AiDisclosure.sourceType(edit, original.width, original.height)
         // Each photo has its own subject: a recipe with a subject mask finds it again here.
         val subjects = try {
             SubjectSegmenter.forEdit(app, original, base, edit)
@@ -208,7 +211,7 @@ class BatchViewModel(app: Application) : AndroidViewModel(app) {
                 ExportDestination.create(app, current, name, options.format)
             }) ?: throw IOException("Cannot create $name")
             try {
-                ExportWriter.write(app, bitmap, uri, target, options)
+                ExportWriter.write(app, bitmap, uri, target, options, aiSource = aiSource)
                 ExportDestination.finish(app, target)
             } catch (e: Exception) {
                 ExportDestination.discard(app, target)

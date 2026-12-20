@@ -17,6 +17,7 @@ import io.github.steve_linux.photograin.data.AiModels
 import io.github.steve_linux.photograin.data.Backdrops
 import io.github.steve_linux.photograin.data.ExportDestination
 import io.github.steve_linux.photograin.data.Metadata
+import io.github.steve_linux.photograin.model.AiDisclosure
 import io.github.steve_linux.photograin.model.NameFields
 import io.github.steve_linux.photograin.data.ExportOptions
 import io.github.steve_linux.photograin.data.ExportWriter
@@ -2729,6 +2730,8 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                 val app = getApplication<Application>()
                 try {
                     val original = RegionSource.open(app, image.uri)
+                    // Declared in the file when generative AI substantially changed the photo (EU AI Act).
+                    val aiSource = AiDisclosure.sourceType(edit, original.width, original.height)
                     // The subject found on the preview, so the export cuts out what the screen showed.
                     val subjects = try {
                         previewSubjects(edit, image.preview) ?: SubjectSegmenter.forEdit(app, original, image.base, edit)
@@ -2752,7 +2755,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                     } finally {
                         backdrop?.recycle()
                     }
-                    ExportWriter.write(app, bitmap, image.uri, destination, options)
+                    ExportWriter.write(app, bitmap, image.uri, destination, options, aiSource = aiSource)
                     bitmap.recycle()
                     if (created) ExportDestination.finish(app, destination)
                     done

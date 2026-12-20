@@ -13,16 +13,20 @@ import java.util.zip.CRC32
 object IptcWriter {
     private const val XMP_JPEG_HEADER = "http://ns.adobe.com/xap/1.0/\u0000"
     private const val PHOTOSHOP_HEADER = "Photoshop 3.0\u0000"
+    private const val MPF_HEADER = "MPF\u0000"
+    private const val GAIN_MAP_NAMESPACE = "http://ns.adobe.com/hdr-gain-map/1.0/"
+    private const val IPTC_EXT_NAMESPACE = "http://iptc.org/std/Iptc4xmpExt/2008-02-29/"
 
     /** Largest XMP packet a single JPEG segment holds. */
     private const val MAX_JPEG_XMP = 65502 - 29
 
     /**
      * An XMP packet with the non-empty fields of [info] and the photo's rating and color label
-     * ([marks]); null when there is nothing to write.
+     * ([marks]), and the IPTC digital source type ([aiSource], see AiDisclosure) when generative
+     * AI made part of it; null when there is nothing to write.
      */
-    fun xmp(info: IptcInfo, marks: XmpRating? = null): String? {
-        if (info.isEmpty && marks == null) return null
+    fun xmp(info: IptcInfo, marks: XmpRating? = null, aiSource: String? = null): String? {
+        if (info.isEmpty && marks == null && aiSource == null) return null
         val sb = StringBuilder()
         sb.append("<?xpacket begin=\"\uFEFF\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n")
         sb.append("<x:xmpmeta xmlns:x=\"adobe:ns:meta/\" x:xmptk=\"Photograin\">\n")
@@ -32,6 +36,10 @@ object IptcWriter {
         sb.append("    xmlns:photoshop=\"http://ns.adobe.com/photoshop/1.0/\"\n")
         sb.append("    xmlns:xmpRights=\"http://ns.adobe.com/xap/1.0/rights/\"")
         if (marks != null) sb.append("\n    xmlns:xmp=\"").append(XmpRating.NAMESPACE).append('"').append(marks.attributes("    "))
+        if (aiSource != null) {
+            sb.append("\n    xmlns:Iptc4xmpExt=\"").append(IPTC_EXT_NAMESPACE).append('"')
+            sb.append("\n    Iptc4xmpExt:DigitalSourceType=\"").append(escape(aiSource)).append('"')
+        }
         if (info.copyright.isNotBlank()) sb.append("\n    xmpRights:Marked=\"True\"")
         if (info.title.isNotBlank()) sb.append("\n    photoshop:Headline=\"").append(escape(info.title)).append('"')
         sb.append(">\n")
@@ -98,39 +106,85 @@ object IptcWriter {
         return out.toByteArray()
     }
 
-    /** [jpeg] with XMP and IPTC-IIM segments for [info] after its leading APP segments. */
-    fun intoJpeg(jpeg: ByteArray, info: IptcInfo, marks: XmpRating? = null): ByteArray {
-        val xmp = xmp(info, marks)?.toByteArray(Charsets.UTF_8)?.takeIf { it.size <= MAX_JPEG_XMP }
+    /**
+     * [jpeg] with XMP and IPTC-IIM segments for [info] after its leading APP segments.
+     *
+     * An Ultra HDR file already has an XMP packet that announces its gain map: ours goes into
+     * that packet as a second description instead of replacing it. The new segments also go in
+     * before the MPF segment, whose offset to the gain map counts from that segment onwards, so
+     * the gain map is still found.
+     */
+    fun intoJpeg(jpeg: ByteArray, info: IptcInfo, marks: XmpRating? = null, aiSource: String? = null): ByteArray {
+        val ours = xmp(info, marks, aiSource)
         val iim = iim(info)
-        if (xmp == null && iim == null) return jpeg
+        if (ours == null && iim == null) return jpeg
         require(jpeg.size >= 4 && jpeg[0] == 0xFF.toByte() && jpeg[1] == 0xD8.toByte()) { "Not a JPEG" }
-        val out = ByteArrayOutputStream(jpeg.size + 4096)
-        out.write(jpeg, 0, 2)
+        // The leading APP0..APP15 segments (JFIF, EXIF, ICC, MPF) as (start, end).
+        val kept = ArrayList<IntArray>()
+        var old: String? = null
+        var mpf = -1
         var i = 2
-        // Keep APP0..APP15 segments (JFIF, EXIF, ICC) first; drop any XMP or IPTC already there.
         while (i + 4 <= jpeg.size && jpeg[i] == 0xFF.toByte()) {
             val marker = jpeg[i + 1].toInt() and 0xFF
             if (marker !in 0xE0..0xEF) break
             val length = ((jpeg[i + 2].toInt() and 0xFF) shl 8) or (jpeg[i + 3].toInt() and 0xFF)
             val end = i + 2 + length
             if (end > jpeg.size) break
-            val replaced = (marker == 0xE1 && startsWith(jpeg, i + 4, XMP_JPEG_HEADER)) ||
-                (marker == 0xED && startsWith(jpeg, i + 4, PHOTOSHOP_HEADER))
-            if (!replaced) out.write(jpeg, i, end - i)
+            val isXmp = marker == 0xE1 && startsWith(jpeg, i + 4, XMP_JPEG_HEADER)
+            when {
+                isXmp -> if (old == null) {
+                    val at = i + 4 + XMP_JPEG_HEADER.length
+                    old = String(jpeg, at, end - at, Charsets.UTF_8)
+                }
+                marker == 0xED && startsWith(jpeg, i + 4, PHOTOSHOP_HEADER) -> Unit
+                else -> {
+                    if (marker == 0xE2 && mpf < 0 && startsWith(jpeg, i + 4, MPF_HEADER)) mpf = kept.size
+                    kept += intArrayOf(i, end)
+                }
+            }
             i = end
         }
+        // An old packet is kept only when it describes a gain map; other ones are replaced.
+        val gainMap = old?.takeIf { it.contains(GAIN_MAP_NAMESPACE) }
+        val packet = when {
+            gainMap == null -> ours
+            ours == null -> gainMap
+            else -> merged(gainMap, ours) ?: gainMap
+        }
+        val xmp = packet?.toByteArray(Charsets.UTF_8)?.takeIf { it.size <= MAX_JPEG_XMP }
+        val out = ByteArrayOutputStream(jpeg.size + 4096)
+        out.write(jpeg, 0, 2)
+        val insertAt = if (mpf >= 0) mpf else kept.size
+        for ((k, seg) in kept.withIndex()) {
+            if (k == insertAt) writeNew(out, xmp, iim)
+            out.write(jpeg, seg[0], seg[1] - seg[0])
+        }
+        if (insertAt == kept.size) writeNew(out, xmp, iim)
+        out.write(jpeg, i, jpeg.size - i)
+        return out.toByteArray()
+    }
+
+    private fun writeNew(out: ByteArrayOutputStream, xmp: ByteArray?, iim: ByteArray?) {
         if (xmp != null) segment(out, 0xE1, XMP_JPEG_HEADER.toByteArray(Charsets.ISO_8859_1) + xmp)
         if (iim != null) {
             val body = PHOTOSHOP_HEADER.toByteArray(Charsets.ISO_8859_1) + photoshopResources(iim)
             if (body.size + 2 <= 0xFFFF) segment(out, 0xED, body)
         }
-        out.write(jpeg, i, jpeg.size - i)
-        return out.toByteArray()
+    }
+
+    /** [into] with the rdf:Description of [from] added next to its own; null if either has none. */
+    internal fun merged(into: String, from: String): String? {
+        val start = from.indexOf("<rdf:Description")
+        val end = from.indexOf("</rdf:Description>")
+        val close = into.lastIndexOf("</rdf:RDF>")
+        if (start < 0 || end < start || close < 0) return null
+        val description = from.substring(start, end + "</rdf:Description>".length)
+        return into.substring(0, close) + description + "\n " + into.substring(close)
     }
 
     /** [png] with an iTXt chunk holding the XMP packet for [info], before its image data. */
-    fun intoPng(png: ByteArray, info: IptcInfo, marks: XmpRating? = null): ByteArray {
-        val xmp = xmp(info, marks) ?: return png
+    fun intoPng(png: ByteArray, info: IptcInfo, marks: XmpRating? = null, aiSource: String? = null): ByteArray {
+        val xmp = xmp(info, marks, aiSource) ?: return png
         val data = ByteArrayOutputStream().apply {
             write("XML:com.adobe.xmp".toByteArray(Charsets.ISO_8859_1))
             // Null separator, uncompressed, compression method, empty language and translated keyword.
@@ -160,8 +214,8 @@ object IptcWriter {
      * [webp] with an "XMP " chunk for [info]. Only the extended (VP8X) layout can carry metadata;
      * ExifInterface writes that layout whenever it stores EXIF, so a plain file is left unchanged.
      */
-    fun intoWebp(webp: ByteArray, info: IptcInfo, marks: XmpRating? = null): ByteArray {
-        val xmp = xmp(info, marks)?.toByteArray(Charsets.UTF_8) ?: return webp
+    fun intoWebp(webp: ByteArray, info: IptcInfo, marks: XmpRating? = null, aiSource: String? = null): ByteArray {
+        val xmp = xmp(info, marks, aiSource)?.toByteArray(Charsets.UTF_8) ?: return webp
         if (webp.size < 30 || String(webp, 0, 4, Charsets.ISO_8859_1) != "RIFF" ||
             String(webp, 8, 4, Charsets.ISO_8859_1) != "WEBP" || String(webp, 12, 4, Charsets.ISO_8859_1) != "VP8X"
         ) {

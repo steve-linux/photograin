@@ -92,20 +92,41 @@ data class ExportOptions(
 
 /** Encodes a rendered bitmap, carries over useful metadata and writes it to a user-chosen document. */
 object ExportWriter {
-    fun write(context: Context, bitmap: Bitmap, original: Uri, destination: Uri, options: ExportOptions, now: Date = Date()) {
+    /**
+     * [aiSource] is the IPTC digital source type when generative AI substantially changed the
+     * photo (see AiDisclosure): it is written as XMP whatever the metadata settings, as the EU
+     * AI Act asks. AVIF and JPEG XL carry no XMP here, so they go without it.
+     */
+    fun write(
+        context: Context,
+        bitmap: Bitmap,
+        original: Uri,
+        destination: Uri,
+        options: ExportOptions,
+        now: Date = Date(),
+        aiSource: String? = null,
+    ) {
         val iptc = options.iptc.expanded(now)
         // Sharpening and the signature are drawn into the bitmap itself (into a copy if it is immutable).
         val finished = ExportFinishing.apply(bitmap, options, iptc, now)
         try {
-            encode(context, finished, original, destination, options, iptc)
+            encode(context, finished, original, destination, options, iptc, aiSource)
         } finally {
             if (finished !== bitmap) finished.recycle()
         }
     }
 
-    private fun encode(context: Context, bitmap: Bitmap, original: Uri, destination: Uri, options: ExportOptions, iptc: IptcInfo) {
+    private fun encode(
+        context: Context,
+        bitmap: Bitmap,
+        original: Uri,
+        destination: Uri,
+        options: ExportOptions,
+        iptc: IptcInfo,
+        aiSource: String?,
+    ) {
         if (options.format == ExportFormat.TIFF) {
-            writeTiff(context, bitmap, original, destination, options, iptc)
+            writeTiff(context, bitmap, original, destination, options, iptc, aiSource)
             return
         }
         if (options.format == ExportFormat.AVIF || options.format == ExportFormat.JXL) {
@@ -130,12 +151,12 @@ object ExportWriter {
             runCatching { copyMetadata(context, original, tmp, options, iptc) }
             val marks = runCatching { ratingMarks(context, original, options) }.getOrNull()
             // XMP and IPTC-IIM go in after ExifInterface, which would not keep them.
-            val tagged = if (iptc.isEmpty && marks == null) null else runCatching {
+            val tagged = if (iptc.isEmpty && marks == null && aiSource == null) null else runCatching {
                 val bytes = tmp.readBytes()
                 when (options.format) {
-                    ExportFormat.JPEG -> IptcWriter.intoJpeg(bytes, iptc, marks)
-                    ExportFormat.PNG -> IptcWriter.intoPng(bytes, iptc, marks)
-                    ExportFormat.WEBP -> IptcWriter.intoWebp(bytes, iptc, marks)
+                    ExportFormat.JPEG -> IptcWriter.intoJpeg(bytes, iptc, marks, aiSource)
+                    ExportFormat.PNG -> IptcWriter.intoPng(bytes, iptc, marks, aiSource)
+                    ExportFormat.WEBP -> IptcWriter.intoWebp(bytes, iptc, marks, aiSource)
                     else -> bytes
                 }
             }.getOrNull()
@@ -185,10 +206,18 @@ object ExportWriter {
      * Writes [bitmap] as a 16-bit TIFF. A half-float bitmap keeps the precision of the render;
      * an 8-bit one (no half-float rendering on this GPU) is widened.
      */
-    private fun writeTiff(context: Context, bitmap: Bitmap, original: Uri, destination: Uri, options: ExportOptions, iptc: IptcInfo) {
+    private fun writeTiff(
+        context: Context,
+        bitmap: Bitmap,
+        original: Uri,
+        destination: Uri,
+        options: ExportOptions,
+        iptc: IptcInfo,
+        aiSource: String?,
+    ) {
         val exif = runCatching { exifPayload(context, original, options, iptc) }.getOrNull()
         val marks = runCatching { ratingMarks(context, original, options) }.getOrNull()
-        val xmp = IptcWriter.xmp(iptc, marks)?.toByteArray(Charsets.UTF_8)
+        val xmp = IptcWriter.xmp(iptc, marks, aiSource)?.toByteArray(Charsets.UTF_8)
         val iim = IptcWriter.iim(iptc)
         val icc = bitmap.colorSpace?.let(::iccProfile)
         val w = bitmap.width
