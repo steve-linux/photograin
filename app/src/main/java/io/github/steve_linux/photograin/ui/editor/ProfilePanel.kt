@@ -1,15 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.steve_linux.photograin.ui.editor
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.FileOpen
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,8 +32,8 @@ import kotlin.math.roundToInt
 import io.github.steve_linux.photograin.ui.components.horizontalScrollWithHint
 
 /**
- * Lightroom's profile browser in short: basic and creative profiles, the imported .cube
- * tables (imported from the Looks tab), and the amount of the chosen one.
+ * Lightroom's profile browser in short: basic and creative profiles, the imported tables
+ * (.cube, or DNG camera profiles .dcp baked into one), and the amount of the chosen one.
  */
 @Composable
 fun ProfilePanel(
@@ -34,9 +42,13 @@ fun ProfilePanel(
     lutLoaded: Boolean,
     onSelect: (String) -> Unit,
     onSelectLut: (LutEntry) -> Unit,
+    onImport: (Uri) -> Unit,
     onAmount: (Float) -> Unit,
     onAmountFinished: () -> Unit,
 ) {
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let(onImport)
+    }
     Column(
         Modifier
             .fillMaxWidth()
@@ -56,17 +68,20 @@ fun ProfilePanel(
                 }
             }
         }
-        if (luts.isNotEmpty()) {
-            GroupTitle(R.string.profile_imported)
-            ChipRow {
-                for (entry in luts) {
-                    FilterChip(
-                        selected = profile.lutId == entry.id,
-                        onClick = { onSelectLut(entry) },
-                        label = { Text(entry.name) },
-                    )
-                }
+        GroupTitle(R.string.profile_imported)
+        ChipRow {
+            for (entry in luts) {
+                FilterChip(
+                    selected = profile.lutId == entry.id,
+                    onClick = { onSelectLut(entry) },
+                    label = { Text(entry.name) },
+                )
             }
+            AssistChip(
+                onClick = { picker.launch(arrayOf("*/*")) },
+                label = { Text(stringResource(R.string.profile_import)) },
+                leadingIcon = { Icon(Icons.Outlined.FileOpen, null, Modifier.size(18.dp)) },
+            )
         }
         if (profile.lutId != null && !lutLoaded) {
             Text(
