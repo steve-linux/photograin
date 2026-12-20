@@ -195,4 +195,38 @@ class IptcWriterTest {
         ((b[i + 2].toInt() and 0xFF) shl 8) or (b[i + 3].toInt() and 0xFF)
     private fun le32At(b: ByteArray, i: Int) = (b[i].toInt() and 0xFF) or ((b[i + 1].toInt() and 0xFF) shl 8) or
         ((b[i + 2].toInt() and 0xFF) shl 16) or ((b[i + 3].toInt() and 0xFF) shl 24)
+
+    private val aiType = "http://cv.iptc.org/newscodes/digitalsourcetype/compositeWithTrainedAlgorithmicMedia"
+
+    @Test
+    fun aiSourceIsWrittenEvenWithoutOtherMetadata() {
+        val xmp = IptcWriter.xmp(IptcInfo(), aiSource = aiType)!!
+        assertTrue(xmp.contains("xmlns:Iptc4xmpExt=\"http://iptc.org/std/Iptc4xmpExt/2008-02-29/\""))
+        assertTrue(xmp.contains("Iptc4xmpExt:DigitalSourceType=\"$aiType\""))
+        assertTrue(!IptcWriter.xmp(info)!!.contains("DigitalSourceType"))
+        // A JPEG with nothing else to say still gets the XMP segment, and no IPTC-IIM.
+        val segs = segments(IptcWriter.intoJpeg(fakeJpeg(), IptcInfo(), aiSource = aiType))
+        assertEquals(listOf(0xE0, 0xE1, 0xE1, 0xDB), segs.map { it.first })
+        assertTrue(String(segs[2].second, Charsets.UTF_8).contains(aiType))
+    }
+
+    @Test
+    fun ultraHdrKeepsItsGainMapPacketAndMpfOffset() {
+        val hdr = "http://ns.adobe.com/xap/1.0/\u0000<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF xmlns:rdf=\"" +
+            "http://www.w3.org/1999/02/22-rdf-syntax-ns#\"><rdf:Description rdf:about=\"\" " +
+            "xmlns:hdrgm=\"http://ns.adobe.com/hdr-gain-map/1.0/\" hdrgm:Version=\"1.0\"/></rdf:RDF></x:xmpmeta>"
+        val mpf = "MPF\u0000MM\u0000*".toByteArray(Charsets.ISO_8859_1)
+        val jpeg = fakeJpeg(segment(0xE1, hdr.toByteArray(Charsets.UTF_8)), segment(0xE2, mpf))
+        val out = IptcWriter.intoJpeg(jpeg, info, aiSource = aiType)
+        val segs = segments(out)
+        // New segments go before MPF, so the bytes from MPF to the end of the file stay the same.
+        assertEquals(listOf(0xE0, 0xE1, 0xE1, 0xED, 0xE2, 0xDB), segs.map { it.first })
+        val packet = String(segs[2].second, Charsets.UTF_8)
+        assertTrue(packet.contains("hdrgm:Version=\"1.0\""))
+        assertTrue(packet.contains(aiType) && packet.contains("Tramonto a Cefalù"))
+        assertArrayEquals(jpeg.copyOfRange(indexOf(jpeg, mpf) - 4, jpeg.size), out.copyOfRange(indexOf(out, mpf) - 4, out.size))
+    }
+
+    private fun indexOf(b: ByteArray, part: ByteArray): Int =
+        (0..b.size - part.size).first { i -> part.indices.all { b[i + it] == part[it] } }
 }

@@ -547,7 +547,7 @@ a { color: #1557c0; }
 <h2>Occhi rossi</h2>
 <p>Tocca ogni pupilla rossa: il cerchio si adatta al rosso e lo scurisce. Se resta del rosso sul bordo, allarga il cerchio.</p>
 <h2>Rimuovi (IA)</h2>
-<p>Per oggetti più grandi (persone, cavi, scritte, cartelli) scegli <b>Rimuovi</b> e dipingici sopra: il modello MI-GAN ricostruisce lo sfondo sul telefono. Altre pennellate vicine allargano la stessa rimozione; dipingendo lontano ne crei una nuova. Le pennellate restano nella ricetta e vengono ricalcolate a piena risoluzione all'esportazione.</p>
+<p>Per oggetti più grandi (persone, cavi, scritte, cartelli) scegli <b>Rimuovi</b> e dipingici sopra: il modello MI-GAN ricostruisce lo sfondo sul telefono. Altre pennellate vicine allargano la stessa rimozione; dipingendo lontano ne crei una nuova. Le pennellate restano nella ricetta e vengono ricalcolate a piena risoluzione all'esportazione. Se le rimozioni coprono una parte ampia della foto, il file esportato lo dichiara (capitolo 16).</p>
 <figure><img src="img/cancella-oggetto.jpg" alt=""><figcaption>Rimuovi: la pennellata rossa sull'oggetto da togliere</figcaption></figure>
 <h2>Rimozione distrazioni automatica</h2>
 <ul>
@@ -614,6 +614,8 @@ a { color: #1557c0; }
 <p>Se hai modificato in HDR, il JPEG include una gain map: sugli schermi normali appare come la versione SDR, su quelli HDR più luminoso. Richiede Android 14 e i profili sRGB o Display P3.</p>
 <h2>Dati di scatto (EXIF) e privacy</h2>
 <p>Con <b>Mantieni i dati di scatto</b> scegli quali informazioni restano nel file: data, fotocamera, impostazioni, autore, posizione. La <b>posizione GPS è esclusa</b> per impostazione predefinita.</p>
+<h2>Contenuti creati con l'IA</h2>
+<p>Quando la rimozione oggetti (capitolo 14) ricostruisce almeno il 3% della foto, l'esportazione lo dichiara nel file con il campo IPTC <i>Digital Source Type</i> («composito con contenuto generato da IA»), come chiede l'AI Act europeo. Lo fa anche con i dati di scatto disattivati. Ritocchi piccoli, riduzione rumore, ingrandimento e maschere non lo attivano, perché non inventano parti della foto. I formati AVIF e JPEG XL per ora non portano questa informazione.</p>
 <h2>Preset di esportazione</h2>
 <p>Salvano tutta la configurazione con un nome (pronti: <b>Web 2048</b>, <b>Social 1080</b>, <b>Stampa</b>). Possono includere:</p>
 <ul>
