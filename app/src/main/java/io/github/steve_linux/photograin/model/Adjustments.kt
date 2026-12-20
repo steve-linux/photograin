@@ -114,6 +114,29 @@ data class Adjustments(
     val lightRaysX: Float = 0.5f,
     /** Where the light comes from, down the photo as shown (0 top .. 1 bottom). */
     val lightRaysY: Float = 0.2f,
+    /**
+     * Strength of the fog (0..1): a veil that thickens with the distance from the camera, from
+     * the depth of the photo (see [DepthMap]); without the depth pack it does nothing.
+     */
+    val fog: Float = 0f,
+    /** From how far the fog starts (0..1): 0 veils even what is near, 1 only the farthest things. */
+    val fogDistance: Float = 0.4f,
+    /** Color of the fog (-1..1): cool and bluish below 0, neutral at 0, warm above. */
+    val fogWarmth: Float = 0f,
+    /**
+     * Strength of the added light (0..1): a lamp put into the scene at ([relightX], [relightY]),
+     * at the depth of what is there, lighting most what is near it in space, from the depth of
+     * the photo; without the depth pack it does nothing.
+     */
+    val relight: Float = 0f,
+    /** Where the added light is, across the photo as shown (0 left .. 1 right). */
+    val relightX: Float = 0.5f,
+    /** Where the added light is, down the photo as shown (0 top .. 1 bottom). */
+    val relightY: Float = 0.5f,
+    /** How far the added light reaches (0..1), from a spot to a wide area. */
+    val relightSize: Float = 0.4f,
+    /** Color of the added light (-1..1): cool below 0, neutral at 0, warm like a lamp above. */
+    val relightWarmth: Float = 0.3f,
 )
 
 /** An imported .cube LUT applied after the other color adjustments, blended by [amount]. */
@@ -200,6 +223,15 @@ object Params {
             { it.lightRaysLength }, { a, v -> a.copy(lightRaysLength = v) }),
         ParamSpec("lightRaysX", ToolGroup.EFFECTS, 0f, 1f, { it.lightRaysX }, { a, v -> a.copy(lightRaysX = v) }),
         ParamSpec("lightRaysY", ToolGroup.EFFECTS, 0f, 1f, { it.lightRaysY }, { a, v -> a.copy(lightRaysY = v) }),
+        ParamSpec("fog", ToolGroup.EFFECTS, 0f, 1f, { it.fog }, { a, v -> a.copy(fog = v) }),
+        ParamSpec("fogDistance", ToolGroup.EFFECTS, 0f, 1f, { it.fogDistance }, { a, v -> a.copy(fogDistance = v) }),
+        ParamSpec("fogWarmth", ToolGroup.EFFECTS, -1f, 1f, { it.fogWarmth }, { a, v -> a.copy(fogWarmth = v) }),
+        ParamSpec("relight", ToolGroup.EFFECTS, 0f, 1f, { it.relight }, { a, v -> a.copy(relight = v) }),
+        ParamSpec("relightX", ToolGroup.EFFECTS, 0f, 1f, { it.relightX }, { a, v -> a.copy(relightX = v) }),
+        ParamSpec("relightY", ToolGroup.EFFECTS, 0f, 1f, { it.relightY }, { a, v -> a.copy(relightY = v) }),
+        ParamSpec("relightSize", ToolGroup.EFFECTS, 0f, 1f, { it.relightSize }, { a, v -> a.copy(relightSize = v) }),
+        ParamSpec("relightWarmth", ToolGroup.EFFECTS, -1f, 1f,
+            { it.relightWarmth }, { a, v -> a.copy(relightWarmth = v) }),
         ParamSpec("grain", ToolGroup.EFFECTS, 0f, 1f, { it.grain }, { a, v -> a.copy(grain = v) }),
         ParamSpec("grainSize", ToolGroup.EFFECTS, 0f, 1f, { it.grainSize }, { a, v -> a.copy(grainSize = v) }),
         ParamSpec("grainRoughness", ToolGroup.EFFECTS, 0f, 1f,

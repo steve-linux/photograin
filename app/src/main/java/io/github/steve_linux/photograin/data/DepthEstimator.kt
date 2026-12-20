@@ -10,6 +10,7 @@ import io.github.steve_linux.photograin.model.EditState
 import io.github.steve_linux.photograin.model.MaskType
 import io.github.steve_linux.photograin.model.ModelPack
 import io.github.steve_linux.photograin.model.SubjectMask
+import io.github.steve_linux.photograin.render.ShaderParams
 import java.io.IOException
 
 /**
@@ -31,8 +32,8 @@ object DepthEstimator {
 
     fun isInstalled(context: Context) = ModelPacks.isInstalled(context, ModelPack.DEPTH)
 
-    /** Whether the enabled masks of [edit] need the depth of the photo. */
-    fun needed(edit: EditState): Boolean = edit.masks.filter { it.enabled }
+    /** Whether the enabled masks of [edit], its fog or its added light need the depth of the photo. */
+    fun needed(edit: EditState): Boolean = ShaderParams.usesDepth(edit.adjustments) || edit.masks.filter { it.enabled }
         .any { local -> local.mask.selections().any { it.type == MaskType.DEPTH } }
 
     @Synchronized

@@ -17,7 +17,7 @@ class CreativeEffectsTest {
         assertEquals(0f, ShaderParams.zoomUniform(a)[2], 0f)
         assertEquals(0.0, ShaderParams.streakReachPx(a, 6000), 0.0)
         // Their secondary sliders alone do nothing.
-        val secondary = Adjustments(halationSize = 1f, motionAngle = 45f, zoomX = 0.1f, lightRaysLength = 1f, lightRaysX = 0.9f)
+        val secondary = Adjustments(halationSize = 1f, motionAngle = 45f, zoomX = 0.1f, lightRaysLength = 1f, lightRaysX = 0.9f, fogDistance = 0f, relightX = 0.1f)
         assertNull(ShaderParams.halation(secondary))
         assertNull(ShaderParams.lightRays(secondary))
         assertEquals(0.0, ShaderParams.streakReachPx(secondary, 6000), 0.0)
@@ -28,6 +28,7 @@ class CreativeEffectsTest {
             "halation" to 0f, "halationSize" to 0.4f,
             "motionBlur" to 0f, "motionAngle" to 0f, "zoomBlur" to 0f, "zoomX" to 0.5f, "zoomY" to 0.5f,
             "lightRays" to 0f, "lightRaysLength" to 0.5f, "lightRaysX" to 0.5f, "lightRaysY" to 0.2f,
+            "fog" to 0f, "fogDistance" to 0.4f, "relight" to 0f, "relightX" to 0.5f, "relightY" to 0.5f, "relightSize" to 0.4f,
         )
         for ((id, default) in expected) {
             val spec = Params.all.single { it.id == id }
@@ -36,7 +37,12 @@ class CreativeEffectsTest {
             assertEquals(id, 0f, spec.min, 0f)
             assertEquals(id, if (id == "motionAngle") 180f else 1f, spec.max, 0f)
         }
-        for (a in listOf(Adjustments(halation = 0.3f), Adjustments(motionBlur = 0.3f), Adjustments(zoomBlur = 0.3f), Adjustments(lightRays = 0.3f))) {
+        for (warmth in listOf("fogWarmth" to 0f, "relightWarmth" to 0.3f)) {
+            val spec = Params.all.single { it.id == warmth.first }
+            assertEquals(-1f, spec.min, 0f)
+            assertEquals(warmth.second, spec.default, 0f)
+        }
+        for (a in listOf(Adjustments(halation = 0.3f), Adjustments(motionBlur = 0.3f), Adjustments(zoomBlur = 0.3f), Adjustments(lightRays = 0.3f), Adjustments(fog = 0.3f), Adjustments(relight = 0.3f))) {
             assertEquals(setOf(ToolGroup.EFFECTS), EditedTools.of(EditState(adjustments = a)))
         }
     }
@@ -116,6 +122,8 @@ class CreativeEffectsTest {
             halation = 0.5f, halationSize = 0.7f, motionBlur = 0.2f, motionAngle = 30f,
             zoomBlur = 0.3f, zoomX = 0.4f, zoomY = 0.6f,
             lightRays = 0.6f, lightRaysLength = 0.8f, lightRaysX = 0.3f, lightRaysY = 0.1f,
+            fog = 0.4f, fogDistance = 0.6f, fogWarmth = -0.2f, relight = 0.5f, relightX = 0.2f, relightY = 0.7f,
+            relightSize = 0.3f, relightWarmth = 0.6f,
         )
         val applied = Preset(id = "p", name = "p", adjustments = effects).applyTo(Adjustments())
         assertEquals(effects, applied)
@@ -129,6 +137,48 @@ class CreativeEffectsTest {
         assertEquals(Adjustments(glow = 0.4f), old)
         assertNull(ShaderParams.halation(old))
         assertNull(ShaderParams.lightRays(old))
+    }
+
+    @Test fun fogAndAddedLightNeedTheDepth() {
+        assertFalse(ShaderParams.usesDepth(Adjustments()))
+        assertFalse(ShaderParams.usesDepth(Adjustments(fogDistance = 1f, relightSize = 1f, relightX = 0.1f)))
+        assertTrue(ShaderParams.usesDepth(Adjustments(fog = 0.2f)))
+        assertTrue(ShaderParams.usesDepth(Adjustments(relight = 0.2f)))
+        // The export works the depth out for them, as for a depth mask.
+        assertTrue(io.github.steve_linux.photograin.data.DepthEstimator.needed(EditState(adjustments = Adjustments(fog = 0.5f))))
+        assertFalse(io.github.steve_linux.photograin.data.DepthEstimator.needed(EditState()))
+    }
+
+    @Test fun fogStartsFartherWithItsDistance() {
+        val near = ShaderParams.fogUniform(Adjustments(fog = 1f, fogDistance = 0f))
+        val far = ShaderParams.fogUniform(Adjustments(fog = 1f, fogDistance = 1f))
+        assertEquals(0f, near[1], 0f)
+        assertEquals(ShaderParams.FOG_START_MAX, far[1], 1e-6f)
+        val cool = ShaderParams.fogColor(Adjustments(fogWarmth = -1f))
+        val warm = ShaderParams.fogColor(Adjustments(fogWarmth = 1f))
+        assertTrue(cool[2] > cool[0] && warm[0] > warm[2])
+    }
+
+    @Test fun addedLightKeepsItsBrightnessWhateverItsColor() {
+        for (w in listOf(-1f, 0f, 0.3f, 1f)) {
+            val g = ShaderParams.relightColor(Adjustments(relightWarmth = w))
+            assertEquals(1.0, 0.2126 * g[0] + 0.7152 * g[1] + 0.0722 * g[2], 1e-5)
+        }
+        val warm = ShaderParams.relightColor(Adjustments(relightWarmth = 1f))
+        assertTrue(warm[0] > warm[2])
+        val spot = ShaderParams.relightUniform(Adjustments(relight = 1f, relightSize = 0f))
+        val wide = ShaderParams.relightUniform(Adjustments(relight = 1f, relightSize = 1f))
+        assertEquals(ShaderParams.RELIGHT_REACH_MIN, spot[3], 1e-6f)
+        assertEquals(ShaderParams.RELIGHT_REACH_MAX, wide[3], 1e-6f)
+    }
+
+    @Test fun videosLeaveOutWhatNeedsTheDepth() {
+        assertFalse("fog" in VideoAdjustments.parameterIds)
+        assertFalse("relightX" in VideoAdjustments.parameterIds)
+        val sanitized = VideoAdjustments.sanitize(Adjustments(fog = 0.5f, relight = 0.5f, halation = 0.5f))
+        assertEquals(0f, sanitized.fog, 0f)
+        assertEquals(0f, sanitized.relight, 0f)
+        assertEquals(0.5f, sanitized.halation, 0f)
     }
 
     @Test fun videosTakeTheEffects() {

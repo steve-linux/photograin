@@ -14,6 +14,7 @@ import io.github.steve_linux.photograin.model.CubeLut
 import io.github.steve_linux.photograin.model.Curves
 import io.github.steve_linux.photograin.model.Hdr
 import io.github.steve_linux.photograin.model.Defringe
+import io.github.steve_linux.photograin.model.DepthMap
 import io.github.steve_linux.photograin.model.LensMapping
 import io.github.steve_linux.photograin.model.LocalAdjustment
 import io.github.steve_linux.photograin.model.MaskType
@@ -74,6 +75,8 @@ internal class Pipeline {
     private var profileTexture = 0
     private var uploadedProfile: CubeLut? = null
     private var brushTexture = 0
+    private var depthTexture = 0
+    private var uploadedDepth: DepthMap? = null
     private var backdropTexture = 0
     private var uploadedBackdrop: Bitmap? = null
     private var brushTextureSize: PxSize? = null
@@ -506,7 +509,22 @@ internal class Pipeline {
         GLES30.glActiveTexture(GLES30.GL_TEXTURE4)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D_ARRAY, brushTexture(masks, sourceWidth, sourceHeight, subjects))
         p.int("uBrush", 4)
-        if (mu.count > 0 || shown >= 0) {
+        // Fog and added light need the depth of the photo; until it is known they do nothing.
+        val depth = subjects?.depth?.takeIf { ShaderParams.usesDepth(adjustments) }
+        p.int("uDepthOn", if (depth != null) 1 else 0)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE11)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, depthTexture(depth))
+        p.int("uDepth", 11)
+        if (depth != null) {
+            val fog = ShaderParams.fogUniform(adjustments)
+            p.vec2("uFog", fog[0], fog[1])
+            val fogColor = ShaderParams.fogColor(adjustments)
+            p.vec3("uFogColor", fogColor[0], fogColor[1], fogColor[2])
+            p.vec4("uRelight", ShaderParams.relightUniform(adjustments))
+            val light = ShaderParams.relightColor(adjustments)
+            p.vec3("uRelightColor", light[0], light[1], light[2])
+        }
+        if (mu.count > 0 || shown >= 0 || depth != null) {
             p.mat3("uPosToSrc", posToSource.toGlMat3())
             val srcLong = max(sourceWidth, sourceHeight).toFloat()
             p.vec2("uSrcAspect", sourceWidth / srcLong, sourceHeight / srcLong)
@@ -657,6 +675,28 @@ internal class Pipeline {
     }
 
     /**
+     * Texture of the depth of the photo ([DepthMap]'s values over the source as stored), uploaded
+     * again only when the map changes; with none, whatever is there (or a 1x1 placeholder) keeps
+     * the sampler valid.
+     */
+    private fun depthTexture(depth: DepthMap?): Int {
+        if (depthTexture != 0 && (depth == null || depth === uploadedDepth)) return depthTexture
+        if (depthTexture == 0) depthTexture = GlUtil.genTexture()
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE11)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, depthTexture)
+        GlUtil.setSampling(mipmap = false)
+        val w = depth?.width ?: 1
+        val h = depth?.height ?: 1
+        val data = ByteBuffer.allocateDirect(w * h).order(ByteOrder.nativeOrder())
+        if (depth != null) data.put(depth.map.data)
+        data.position(0)
+        GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
+        GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_R8, w, h, 0, GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, data)
+        uploadedDepth = depth
+        return depthTexture
+    }
+
+    /**
      * Texture array with one layer per mask index, holding the rasters of the brush and
      * subject masks. Layers are re-uploaded only when their strokes or [subjects] change.
      * Without such masks it is a 1x1 texture, so the sampler stays valid.
@@ -732,6 +772,8 @@ internal class Pipeline {
         GlUtil.deleteTexture(profileTexture); profileTexture = 0
         uploadedProfile = null
         GlUtil.deleteTexture(brushTexture); brushTexture = 0
+        GlUtil.deleteTexture(depthTexture); depthTexture = 0
+        uploadedDepth = null
         GlUtil.deleteTexture(backdropTexture); backdropTexture = 0
         uploadedBackdrop = null
         brushTextureSize = null

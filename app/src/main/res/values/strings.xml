@@ -75,6 +75,14 @@
     <string name="param_light_rays_length">Ray length</string>
     <string name="param_light_rays_x">Light position, across</string>
     <string name="param_light_rays_y">Light position, down</string>
+    <string name="param_fog">Fog</string>
+    <string name="param_fog_distance">Fog distance</string>
+    <string name="param_fog_warmth">Fog color</string>
+    <string name="param_relight">Added light</string>
+    <string name="param_relight_x">Light position, across</string>
+    <string name="param_relight_y">Light position, down</string>
+    <string name="param_relight_size">Light reach</string>
+    <string name="param_relight_warmth">Light color</string>
 
     <string name="straighten">Straighten</string>
     <string name="rotate">Rotate 90°</string>
@@ -567,6 +575,14 @@
     <string name="help_param_light_rays_length">Sets how far the rays reach from the light.</string>
     <string name="help_param_light_rays_x">Where the light is, from the left edge (0) to the right edge (100). Put it on the sun or on the brightest part of the sky.</string>
     <string name="help_param_light_rays_y">Where the light is, from the top edge (0) to the bottom edge (100).</string>
+    <string name="help_param_fog">Adds fog that thickens with the distance, from the depth of the photo found by AI: the background fades into mist while the subject stays clear. Needs the depth pack.</string>
+    <string name="help_param_fog_distance">Sets from how far the fog starts: low veils even what is near, high only the farthest things.</string>
+    <string name="help_param_fog_warmth">The color of the fog: bluish to the left, golden to the right.</string>
+    <string name="help_param_relight">Adds a lamp to the scene: it lights what is near it in space, from the depth of the photo found by AI, and leaves the background behind it dark. Needs the depth pack.</string>
+    <string name="help_param_relight_x">Where the light is, from the left edge (0) to the right edge (100). It sits at the depth of what is there.</string>
+    <string name="help_param_relight_y">Where the light is, from the top edge (0) to the bottom edge (100).</string>
+    <string name="help_param_relight_size">Sets how far the light reaches: low is a small spot, high lights a wide area.</string>
+    <string name="help_param_relight_warmth">The color of the light: cool to the left, warm like a lamp to the right.</string>
     <string name="help_param_moire">Removes the rainbow stripes and rings that fine patterns, such as fabrics, screens or roof tiles, can leave in a photo. In a mask it works only there; below 0 it spares that area.</string>
     <string name="help_frame_width">How thick the border around the photo is.</string>
     <string name="help_text_size">How big the selected text is.</string>

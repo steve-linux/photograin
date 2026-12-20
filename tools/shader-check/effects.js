@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Runs the creative effects through the same passes as the app's Pipeline: halation (bright
 // parts at half size, mipmapped, blurred, then tinted in the color shader), motion and zoom
-// blur, and light rays gathered from the mipmapped geometry texture, as in the preview.
+// blur, light rays gathered from the mipmapped geometry texture, as in the preview, and the fog
+// and added light from a depth map.
 //
 //   node effects.js shaders.json                     pixel checks on small synthetic photos
 //   node effects.js shaders.json photo.png out/      also writes each effect on photo.png to out/
@@ -41,11 +42,15 @@ const path = require('path');
     gl.activeTexture(gl.TEXTURE4); dummy3d(gl.TEXTURE_2D_ARRAY, gl.R8, gl.RED);
 
     // One photo: W x H pixels as RGBA bytes, top row first, uploaded mipmapped as the geometry target is.
-    function scene(W, H, pixels) {
+    // depth: W x H bytes (0 farthest .. 255 nearest), top row first, as DepthMap holds them.
+    function scene(W, H, pixels, depth) {
       canvas.width = W; canvas.height = H;
       const geo = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, geo); sampling(true);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
       gl.generateMipmap(gl.TEXTURE_2D);
+      const depthT = gl.createTexture(); gl.activeTexture(gl.TEXTURE11); gl.bindTexture(gl.TEXTURE_2D, depthT); sampling(false);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, depth ? W : 1, depth ? H : 1, 0, gl.RED, gl.UNSIGNED_BYTE, depth || new Uint8Array(1));
       const HW = Math.ceil(W / 2), HH = Math.ceil(H / 2);
       const brightT = target(HW, HH, true), a = target(HW, HH, false), b = target(HW, HH, false);
       // As Pipeline's BrightBlur for a sigma in pixels, downsampling 2.
@@ -67,12 +72,17 @@ const path = require('path');
         gl.useProgram(color);
         gl.uniform1i(C('uGeo'), 0); gl.uniform1i(C('uBlur'), 1); gl.uniform1i(C('uCurve'), 2); gl.uniform1i(C('uLut'), 3); gl.uniform1i(C('uBrush'), 4);
         gl.uniform1i(C('uBackdrop'), 5); gl.uniform1i(C('uProfileLut'), 6); gl.uniform1i(C('uLocCurves'), 7); gl.uniform1i(C('uGlowTex'), 8);
-        gl.uniform1i(C('uHalTex'), 9); gl.uniform1i(C('uRaysTex'), 10);
+        gl.uniform1i(C('uHalTex'), 9); gl.uniform1i(C('uRaysTex'), 10); gl.uniform1i(C('uDepth'), 11);
+        gl.uniformMatrix3fv(C('uPosToSrc'), false, [1, 0, 0, 0, 1, 0, 0, 0, 1]);
+        gl.uniform1i(C('uDepthOn'), o.fog || o.relight ? 1 : 0);
+        gl.uniform2f(C('uFog'), o.fog || 0, o.fogStart || 0.32); gl.uniform3f(C('uFogColor'), 0.82, 0.84, 0.86);
+        const rl = o.relight || [0.5, 0.5, 0, 0.3];
+        gl.uniform4f(C('uRelight'), rl[0], rl[1], rl[2], rl[3]); gl.uniform3f(C('uRelightColor'), 1.3, 0.98, 0.6);
         gl.uniform3f(C('uWb'), 1, 1, 1); gl.uniform4f(C('uImgMap'), 0, 0, 1, 1); gl.uniform2f(C('uGeoTexel'), 1 / W, 1 / H);
         const long = Math.max(W, H);
         gl.uniform2f(C('uAspect'), W / long, H / long); gl.uniform1f(C('uLongEdgePx'), long); gl.uniform3f(C('uLuma'), 0.2126, 0.7152, 0.0722);
         gl.uniform1f(C('uCompare'), -1); gl.uniform1i(C('uCutout'), -1); gl.uniform1i(C('uShowMask'), -1); gl.uniform1i(C('uPointShow'), -1);
-        unit(0, geo); unit(1, geo); unit(9, b.t); unit(10, geo);
+        unit(0, geo); unit(1, geo); unit(9, b.t); unit(10, geo); unit(11, depthT);
         gl.uniform1f(C('uExposure'), o.exposure || 0);
         gl.uniform1i(C('uGlowEncoded'), 0);
         gl.uniform1f(C('uHalation'), o.halation || 0);
@@ -139,11 +149,26 @@ const path = require('path');
         onFarBelow: s.px(on, 48, 92) };
       out.raysError = gl.getError();
     }
+    {
+      // Fog and added light: mid gray, the left half near (255), the right half far (0).
+      const W = 96, H = 64, img = new Uint8Array(W * H * 4).fill(100), depth = new Uint8Array(W * H);
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { img[(y * W + x) * 4 + 3] = 255; depth[y * W + x] = x < 48 ? 255 : 0; }
+      const s = scene(W, H, img, depth);
+      const off = s.render(), fog = s.render({ fog: 1 });
+      // The light set on the near half, 10 px from its edge: a far pixel as close across the photo gets little.
+      const lit = s.render({ relight: [38 / 96, 0.5, 1, 0.3] });
+      out.depth = { offNear: s.px(off, 20, 32), offFar: s.px(off, 75, 32), fogNear: s.px(fog, 20, 32), fogFar: s.px(fog, 75, 32),
+        litAt: [s.px(lit, 38, 32, 0), s.px(lit, 38, 32, 2)], litNearSide: s.px(lit, 30, 32), litFarSide: s.px(lit, 50, 32) };
+      out.depthError = gl.getError();
+    }
     if (photo) {
       const im = new Image(); im.src = photo; await im.decode();
       const W = im.width, H = im.height;
       const c2 = document.createElement('canvas'); c2.width = W; c2.height = H; const ctx = c2.getContext('2d'); ctx.drawImage(im, 0, 0);
-      const s = scene(W, H, new Uint8Array(ctx.getImageData(0, 0, W, H).data.buffer));
+      // A made-up depth for the photo: farther towards the top.
+      const depth = new Uint8Array(W * H);
+      for (let y = 0; y < H; y++) depth.fill(Math.round(255 * y / (H - 1)), y * W, (y + 1) * W);
+      const s = scene(W, H, new Uint8Array(ctx.getImageData(0, 0, W, H).data.buffer), depth);
       const long = Math.max(W, H);
       out.dump = {};
       out.dump.original = s.png(s.render());
@@ -152,6 +177,8 @@ const path = require('path');
       out.dump.motion = s.png(s.render({ motion: [0.035, -0.0] }));
       out.dump.zoom = s.png(s.render({ zoom: [0.5, 0.5, 0.12] }));
       out.dump.rays = s.png(s.render({ rays: [0.55, 0.05, 0.6, 0.8] }));
+      out.dump.fog = s.png(s.render({ fog: 0.8 }));
+      out.dump.relight = s.png(s.render({ relight: [0.3, 0.85, 0.8, 0.25] }));
     }
     return out;
   }, [shaders, photo]);
@@ -163,7 +190,7 @@ const path = require('path');
     fs.mkdirSync(outDir, { recursive: true });
     for (const [k, v] of Object.entries(dump)) fs.writeFileSync(path.join(outDir, k + '.png'), Buffer.from(v.split(',')[1], 'base64'));
   }
-  const h = res.halation, m = res.motion, z = res.zoom, r = res.rays;
+  const h = res.halation, m = res.motion, z = res.zoom, r = res.rays, d = res.depth;
   const checks = {
     'halation adds a red halo around a strong light': h.onNear[0] > h.offNear[0] + 10,
     'the halo is red-orange, not white': h.onNear[0] - h.offNear[0] > 2 * (h.onNear[2] - h.offNear[2]),
@@ -175,7 +202,12 @@ const path = require('path');
     'light rays fall through the gap, away from the light': r.onBelowGap > r.offBelowGap + 8,
     'a gap in the wall lets a beam through that the closed wall stops': r.onBelowGap > r.closedBelowGap + 8,
     'the rays fade far from the light': r.onFarBelow < r.onBelowGap,
-    'no GL error': res.glError === 0 && res.raysError === 0,
+    'fog 0 and no light leave the photo as it is': d.offNear === 100 && d.offFar === 100,
+    'fog veils what is far': d.fogFar > d.offFar + 60,
+    'fog leaves what is near': Math.abs(d.fogNear - d.offNear) <= 2,
+    'the added light brightens where it is, in its warm color': d.litAt[0] > d.offNear + 40 && d.litAt[0] > d.litAt[1] + 20,
+    'the added light stays on its own depth': d.litNearSide > d.litFarSide + 30,
+    'no GL error': res.glError === 0 && res.raysError === 0 && res.depthError === 0,
   };
   let failed = 0;
   for (const [name, ok] of Object.entries(checks)) { console.log((ok ? 'ok   ' : 'FAIL ') + name); if (!ok) failed++; }

@@ -82,7 +82,7 @@ fun EffectsModeSelector(mode: Int, onSelect: (Int) -> Unit) {
     val modes = EFFECTS_MODES
     val labels = listOf(
         R.string.mode_effects, R.string.param_vignette, R.string.param_grain, R.string.param_glow,
-        R.string.param_halation, R.string.mode_blur, R.string.param_light_rays,
+        R.string.param_halation, R.string.mode_blur, R.string.param_light_rays, R.string.param_fog, R.string.param_relight,
     )
     WorkspaceModeTabs(labels, modes.indexOf(mode).coerceAtLeast(0), scrollable = true) { onSelect(modes[it]) }
 }
@@ -95,7 +95,7 @@ fun DecorModeSelector(mode: Int, onSelect: (Int) -> Unit) {
     WorkspaceModeTabs(labels, modes.indexOf(mode).coerceAtLeast(0)) { onSelect(modes[it]) }
 }
 
-internal val EFFECTS_MODES = listOf(0, 4, 5, 6, 7, 8, 9)
+internal val EFFECTS_MODES = listOf(0, 4, 5, 6, 7, 8, 9, 10, 11)
 internal val DECOR_MODES = listOf(1, 2, 3)
 
 @OptIn(ExperimentalLayoutApi::class)

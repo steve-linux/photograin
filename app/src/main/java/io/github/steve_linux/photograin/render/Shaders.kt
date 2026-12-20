@@ -204,6 +204,17 @@ uniform vec4 uRays;
 uniform sampler2D uRaysTex;
 uniform bool uRaysOverview;
 uniform vec2 uRaysTexSize;
+// The depth of the photo over the source (0 farthest .. 1 nearest), read through uPosToSrc,
+// when the fog or the added light needs it and it is known.
+uniform bool uDepthOn;
+uniform mediump sampler2D uDepth;
+// Fog: strength (x) and the farness (0 nearest .. 1 farthest) where it starts (y); its color.
+uniform vec2 uFog;
+uniform vec3 uFogColor;
+// Added light: where it is (xy, 0..1 of the output), its strength (z) and reach (w, in long
+// edges); its color as linear gains.
+uniform vec4 uRelight;
+uniform vec3 uRelightColor;
 uniform vec2 uGeoTexel;
 // Maps vCoord to the position in the whole output image (0..1): xy + vCoord * zw.
 uniform vec4 uImgMap;
@@ -809,6 +820,28 @@ vec3 lightRays(vec2 pos) {
     return acc * (6.0 / float(RAY_TAPS)) / (1.0 + 6.0 * dist * dist);
 }
 
+// Depth of the photo (0 farthest .. 1 nearest) at the output position [pos].
+float depthAt(vec2 pos) {
+    vec3 hp = uPosToSrc * vec3(pos, 1.0);
+    vec2 source = hp.xy / hp.z;
+    if (uLensOn) source = lensPoint(clamp(source, 0.0, 1.0));
+    return textureLod(uDepth, clamp(source, 0.0, 1.0), 0.0).r;
+}
+
+// How much depth counts against distance across the photo when the added light falls off: the
+// depth model says what is nearer, not by how much, so this is a guess that looks natural.
+const float RELIGHT_DEPTH_SCALE = 0.7;
+
+// The added light reaching the pixel at [pos] of depth [d]: a lamp set at the depth of what is
+// where it is put, falling off with the distance in the photo and in depth, so it lights the
+// subject it is put on and not the background far behind it.
+float relightFalloff(vec2 pos, float d) {
+    float lightDepth = depthAt(uRelight.xy);
+    vec3 toLight = vec3((uRelight.xy - pos) * uAspect, (lightDepth - d) * RELIGHT_DEPTH_SCALE);
+    float r = uRelight.w;
+    return exp(-dot(toLight, toLight) / (r * r));
+}
+
 // Unsharp mask on encoded RGB. The masking slider rejects weak luminance gradients.
 vec3 sharpen(vec3 source, float amount) {
     vec2 radius = uGeoTexel * uSharpnessRadius;
@@ -1064,6 +1097,14 @@ vec3 process(vec3 s, vec2 pos) {
         c += r * (1.0 - clamp(c, 0.0, 1.0));
     }
 
+    float depth = uDepthOn ? depthAt(pos) : 0.0;
+    if (uDepthOn && uRelight.z > 0.0) {
+        // Light falling on the surfaces: it multiplies what is there, so blacks stay black and
+        // lit things brighten in the light's color.
+        float lit = relightFalloff(pos, depth) * uRelight.z * 3.0;
+        c *= vec3(1.0) + lit * uRelightColor;
+    }
+
     // Shadows and highlights driven by local (blurred) luminance to limit halos.
     float localL = toSrgb(vec3(dot(bl, LUMA))).x;
     float wS = 1.0 - smoothstep(0.0, 0.6, localL);
@@ -1078,6 +1119,13 @@ vec3 process(vec3 s, vec2 pos) {
         v = (v - haze) / max(1.0 - haze, 0.05);
     } else if (dehaze < 0.0) {
         v = mix(v, vec3(0.85), -dehaze * 0.5);
+    }
+
+    if (uDepthOn && uFog.x > 0.0) {
+        // A veil that thickens with the distance: nothing before its start, then more and more.
+        float far = 1.0 - depth;
+        float veil = smoothstep(uFog.y - 0.2, 1.0, far) * uFog.x * 0.9;
+        v = mix(v, uFogColor, veil);
     }
 
     float bp = -(uBlacks + lc.y) * 0.15;

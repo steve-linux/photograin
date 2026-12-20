@@ -536,6 +536,8 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                         7 -> setOf("halation", "halationSize")
                         8 -> setOf("motionBlur", "motionAngle", "zoomBlur", "zoomX", "zoomY")
                         9 -> setOf("lightRays", "lightRaysLength", "lightRaysX", "lightRaysY")
+                        10 -> setOf("fog", "fogDistance", "fogWarmth")
+                        11 -> setOf("relight", "relightX", "relightY", "relightSize", "relightWarmth")
                         else -> setOf("texture", "clarity", "dehaze")
                     },
                     adjustments = state.edit.adjustments,

@@ -189,6 +189,54 @@ object ShaderParams {
         )
     }
 
+    /** Whether [a] uses the depth of the photo: fog or added light. */
+    fun usesDepth(a: Adjustments): Boolean = a.fog > 0f || a.relight > 0f
+
+    /**
+     * The fog as the shader's uFog: strength, and the farness (0 nearest .. 1 farthest, the
+     * opposite of [io.github.steve_linux.photograin.model.DepthMap]'s depth) where it starts.
+     */
+    fun fogUniform(a: Adjustments): FloatArray = floatArrayOf(
+        a.fog.coerceIn(0f, 1f),
+        FOG_START_MAX * a.fogDistance.coerceIn(0f, 1f),
+    )
+
+    /** Where the fog starts at fog distance 1, in farness; the farthest things always get some. */
+    const val FOG_START_MAX = 0.8f
+
+    /**
+     * Display-referred color of the fog for its warmth: a light gray, bluish when cool, golden
+     * when warm.
+     */
+    fun fogColor(a: Adjustments): FloatArray {
+        val w = a.fogWarmth.coerceIn(-1f, 1f)
+        return floatArrayOf(0.82f + 0.08f * w, 0.84f + 0.02f * w, 0.86f - 0.12f * w)
+    }
+
+    /**
+     * The added light as the shader's uRelight: where it is (0..1 of the output), its strength,
+     * and its reach in units of the output long edge.
+     */
+    fun relightUniform(a: Adjustments): FloatArray = floatArrayOf(
+        a.relightX.coerceIn(0f, 1f),
+        a.relightY.coerceIn(0f, 1f),
+        a.relight.coerceIn(0f, 1f),
+        RELIGHT_REACH_MIN + (RELIGHT_REACH_MAX - RELIGHT_REACH_MIN) * a.relightSize.coerceIn(0f, 1f),
+    )
+
+    const val RELIGHT_REACH_MIN = 0.06f
+    const val RELIGHT_REACH_MAX = 0.6f
+
+    /** Linear gains of the added light for its warmth, with the luminance of white light. */
+    fun relightColor(a: Adjustments): FloatArray {
+        val w = a.relightWarmth.coerceIn(-1f, 1f).toDouble()
+        val r = 1.0 + 0.45 * w
+        val g = 1.0 + 0.05 * w
+        val b = 1.0 - 0.55 * w
+        val lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
+        return floatArrayOf((r / lum).toFloat(), (g / lum).toFloat(), (b / lum).toFloat())
+    }
+
     /** Taps the light rays gather per pixel; must match RAY_TAPS in the color shader. */
     const val RAY_TAPS = 40
 
