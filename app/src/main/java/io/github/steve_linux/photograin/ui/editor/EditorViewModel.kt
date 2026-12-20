@@ -39,6 +39,10 @@ import io.github.steve_linux.photograin.data.ObjectSelector
 import io.github.steve_linux.photograin.data.SceneSegmenter
 import io.github.steve_linux.photograin.data.SkySelector
 import io.github.steve_linux.photograin.data.SubjectSegmenter
+import io.github.steve_linux.photograin.data.ReplayVideo
+import io.github.steve_linux.photograin.data.VideoExporter
+import io.github.steve_linux.photograin.model.EditReplay
+import io.github.steve_linux.photograin.R
 import io.github.steve_linux.photograin.model.BaseOrientation
 import io.github.steve_linux.photograin.model.DepthMap
 import io.github.steve_linux.photograin.model.AdjustmentGroup
@@ -147,6 +151,7 @@ enum class Message {
     REMOVE_FAILED, PEOPLE_NOT_FOUND, DUST_NOT_FOUND, SKIN_NOT_FOUND, BLEMISHES_NOT_FOUND, FRINGE_NOT_FOUND, DISTRACTIONS_FAILED, DENOISE_FAILED, DENOISE_MEMORY, AUTO_LIGHT_UNAVAILABLE, HSL_COLOR_NOT_FOUND, AUTO_WB_UNAVAILABLE, BACKDROP_FAILED,
     UPRIGHT_NOT_FOUND, UPRIGHT_TOO_STRONG, UPRIGHT_ALREADY_STRAIGHT,
     XMP_IMPORTED, XMP_IMPORTED_PARTIAL, XMP_INVALID,
+    REPLAY_SAVED, REPLAY_NOTHING, REPLAY_FAILED,
 }
 
 /** The kinds of distraction found by themselves for removal. */
@@ -174,6 +179,8 @@ data class EditorUiState(
     val exportProgress: Float? = null,
     /** Set when the settings name no place to save: the screen asks the user for one. */
     val askDestination: SaveRequest? = null,
+    /** The video of the edit needs a place picked by the user (before Android 10); the file name to suggest. */
+    val askReplayDestination: String? = null,
     val message: Message? = null,
     /** Chosen on the home screen before the photo: the screen starts it once the photo is open. */
     val pendingAction: QuickAction? = null,
@@ -2634,6 +2641,78 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun destinationAsked() = _state.update { it.copy(askDestination = null) }
+
+    fun replayDestinationAsked() = _state.update { it.copy(askReplayDestination = null) }
+
+    /**
+     * Makes the video of how the photo was edited (see [EditReplay]) and saves it in
+     * Movies/Photograin, or, before Android 10, at [destination], which it asks for first.
+     */
+    fun makeReplay(destination: Uri? = null) {
+        val image = _state.value.image ?: return
+        val edit = _state.value.edit
+        val stages = EditReplay.stages(edit)
+        if (stages.size < 2) {
+            _state.update { it.copy(message = Message.REPLAY_NOTHING) }
+            return
+        }
+        val app = getApplication<Application>()
+        val name = VideoExporter.fileName()
+        val target = destination ?: VideoExporter.createInMovies(app, name)
+        if (target == null) {
+            _state.update { it.copy(askReplayDestination = name) }
+            return
+        }
+        val lut = _state.value.lut
+        val profileLut = _state.value.profileLut
+        _state.update { it.copy(exportProgress = 0f) }
+        viewModelScope.launch {
+            val done = withContext(Dispatchers.Default) {
+                val pictures = mutableListOf<Bitmap>()
+                try {
+                    RegionSource.open(app, image.uri).use { source ->
+                        val subjects = previewSubjects(edit, image.preview) ?: SubjectSegmenter.forEdit(app, source, image.base, edit)
+                        val backdrop = Backdrops.forEdit(app, edit)
+                        try {
+                            stages.forEachIndexed { i, stage ->
+                                pictures += Exporter.render(
+                                    source, image.base, stage.edit, lut, EditReplay.LONG_EDGE, ColorProfile.SRGB,
+                                    subjects = subjects, opaque = true, inpaint = ObjectRemover.with(app),
+                                    lensCorrection = image.lens, backdrop = backdrop, profileLut = profileLut,
+                                ) { p -> _state.update { s -> s.copy(exportProgress = 0.7f * (i + p) / stages.size) } }
+                            }
+                        } finally {
+                            backdrop?.recycle()
+                        }
+                    }
+                    val first = pictures.last()
+                    val file = File(app.cacheDir, "video/replay.mp4")
+                    val captions = ReplayVideo.Captions(
+                        original = app.getString(R.string.replay_original),
+                        result = app.getString(R.string.replay_result),
+                        before = app.getString(R.string.replay_before),
+                        after = app.getString(R.string.replay_after),
+                        steps = EditReplay.Step.entries.associateWith { app.getString(replayStepLabel(it)) },
+                    )
+                    ReplayVideo.write(
+                        file, EditReplay.videoSize(first.width, first.height), pictures, EditReplay.frames(stages), captions,
+                    ) { p -> _state.update { s -> s.copy(exportProgress = 0.7f + 0.3f * p) } }
+                    VideoExporter.publish(app, file, target)
+                    Message.REPLAY_SAVED
+                } catch (e: OutOfMemoryError) {
+                    VideoExporter.discard(app, target)
+                    Message.OUT_OF_MEMORY
+                } catch (e: Exception) {
+                    Log.e(TAG, "Edit video failed", e)
+                    VideoExporter.discard(app, target)
+                    Message.REPLAY_FAILED
+                } finally {
+                    pictures.forEach(Bitmap::recycle)
+                }
+            }
+            _state.update { it.copy(exportProgress = null, message = done) }
+        }
+    }
 
     /**
      * Renders and writes to [destination]. A file this app [created] is finished or removed
