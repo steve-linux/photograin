@@ -57,6 +57,15 @@ inline void readRgb(const HdrSource& s, int x, int y, float* rgb) {
 
 inline int clampi(int v, int lo, int hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
+/** Catmull-Rom weights of the 4 samples around a position [f] (0..1) past the second one. */
+inline void cubicWeights(float f, float* w) {
+    const float f2 = f * f, f3 = f2 * f;
+    w[0] = 0.5f * (-f3 + 2 * f2 - f);
+    w[1] = 0.5f * (3 * f3 - 5 * f2 + 2);
+    w[2] = 0.5f * (-3 * f3 + 4 * f2 + f);
+    w[3] = 0.5f * (f3 - f2);
+}
+
 struct Plane {
     int w = 0, h = 0;
     std::vector<float> v;
@@ -324,31 +333,32 @@ void FocusFuser::add(const HdrSource& frame, const Similarity& t, int cropX, int
     const int w = s.w, h = s.h, levels = s.levels;
     const float cx = (frame.width - 1) / 2.0f, cy = (frame.height - 1) / 2.0f;
 
-    // The frame resampled onto the output, one plane per channel.
+    // The frame resampled onto the output, one plane per channel. Catmull-Rom keeps the fine
+    // detail that bilinear sampling would soften, and fine detail is what the merge is about.
     std::array<Plane, 3> rgb{Plane(w, h), Plane(w, h), Plane(w, h)};
     parallelFor(h, [&](int y0, int y1) {
-        float p00[3], p10[3], p01[3], p11[3];
+        float px[3];
         for (int y = y0; y < y1; ++y) {
             const float dy = cropY + y - cy;
             for (int x = 0; x < w; ++x) {
                 const float dx = cropX + x - cx;
-                float qx = cx + t.a * dx - t.b * dy + t.tx;
-                float qy = cy + t.b * dx + t.a * dy + t.ty;
-                qx = std::min(std::max(qx, 0.0f), frame.width - 1.0f);
-                qy = std::min(std::max(qy, 0.0f), frame.height - 1.0f);
-                int x0 = std::min(static_cast<int>(qx), frame.width - 2 < 0 ? 0 : frame.width - 2);
-                int y0i = std::min(static_cast<int>(qy), frame.height - 2 < 0 ? 0 : frame.height - 2);
-                int x1 = std::min(x0 + 1, frame.width - 1), y1i = std::min(y0i + 1, frame.height - 1);
-                float fx = qx - x0, fy = qy - y0i;
-                readRgb(frame, x0, y0i, p00);
-                readRgb(frame, x1, y0i, p10);
-                readRgb(frame, x0, y1i, p01);
-                readRgb(frame, x1, y1i, p11);
-                for (int c = 0; c < 3; ++c) {
-                    float top = p00[c] * (1 - fx) + p10[c] * fx;
-                    float bottom = p01[c] * (1 - fx) + p11[c] * fx;
-                    rgb[c].row(y)[x] = top * (1 - fy) + bottom * fy;
+                const float qx = cx + t.a * dx - t.b * dy + t.tx;
+                const float qy = cy + t.b * dx + t.a * dy + t.ty;
+                const int ix = static_cast<int>(std::floor(qx)), iy = static_cast<int>(std::floor(qy));
+                float wx[4], wy[4];
+                cubicWeights(qx - ix, wx);
+                cubicWeights(qy - iy, wy);
+                float sum[3] = {0, 0, 0};
+                for (int j = 0; j < 4; ++j) {
+                    const int sy = clampi(iy - 1 + j, 0, frame.height - 1);
+                    float rowSum[3] = {0, 0, 0};
+                    for (int i = 0; i < 4; ++i) {
+                        readRgb(frame, clampi(ix - 1 + i, 0, frame.width - 1), sy, px);
+                        for (int c = 0; c < 3; ++c) rowSum[c] += wx[i] * px[c];
+                    }
+                    for (int c = 0; c < 3; ++c) sum[c] += wy[j] * rowSum[c];
                 }
+                for (int c = 0; c < 3; ++c) rgb[c].row(y)[x] = std::min(1.0f, std::max(0.0f, sum[c]));
             }
         }
     });

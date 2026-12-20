@@ -53,20 +53,33 @@ std::vector<float> boxBlur(const std::vector<float>& in, int r) {
     return out;
 }
 
+/** Catmull-Rom sample, as a camera's or editor's resize would keep the detail. */
 float sample(const std::vector<float>& img, float x, float y) {
-    x = std::fmin(std::fmax(x, 0.0f), W - 1.001f);
-    y = std::fmin(std::fmax(y, 0.0f), H - 1.001f);
-    int x0 = static_cast<int>(x), y0 = static_cast<int>(y);
-    float fx = x - x0, fy = y - y0;
-    auto at = [&](int xx, int yy) { return img[yy * W + xx]; };
-    return (at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx) * (1 - fy) +
-           (at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx) * fy;
+    int ix = static_cast<int>(std::floor(x)), iy = static_cast<int>(std::floor(y));
+    auto weights = [](float f, float* w) {
+        float f2 = f * f, f3 = f2 * f;
+        w[0] = 0.5f * (-f3 + 2 * f2 - f);
+        w[1] = 0.5f * (3 * f3 - 5 * f2 + 2);
+        w[2] = 0.5f * (-3 * f3 + 4 * f2 + f);
+        w[3] = 0.5f * (f3 - f2);
+    };
+    float wx[4], wy[4];
+    weights(x - ix, wx);
+    weights(y - iy, wy);
+    float sum = 0;
+    for (int j = 0; j < 4; ++j)
+        for (int i = 0; i < 4; ++i) {
+            int xx = std::min(W - 1, std::max(0, ix - 1 + i)), yy = std::min(H - 1, std::max(0, iy - 1 + j));
+            sum += wx[i] * wy[j] * img[yy * W + xx];
+        }
+    return sum;
 }
 
-/** How sharp frame [k] is at scene row [y]: 1 inside its band, 0 two bands away. */
+/** How sharp frame [k] is at scene row [y]: 1 inside its band, fading out over 16 rows past it. */
 float sharpness(int k, float y) {
-    float center = (k + 0.5f) * H / 3.0f;
-    return std::fmax(0.0f, 1.0f - std::fabs(y - center) / (H / 3.0f));
+    float top = k * H / 3.0f, bottom = (k + 1) * H / 3.0f;
+    float outside = std::fmax(top - y, y - bottom);
+    return std::fmin(1.0f, std::fmax(0.0f, 1.0f - outside / 16.0f));
 }
 
 }  // namespace
@@ -158,6 +171,23 @@ int main() {
         bestSingle = std::fmin(bestSingle, e);
     }
     std::printf("     error against the scene: merged %.4f, best single frame %.4f\n", merged, bestSingle);
+    // Fine detail kept: variance of the Laplacian, merged against the scene itself.
+    auto detail = [&](auto valueAt) {
+        double sum = 0, sum2 = 0;
+        long n = 0;
+        for (int y = 1; y < h - 1; ++y)
+            for (int x = 1; x < w - 1; ++x) {
+                double l = 4 * valueAt(x, y) - valueAt(x - 1, y) - valueAt(x + 1, y) - valueAt(x, y - 1) - valueAt(x, y + 1);
+                sum += l;
+                sum2 += l * l;
+                ++n;
+            }
+        return sum2 / n - (sum / n) * (sum / n);
+    };
+    double kept = detail([&](int x, int y) { return out[(y * w + x) * 4] / 255.0; }) /
+                  detail([&](int x, int y) { return static_cast<double>(scene[(y + m) * W + x + m]); });
+    std::printf("     fine detail kept: %.0f%%\n", 100 * kept);
+    check(kept > 0.7, "the merge keeps most of the fine detail");
     check(merged < 0.6 * bestSingle, "the merge is sharper than any frame");
     bool opaque = true;
     for (int i = 3; i < w * h * 4; i += 4) opaque &= out[i] == 255;
