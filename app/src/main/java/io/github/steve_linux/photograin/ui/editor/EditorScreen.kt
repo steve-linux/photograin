@@ -51,6 +51,7 @@ import androidx.compose.material.icons.outlined.FullscreenExit
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Share
@@ -180,6 +181,16 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
         val options = pendingExport
         if (uri != null && options != null) viewModel.export(uri, options)
         pendingExport = null
+    }
+
+    val createReplay = rememberLauncherForActivityResult(CreateImageDocument()) { uri ->
+        if (uri != null) viewModel.makeReplay(uri)
+    }
+    // Before Android 10 the video of the edit goes where the user picks.
+    LaunchedEffect(state.askReplayDestination) {
+        val name = state.askReplayDestination ?: return@LaunchedEffect
+        viewModel.replayDestinationAsked()
+        createReplay.launch("video/mp4" to name)
     }
 
     // The settings name no place to save, or it could not be used: ask with the system dialog.
@@ -348,6 +359,12 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                                 leadingIcon = { Icon(Icons.Outlined.Layers, null) },
                                 enabled = state.image != null,
                                 onClick = { menuOpen = false; showVersions = true },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.replay_menu)) },
+                                leadingIcon = { Icon(Icons.Outlined.Movie, null) },
+                                enabled = state.image != null && state.exportProgress == null,
+                                onClick = { menuOpen = false; viewModel.makeReplay() },
                             )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.copy_adjustments)) },
@@ -972,6 +989,9 @@ private fun messageText(m: Message): Int = when (m) {
     Message.EXPORTED_TO_PICTURES -> R.string.msg_exported_pictures
     Message.EXPORTED_TO_DOWNLOADS -> R.string.msg_exported_downloads
     Message.EXPORT_FAILED -> R.string.msg_export_failed
+    Message.REPLAY_SAVED -> R.string.msg_replay_saved
+    Message.REPLAY_NOTHING -> R.string.msg_replay_nothing
+    Message.REPLAY_FAILED -> R.string.msg_replay_failed
     Message.LOAD_FAILED -> R.string.msg_load_failed
     Message.ADJUSTMENTS_COPIED -> R.string.msg_copied
     Message.ADJUSTMENTS_PASTED -> R.string.msg_pasted
