@@ -517,6 +517,7 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                     onSelect = viewModel::selectProfile,
                     onSelectLut = viewModel::selectProfileLut,
                     onImport = viewModel::importProfile,
+                    onDeleteLut = viewModel::deleteLut,
                     onAmount = viewModel::setProfileAmount,
                     onAmountFinished = viewModel::commit,
                 )

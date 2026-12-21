@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,10 +15,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.FileOpen
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,6 +46,7 @@ fun ProfilePanel(
     onSelect: (String) -> Unit,
     onSelectLut: (LutEntry) -> Unit,
     onImport: (Uri) -> Unit,
+    onDeleteLut: (LutEntry) -> Unit,
     onAmount: (Float) -> Unit,
     onAmountFinished: () -> Unit,
 ) {
@@ -71,10 +75,17 @@ fun ProfilePanel(
         GroupTitle(R.string.profile_imported)
         ChipRow {
             for (entry in luts) {
-                FilterChip(
+                InputChip(
                     selected = profile.lutId == entry.id,
                     onClick = { onSelectLut(entry) },
                     label = { Text(entry.name) },
+                    trailingIcon = {
+                        Icon(
+                            Icons.Outlined.Close,
+                            contentDescription = stringResource(R.string.look_delete, entry.name),
+                            modifier = Modifier.size(18.dp).clickable { onDeleteLut(entry) },
+                        )
+                    },
                 )
             }
             AssistChip(
