@@ -6,6 +6,8 @@ import android.content.res.AssetManager
 import android.graphics.Bitmap
 import io.github.steve_linux.photograin.model.BaseOrientation
 import io.github.steve_linux.photograin.model.BrushRaster
+import io.github.steve_linux.photograin.model.MaskQuality
+import io.github.steve_linux.photograin.model.ModelPack
 import io.github.steve_linux.photograin.model.ObjectSelection
 import io.github.steve_linux.photograin.model.PxSize
 import io.github.steve_linux.photograin.model.SubjectMask
@@ -13,9 +15,12 @@ import java.io.IOException
 import java.lang.ref.WeakReference
 
 /**
- * Selects the object under a tap with MobileSAM through ncnn, on the CPU. Reading the photo
- * takes a few seconds, once per photo; each selection on it then takes a fraction of a second.
- * The model ships in the app's assets; docs/MODELS.md says where it comes from.
+ * Selects the object under a tap through ncnn, on the CPU, with the model of the quality chosen
+ * in Settings (see [MaskQuality]): MobileSAM, shipped in the app's assets, or SAM 2.1 tiny or
+ * small from their model packs (see [ModelPacks]), more precise. Without the pack, or without
+ * the memory to run it, the next smaller model is used. Reading the photo takes a few seconds,
+ * once per photo; each selection on it then takes a fraction of a second. docs/MODELS.md says
+ * where the models come from.
  */
 object ObjectSelector {
     private const val ENCODER_PARAM = "models/mobilesam_encoder.ncnn.param"
@@ -24,8 +29,18 @@ object ObjectSelector {
     private const val DECODER_MODEL = "models/mobilesam_decoder.ncnn.bin"
     private const val PROMPT = "models/mobilesam_prompt.bin"
 
+    /**
+     * Free memory SAM 2.1 needs to read a photo: its weights (80 to 94 MB in fp16) and the
+     * attention of its encoder over the whole 64 x 64 grid, about 0.5 GB at the peak on ARM,
+     * with room to spare.
+     */
+    private const val SAM2_MEMORY = 1L shl 30
+
     private val loaded by lazy { runCatching { System.loadLibrary("photograin_ai") }.isSuccess }
     private var handle = 0L
+
+    /** The pack [handle] was loaded from, or null for the bundled model. */
+    private var handlePack: ModelPack? = null
 
     /** The image last read by the model, and its upright size there. */
     private var encoded = WeakReference<Bitmap>(null)
@@ -34,12 +49,40 @@ object ObjectSelector {
 
     val available: Boolean get() = loaded
 
-    /** Loads the model once; later calls reuse it. */
+    /** The pack of [quality], or null for the bundled model. */
+    private fun packOf(quality: MaskQuality): ModelPack? = when (quality) {
+        MaskQuality.LIGHT -> null
+        MaskQuality.MEDIUM -> ModelPack.SAM2_TINY
+        MaskQuality.HIGH -> ModelPack.SAM2_SMALL
+    }
+
+    /**
+     * Loads the model of the quality chosen in Settings, or of the next one down that is
+     * installed and fits in memory; later calls reuse it until that choice changes.
+     */
     @Synchronized
     private fun handle(context: Context): Long {
-        if (handle != 0L) return handle
+        val wanted = SettingsStore.get(context).value.selectionQuality
+        val quality = MaskQuality.choose(wanted) { q ->
+            val pack = packOf(q) ?: return@choose true
+            // A model already loaded holds its weights: the run needs the rest.
+            val need = if (handle != 0L && pack == handlePack) SAM2_MEMORY - pack.bytes else SAM2_MEMORY
+            ModelPacks.isInstalled(context, pack) && ModelPacks.roomFor(context, need, pack.id)
+        }
+        val pack = packOf(quality)
+        if (handle != 0L && pack == handlePack) return handle
         if (!loaded) throw IOException("Object selection is not available on this device")
-        handle = nativeLoad(context.applicationContext.assets, ENCODER_PARAM, ENCODER_MODEL, DECODER_PARAM, DECODER_MODEL, PROMPT)
+        free()
+        handle = if (pack == null) {
+            nativeLoad(context.applicationContext.assets, ENCODER_PARAM, ENCODER_MODEL, DECODER_PARAM, DECODER_MODEL, PROMPT)
+        } else {
+            fun file(name: String) = ModelPacks.file(context, pack, name)?.path ?: throw IOException("The model pack is gone")
+            nativeLoadSam2(
+                file("sam2_encoder.ncnn.param"), file("sam2_encoder.ncnn.bin"),
+                file("sam2_decoder.ncnn.param"), file("sam2_decoder.ncnn.bin"), file("sam2_prompt.bin"),
+            )
+        }
+        handlePack = pack
         return handle
     }
 
@@ -48,6 +91,7 @@ object ObjectSelector {
     fun free() {
         if (handle != 0L) nativeFree(handle)
         handle = 0L
+        handlePack = null
         // The image read by the model went with it.
         encoded.clear()
         encodedBase = null
@@ -80,13 +124,23 @@ object ObjectSelector {
             encodedBase = base
             encodedSize = size
         }
-        val (coords, labels) = ObjectSelection.prompt(points, base, encodedSize)
+        // SAM 2.1 sees the photo stretched over its whole input square, MobileSAM in a corner.
+        val stretched = handlePack != null
+        val (coords, labels) = ObjectSelection.prompt(points, base, encodedSize, stretched)
         val logits = nativeSelect(h, coords, labels) ?: throw IOException("Object selection failed")
-        return ObjectSelection.fromLogits(logits, encodedSize, base, grid.width, grid.height)
+        return ObjectSelection.fromLogits(logits, encodedSize, base, grid.width, grid.height, stretched)
     }
 
     @JvmStatic private external fun nativeLoad(
         assets: AssetManager,
+        encoderParam: String,
+        encoderModel: String,
+        decoderParam: String,
+        decoderModel: String,
+        prompt: String,
+    ): Long
+
+    @JvmStatic private external fun nativeLoadSam2(
         encoderParam: String,
         encoderModel: String,
         decoderParam: String,

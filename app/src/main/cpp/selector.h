@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// MobileSAM object selection with ncnn. Portable C++: no Android dependency.
+// Object selection with ncnn: MobileSAM (bundled) or SAM 2.1 (model packs). Portable C++: no
+// Android dependency.
 #pragma once
 
 #include <memory>
@@ -35,19 +36,33 @@ public:
               const std::vector<unsigned char>& prompt, std::string* error);
 
     /**
+     * Loads SAM 2.1 from the files of a model pack: encoder and decoder, and [prompt] as for
+     * [load]. Its encoder sees the image stretched to a kSize square and also returns the two
+     * finer feature maps its decoder takes; taps are then in pixels of that square, and the
+     * masks cover all of it. Activations are kept in fp16 where the CPU has it, to save memory.
+     */
+    bool loadSam2(const std::string& encoderParamPath, const std::string& encoderModelPath,
+                  const std::string& decoderParamPath, const std::string& decoderModelPath,
+                  const std::vector<unsigned char>& prompt, std::string* error);
+
+    /**
      * Reads an RGBA image whose long edge is at most kSize, upright; later [select] calls
-     * look at it. This is the slow part: seconds on a phone.
+     * look at it. This is the slow part: seconds on a phone. MobileSAM sees it in the top left
+     * corner of the kSize square, SAM 2.1 stretched over all of it.
      */
     bool encode(const uint8_t* rgba, int w, int h, int stride, std::string* error);
 
     /**
-     * The object at the [n] taps of [coords] (x, y pairs in pixels of the encoded image),
+     * The object at the [n] taps of [coords] (x, y pairs in pixels of the kSize square),
      * included where [labels] is 1 and left out where it is 0. [out] receives kMaskSize
      * squared values, positive on the object.
      */
     bool select(const float* coords, const int* labels, int n, float* out, std::string* error);
 
 private:
+    bool setPrompt(const std::vector<unsigned char>& prompt, std::string* error);
+
+    bool sam2_ = false;
     std::unique_ptr<ncnn::Net> encoder_;
     std::unique_ptr<ncnn::Net> decoder_;
     // ncnn reads weights in place, so they must outlive the nets.
@@ -57,6 +72,8 @@ private:
     std::vector<float> embeddings_;   // 5 x 256
     ncnn::Mat densePe_;               // the position encoding of every embedding cell
     ncnn::Mat embedding_;             // the encoded image, empty until encode()
+    ncnn::Mat features0_;             // SAM 2.1's finer feature maps: 32 x 256 x 256
+    ncnn::Mat features1_;             // and 64 x 128 x 128
 };
 
 }  // namespace photograin

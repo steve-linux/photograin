@@ -25,7 +25,7 @@ Segmenter::~Segmenter() {
     net_.reset();
 }
 
-void Segmenter::configure() {
+void Segmenter::configure(bool pack) {
     net_ = std::make_unique<ncnn::Net>();
     net_->opt.use_vulkan_compute = false;
     net_->opt.use_fp16_packed = false;
@@ -33,10 +33,10 @@ void Segmenter::configure() {
     net_->opt.use_fp16_arithmetic = false;
     net_->opt.use_bf16_storage = false;
     useSafeCpuKernels(*net_);
-    if (size_ >= 1024) {
-        // At 1024 pixels the faster convolutions' work buffers take gigabytes (IS-Net peaks at
-        // 2.3 GB with them, 1.1 GB without), enough to get the app killed; without them it
-        // is even a little faster at this size.
+    if (pack) {
+        // The models of the packs are large: at 1024 pixels the faster convolutions' work
+        // buffers take gigabytes (IS-Net peaks at 2.3 GB with them, 1.1 GB without), enough to
+        // get the app killed; without them it is even a little faster at this size.
         net_->opt.use_winograd_convolution = false;
         net_->opt.use_sgemm_convolution = false;
         // Activations stored as fp16 where the CPU has it (ARM), still computed in fp32:
@@ -47,7 +47,7 @@ void Segmenter::configure() {
 }
 
 bool Segmenter::loadFiles(const std::string& paramPath, const std::string& modelPath, std::string* error) {
-    configure();
+    configure(true);
     if (net_->load_param(paramPath.c_str()) != 0) {
         *error = "Cannot read the model description";
         return false;
@@ -60,7 +60,7 @@ bool Segmenter::loadFiles(const std::string& paramPath, const std::string& model
 }
 
 bool Segmenter::load(const std::string& param, std::vector<unsigned char> model, std::string* error) {
-    configure();
+    configure(false);
     model_ = std::move(model);
     if (net_->load_param_mem(param.c_str()) != 0) {
         *error = "Cannot read the model description";

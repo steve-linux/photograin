@@ -1,0 +1,230 @@
+diff --git a/config.py b/config.py
+index cbbadc7..e4309bb 100644
+--- a/config.py
++++ b/config.py
+@@ -88,7 +88,7 @@ class Config():
+ 
+             'dino_v3_7b', 'dino_v3_h_plus', 'dino_v3_l',
+             'dino_v3_b', 'dino_v3_s_plus', 'dino_v3_s',
+-        ][3]
++        ][6]
+         self.freeze_bb = 'dino_v3' in self.bb
+         self.lateral_channels_in_collection = {
+             'vgg16': [512, 512, 256, 128], 'vgg16bn': [512, 512, 256, 128], 'resnet50': [2048, 1024, 512, 256],
+diff --git a/models/backbones/swin_v1.py b/models/backbones/swin_v1.py
+index 5df1fb7..ab79811 100644
+--- a/models/backbones/swin_v1.py
++++ b/models/backbones/swin_v1.py
+@@ -40,9 +40,10 @@ def window_partition(x, window_size):
+     Returns:
+         windows: (num_windows*B, window_size, window_size, C)
+     """
++    # Photograin export: batch 1 and at most 4 dimensions, which ncnn needs.
+     B, H, W, C = x.shape
+-    x = x.view(B, H // window_size, window_size, W // window_size, window_size, C)
+-    windows = x.permute(0, 1, 3, 2, 4, 5).contiguous().view(-1, window_size, window_size, C)
++    x = x.reshape(H // window_size, window_size, W // window_size, window_size * C)
++    windows = x.permute(0, 2, 1, 3).reshape(-1, window_size, window_size, C)
+     return windows
+ 
+ 
+@@ -58,8 +59,8 @@ def window_reverse(windows, window_size, H, W):
+         x: (B, H, W, C)
+     """
+     C = int(windows.shape[-1])
+-    x = windows.view(-1, H // window_size, W // window_size, window_size, window_size, C)
+-    x = x.permute(0, 1, 3, 2, 4, 5).contiguous().view(-1, H, W, C)
++    x = windows.reshape(H // window_size, W // window_size, window_size, window_size * C)
++    x = x.permute(0, 2, 1, 3).reshape(1, H, W, C)
+     return x
+ 
+ 
+@@ -122,8 +123,9 @@ class WindowAttention(nn.Module):
+         B_, N, C = x.shape
+         assert N == self.window_size[0] * self.window_size[1], "N must equal Wh*Ww for Swin window attention"
+ 
+-        qkv = self.qkv(x).reshape(B_, N, 3, self.num_heads, C // self.num_heads).permute(2, 0, 3, 1, 4)
+-        q, k, v = qkv.unbind(0)  # [B_, H, N, Dh]
++        qkv = self.qkv(x.reshape(B_ * N, C)).reshape(B_, N, 3 * C)  # 2D for ncnn's InnerProduct
++        q, k, v = [qkv[:, :, i * C:(i + 1) * C].reshape(B_, N, self.num_heads, C // self.num_heads).permute(0, 2, 1, 3)
++                   for i in range(3)]
+         relative_position_bias = self.relative_position_bias_table[self.relative_position_index.view(-1)].view(
+             N, N, -1
+         ).permute(2, 0, 1).unsqueeze(0).to(dtype=q.dtype, device=q.device)
+@@ -131,17 +133,22 @@ class WindowAttention(nn.Module):
+             mask = mask.to(dtype=q.dtype).unsqueeze(1)
+ 
+         if config.SDPA_enabled:
+-            attn_mask = relative_position_bias
++            # Heads folded into the batch, each attention problem 3D with its own [N, N]
++            # mask (relative position bias plus the shifted-window mask): ncnn friendly.
++            H = self.num_heads
++            attn_mask = relative_position_bias.expand(B_, H, N, N)
+             if mask is not None:
+                 attn_mask = attn_mask + mask
+-
+-            attn_out = F.scaled_dot_product_attention(
+-                q, k, v,
+-                attn_mask=attn_mask,    # None or [B_|1, H|1, N, N]
+-                dropout_p=self.attn_drop_prob if self.training else 0.0,
+-                is_causal=False
+-            )  # [B_, H, N, Dh]
+-            x = attn_out.transpose(1, 2).reshape(B_, N, C)
++            attn_mask = attn_mask.reshape(B_ * H, N, N)
++            # Plain products and a softmax rather than SDPA, which older ncnn runs wrongly with
++            # several threads for some shapes.
++            qh = q.reshape(B_ * H, N, C // H) * self.scale
++            attn = torch.softmax(qh @ k.reshape(B_ * H, N, C // H).transpose(-2, -1) + attn_mask, dim=-1)
++            attn_out = (attn @ v.reshape(B_ * H, N, C // H)).reshape(B_, H, N, C // H)
++            x = attn_out.transpose(1, 2).reshape(B_ * N, C)
++            x = self.proj(x).reshape(B_, N, C)
++            x = self.proj_drop(x)
++            return x
+         else:
+             q = q * self.scale
+             attn = q @ k.transpose(-2, -1)
+@@ -296,12 +303,12 @@ class PatchMerging(nn.Module):
+         if pad_input:
+             x = F.pad(x, (0, 0, 0, W % 2, 0, H % 2))
+ 
+-        x0 = x[:, 0::2, 0::2, :]  # B H/2 W/2 C
+-        x1 = x[:, 1::2, 0::2, :]  # B H/2 W/2 C
+-        x2 = x[:, 0::2, 1::2, :]  # B H/2 W/2 C
+-        x3 = x[:, 1::2, 1::2, :]  # B H/2 W/2 C
+-        x = torch.cat([x0, x1, x2, x3], -1)  # B H/2 W/2 4*C
+-        x = x.view(B, -1, 4 * C)  # B H/2*W/2 4*C
++        # Photograin export: the four strided samplings as one space-to-depth, which ncnn has.
++        Hh, Wh = int(x.shape[1]) // 2, int(x.shape[2]) // 2
++        t = F.pixel_unshuffle(x.permute(0, 3, 1, 2), 2)  # B, C*4 (ry, rx), H/2, W/2
++        t = t.reshape(1, C, 4, Hh * Wh).permute(0, 2, 1, 3)  # B, 4, C, L
++        t = torch.cat([t[:, 0:1], t[:, 2:3], t[:, 1:2], t[:, 3:4]], 1)  # order of x0, x1, x2, x3
++        x = t.reshape(1, 4 * C, Hh * Wh).permute(0, 2, 1)
+ 
+         x = self.norm(x)
+         x = self.reduction(x)
+@@ -380,25 +387,20 @@ class BasicLayer(nn.Module):
+ 
+         # calculate attention mask for SW-MSA
+         # Turn int to torch.tensor for the compatiability with torch.compile in PyTorch >= 2.5.
+-        Hp = torch.ceil(torch.tensor(H) / self.window_size).to(torch.int64) * self.window_size
+-        Wp = torch.ceil(torch.tensor(W) / self.window_size).to(torch.int64) * self.window_size
+-        img_mask = torch.zeros((1, Hp, Wp, 1), device=x.device)  # 1 Hp Wp 1
+-        h_slices = (slice(0, -self.window_size),
+-                    slice(-self.window_size, -self.shift_size),
+-                    slice(-self.shift_size, None))
+-        w_slices = (slice(0, -self.window_size),
+-                    slice(-self.window_size, -self.shift_size),
+-                    slice(-self.shift_size, None))
++        # Photograin export: the mask depends only on the size, so it is built as a constant.
++        import numpy as np
++        ws, ss = self.window_size, self.shift_size
++        Hp = int(np.ceil(int(H) / ws)) * ws
++        Wp = int(np.ceil(int(W) / ws)) * ws
++        img = np.zeros((Hp, Wp), dtype=np.float32)
+         cnt = 0
+-        for h in h_slices:
+-            for w in w_slices:
+-                img_mask[:, h, w, :] = cnt
++        for h in (slice(0, -ws), slice(-ws, -ss), slice(-ss, None)):
++            for w in (slice(0, -ws), slice(-ws, -ss), slice(-ss, None)):
++                img[h, w] = cnt
+                 cnt += 1
+-
+-        mask_windows = window_partition(img_mask, self.window_size)  # nW, window_size, window_size, 1
+-        mask_windows = mask_windows.view(-1, self.window_size * self.window_size)
+-        attn_mask = mask_windows.unsqueeze(1) - mask_windows.unsqueeze(2)
+-        attn_mask = attn_mask.masked_fill(attn_mask != 0, float('-inf')).masked_fill(attn_mask == 0, float(0.0)).to(x.dtype)
++        win = img.reshape(Hp // ws, ws, Wp // ws, ws).transpose(0, 2, 1, 3).reshape(-1, ws * ws)
++        diff = win[:, None, :] - win[:, :, None]
++        attn_mask = torch.from_numpy(np.where(diff != 0, -100.0, 0.0).astype(np.float32)).to(x.dtype)
+ 
+         for blk in self.blocks:
+             blk.H, blk.W = H, W
+diff --git a/models/birefnet.py b/models/birefnet.py
+index de186ce..474184a 100644
+--- a/models/birefnet.py
++++ b/models/birefnet.py
+@@ -16,6 +16,13 @@ from models.modules.aspp import ASPP, ASPPDeformable
+ def image2patches(image, grid_h=2, grid_w=2, patch_ref=None, transformation='b c (hg h) (wg w) -> (b hg wg) c h w'):
+     if patch_ref is not None:
+         grid_h, grid_w = image.shape[-2] // patch_ref.shape[-2], image.shape[-1] // patch_ref.shape[-1]
++    if transformation == 'b c (hg h) (wg w) -> b (c hg wg) h w' and image.shape[0] == 1:
++        # Photograin export: the same rearrangement with at most 4 dimensions after the batch.
++        c, H, W = int(image.shape[1]), int(image.shape[2]), int(image.shape[3])
++        grid_h, grid_w = int(grid_h), int(grid_w)
++        h, w = H // grid_h, W // grid_w
++        x = image.reshape(1, c * grid_h, h, grid_w, w).permute(0, 1, 3, 2, 4)
++        return x.reshape(1, c * grid_h * grid_w, h, w)
+     patches = rearrange(image, transformation, hg=grid_h, wg=grid_w)
+     return patches
+ 
+diff --git a/models/modules/aspp.py b/models/modules/aspp.py
+index 35462a4..15f53b8 100644
+--- a/models/modules/aspp.py
++++ b/models/modules/aspp.py
+@@ -57,7 +57,7 @@ class ASPP(nn.Module):
+         x3 = self.aspp3(x)
+         x4 = self.aspp4(x)
+         x5 = self.global_avg_pool(x)
+-        x5 = F.interpolate(x5, size=x1.size()[2:], mode='bilinear', align_corners=True)
++        x5 = F.interpolate(x5, size=x1.size()[2:], mode='nearest')  # 1x1 input: same values; bilinear with align_corners breaks older ncnn
+         x = torch.cat((x1, x2, x3, x4, x5), dim=1)
+ 
+         x = self.conv1(x)
+@@ -109,7 +109,7 @@ class ASPPDeformable(nn.Module):
+         x1 = self.aspp1(x)
+         x_aspp_deforms = [aspp_deform(x) for aspp_deform in self.aspp_deforms]
+         x5 = self.global_avg_pool(x)
+-        x5 = F.interpolate(x5, size=x1.size()[2:], mode='bilinear', align_corners=True)
++        x5 = F.interpolate(x5, size=x1.size()[2:], mode='nearest')  # 1x1 input: same values; bilinear with align_corners breaks older ncnn
+         x = torch.cat((x1, *x_aspp_deforms, x5), dim=1)
+ 
+         x = self.conv1(x)
+diff --git a/models/modules/deform_conv.py b/models/modules/deform_conv.py
+index 43f5e57..11fbf12 100644
+--- a/models/modules/deform_conv.py
++++ b/models/modules/deform_conv.py
+@@ -54,13 +54,33 @@ class DeformableConv2d(nn.Module):
+         offset = self.offset_conv(x)#.clamp(-max_offset, max_offset)
+         modulator = 2. * torch.sigmoid(self.modulator_conv(x))
+         
+-        x = deform_conv2d(
+-            input=x,
+-            offset=offset,
+-            weight=self.regular_conv.weight,
+-            bias=self.regular_conv.bias,
+-            padding=self.padding,
+-            mask=modulator,
+-            stride=self.stride,
+-        )
+-        return x
++        return modulated_deform_conv(x, offset, modulator, self.regular_conv, self.padding)
++
++
++def modulated_deform_conv(x, offset, mask, conv, padding):
++    """
++    Photograin export: deformable convolution (stride 1) as one grid_sample and a 1 x 1
++    convolution, ops that ncnn has. Same result as torchvision's deform_conv2d.
++    """
++    import numpy as np
++    import torch.nn.functional as F
++    C, H, W = int(x.shape[1]), int(x.shape[2]), int(x.shape[3])
++    kh, kw = conv.kernel_size
++    K = kh * kw
++    pad = padding if isinstance(padding, int) else padding[0]
++    ys, xs = np.meshgrid(np.arange(H, dtype=np.float32), np.arange(W, dtype=np.float32), indexing='ij')
++    base_y = np.stack([ys - pad + ky for ky in range(kh) for kx in range(kw)])  # K, H, W
++    base_x = np.stack([xs - pad + kx for ky in range(kh) for kx in range(kw)])
++    sy = 2.0 / max(H - 1, 1)
++    sx = 2.0 / max(W - 1, 1)
++    base_y = torch.from_numpy((base_y * sy - 1).reshape(1, K * H, W))
++    base_x = torch.from_numpy((base_x * sx - 1).reshape(1, K * H, W))
++    off = offset.reshape(1, K, 2, H * W)
++    dy = off[:, :, 0].reshape(1, K * H, W)
++    dx = off[:, :, 1].reshape(1, K * H, W)
++    grid = torch.stack([base_x + dx * sx, base_y + dy * sy], dim=3)  # 1, K*H, W, 2
++    sampled = F.grid_sample(x, grid, mode='bilinear', padding_mode='zeros', align_corners=True)  # 1, C, K*H, W
++    sampled = sampled * mask.reshape(1, 1, K * H, W)
++    sampled = sampled.reshape(1, C, K, H * W).permute(0, 2, 1, 3).reshape(1, K * C, H, W)
++    weight = conv.weight.permute(0, 2, 3, 1).reshape(conv.out_channels, K * C, 1, 1)
++    return F.conv2d(sampled, weight, conv.bias)

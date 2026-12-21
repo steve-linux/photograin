@@ -128,7 +128,8 @@ set(NCNN_LAYERS Input Convolution PReLU PixelShuffle Interp BinaryOp Split Pooli
                 HardSigmoid Mish ELU Eltwise Concat
                 GELU LayerNorm MatMul Permute Slice Softmax Squeeze
                 MultiHeadAttention  # Depth Anything V2 (depth pack)
-                SDPA)  # SCUNet's window attention, on the GPU as well
+                SDPA  # SCUNet's window attention, on the GPU as well
+                GridSample Reorg)  # BiRefNet (subject pack)
 file(STRINGS ncnn/src/CMakeLists.txt NCNN_LAYER_LINES REGEX "^ncnn_add_layer\\(")
 foreach(line ${NCNN_LAYER_LINES})
     string(REGEX REPLACE "^ncnn_add_layer\\(([A-Za-z0-9_]+).*" "\\1" layer "${line}")

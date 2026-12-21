@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.steve_linux.photograin.data
 
+import android.app.ActivityManager
 import android.content.Context
 import android.net.Uri
+import android.util.Log
 import io.github.steve_linux.photograin.model.ModelPack
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -84,5 +86,17 @@ object ModelPacks {
     fun remove(context: Context, pack: ModelPack) {
         dir(context, pack).deleteRecursively()
         installed(context)
+    }
+
+    /**
+     * Whether the system has [bytes] of memory free, without running low, to run the model of
+     * pack [what]: with less the system would kill the app, so a smaller model runs instead.
+     */
+    fun roomFor(context: Context, bytes: Long, what: String): Boolean {
+        val manager = context.getSystemService(ActivityManager::class.java) ?: return true
+        val info = ActivityManager.MemoryInfo().also { manager.getMemoryInfo(it) }
+        val room = !info.lowMemory && info.availMem - info.threshold >= bytes
+        if (!room) Log.w("ModelPacks", "Not enough memory for $what (${info.availMem shr 20} MB free): using a smaller model")
+        return room
     }
 }

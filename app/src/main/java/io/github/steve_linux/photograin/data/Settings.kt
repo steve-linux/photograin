@@ -3,6 +3,7 @@ package io.github.steve_linux.photograin.data
 
 import android.content.Context
 import android.net.Uri
+import io.github.steve_linux.photograin.model.MaskQuality
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -29,6 +30,10 @@ data class AppSettings(
     /** Starting values of the export dialog, including whether to keep metadata and location. */
     val export: ExportOptions = ExportOptions(),
     val theme: ThemeMode = ThemeMode.SYSTEM,
+    /** The model of the subject mask (see SubjectSegmenter): the best installed by default. */
+    val subjectQuality: MaskQuality = MaskQuality.HIGH,
+    /** The model of the object selection with a tap (see ObjectSelector). */
+    val selectionQuality: MaskQuality = MaskQuality.HIGH,
 )
 
 /** App-wide settings in SharedPreferences, shared by every screen through [state]. */
@@ -65,6 +70,8 @@ class SettingsStore private constructor(context: Context) {
                     .mapNotNull { name -> MetadataGroup.entries.firstOrNull { it.name == name } }.toSet(),
             ),
             theme = enumOf(prefs.getString(KEY_THEME, null), d.theme),
+            subjectQuality = enumOf(prefs.getString(KEY_SUBJECT_QUALITY, null), d.subjectQuality),
+            selectionQuality = enumOf(prefs.getString(KEY_SELECTION_QUALITY, null), d.selectionQuality),
         )
     }
 
@@ -83,6 +90,8 @@ class SettingsStore private constructor(context: Context) {
             // All of the export defaults, IPTC, sharpening and signature included; the keys above stay for older versions.
             .putString(KEY_EXPORT_JSON, ExportPresets.json.encodeToString(ExportOptions.serializer(), s.export))
             .putString(KEY_THEME, s.theme.name)
+            .putString(KEY_SUBJECT_QUALITY, s.subjectQuality.name)
+            .putString(KEY_SELECTION_QUALITY, s.selectionQuality.name)
             .apply()
     }
 
@@ -99,6 +108,8 @@ class SettingsStore private constructor(context: Context) {
         private const val KEY_DROPPED = "export_dropped_metadata"
         private const val KEY_THEME = "theme"
         private const val KEY_EXPORT_JSON = "export_options"
+        private const val KEY_SUBJECT_QUALITY = "subject_quality"
+        private const val KEY_SELECTION_QUALITY = "selection_quality"
 
         @Volatile private var instance: SettingsStore? = null
 

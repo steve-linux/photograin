@@ -523,7 +523,7 @@ a { color: #1557c0; }
 <h2>13.6 Sfondo e posizione</h2>
 <figure><img src="img/rimuovi-sfondo.jpg" alt=""><figcaption>Rimuovi sfondo: sfondo trasparente</figcaption></figure>
 <p>Sulla maschera Soggetto, <b>Rimuovi sfondo</b> offre quattro scelte: <b>Mantieni</b>, <b>Trasparente</b> (si conserva in PNG e WebP), <b>Colore</b> a tinta unita, oppure <b>Foto</b>, che riempie la cornice dietro al soggetto. In <b>Posizione</b> scegli <b>Sposta soggetto</b> o <b>Sposta sfondo</b>: trascina con un dito, avvicina o allontana due dita per ridimensionare e ruotale per girare.</p>
-<div class="note">Per bordi più fini su capelli e pelo importa il pacchetto <b>Scontorno preciso (IS-Net)</b>: è più lento, fino a mezzo minuto per foto.</div>
+<div class="note">Per bordi più fini su capelli e pelo importa il pacchetto <b>Scontorno preciso (IS-Net)</b> o <b>Scontorno finissimo (BiRefNet)</b>; per selezionare con più precisione un oggetto col tocco, <b>Selezione oggetti</b> (SAM 2.1 tiny o small). In <span class="ui">Impostazioni → Qualità delle maschere IA</span> scegli per ciascuna Leggera, Media o Alta (vedi capitolo 22).</div>
 
 <h2>13.7 Sfocatura obiettivo e profondità</h2>
 <ul>
@@ -757,12 +757,25 @@ a { color: #1557c0; }
 </ol>
 <table>
 <tr><th>Pacchetto</th><th>File</th><th>Dimensione</th><th>Abilita</th></tr>
-<tr><td>Scontorno preciso (IS-Net)</td><td>photograin-isnet.zip</td><td>88 MB</td><td>Bordi più fini su capelli e pelo per Soggetto e Rimuovi sfondo</td></tr>
+<tr><td>Scontorno preciso (IS-Net)</td><td>photograin-isnet.zip</td><td>88 MB</td><td>Bordi più fini su capelli e pelo per Soggetto e Rimuovi sfondo (qualità media)</td></tr>
+<tr><td>Scontorno finissimo (BiRefNet)</td><td>photograin-birefnet.zip</td><td>225 MB</td><td>I bordi più precisi per Soggetto e Rimuovi sfondo (qualità alta); serve circa 1,5 GB di memoria libera</td></tr>
+<tr><td>Selezione oggetti, media (SAM 2.1 tiny)</td><td>photograin-sam2-tiny.zip</td><td>88 MB</td><td>Selezione più precisa dell'oggetto toccato (qualità media)</td></tr>
+<tr><td>Selezione oggetti, alta (SAM 2.1 small)</td><td>photograin-sam2-small.zip</td><td>102 MB</td><td>Come la precedente, un po' più precisa e più lenta (qualità alta)</td></tr>
 <tr><td>Riduzione rumore IA (SCUNet)</td><td>photograin-denoise.zip</td><td>39 MB</td><td>Riduzione rumore IA in Dettagli</td></tr>
 <tr><td>Maschere IA (persone e paesaggio)</td><td>photograin-masks.zip</td><td>23 MB</td><td>Maschere Persone/Paesaggio, preset adattivi relativi, Rimuovi persone/imperfezioni, ricerca per contenuto, occhi nella raccolta assistita</td></tr>
 <tr><td>Profondità (Depth Anything V2)</td><td>photograin-depth.zip</td><td>51 MB</td><td>Sfocatura obiettivo con profondità, maschere Intervallo di profondità</td></tr>
 <tr><td>Volti (YuNet e SFace)</td><td>photograin-faces.zip</td><td>19 MB</td><td>Scheda Persone</td></tr>
 </table>
+<h2>Qualità delle maschere IA</h2>
+<p>Per la maschera <b>Soggetto</b> (e Rimuovi sfondo) e per l'<b>oggetto selezionato col tocco</b> scegli quale modello usare: <b>Leggera</b> usa quello incluso nell'app, il più veloce; <b>Media</b> e <b>Alta</b> usano i pacchetti, più precisi ma più lenti e con più bisogno di memoria. Sotto ogni scelta vedi il modello e se il suo pacchetto è installato.</p>
+<table>
+<tr><th>Qualità</th><th>Soggetto</th><th>Oggetto col tocco</th></tr>
+<tr><td>Leggera</td><td>U²-Net-p (incluso)</td><td>MobileSAM (incluso)</td></tr>
+<tr><td>Media</td><td>IS-Net</td><td>SAM 2.1 tiny</td></tr>
+<tr><td>Alta (predefinita)</td><td>BiRefNet</td><td>SAM 2.1 small</td></tr>
+</table>
+<div class="note">Se il pacchetto della qualità scelta non è installato, o in quel momento il telefono ha poca memoria libera, Photograin usa da solo il modello più piccolo successivo, fino a quello incluso: la maschera si ottiene sempre.</div>
+
 <div class="warn">Se compare «Il file si è danneggiato durante il download», riscaricalo e importa la nuova copia. Un pacchetto si può rimuovere in qualsiasi momento con <span class="ui">Rimuovi</span>.</div>
 
 <h2>Sincronizzazione senza Internet</h2>
@@ -847,6 +860,8 @@ a { color: #1557c0; }
 <tr><td>Rimozione oggetti</td><td>MI-GAN</td><td>MIT</td><td>Incluso</td></tr>
 <tr><td>Ingrandimento</td><td>Real-ESRGAN</td><td>BSD-3-Clause</td><td>Incluso</td></tr>
 <tr><td>Scontorno preciso</td><td>IS-Net</td><td>Apache-2.0</td><td>Pacchetto</td></tr>
+<tr><td>Scontorno finissimo</td><td>BiRefNet</td><td>MIT</td><td>Pacchetto</td></tr>
+<tr><td>Selezione oggetti</td><td>SAM 2.1 tiny e small</td><td>Apache-2.0</td><td>Pacchetto</td></tr>
 <tr><td>Riduzione rumore</td><td>SCUNet</td><td>Apache-2.0</td><td>Pacchetto</td></tr>
 <tr><td>Persone e paesaggio</td><td>MediaPipe, DeepLab</td><td>Apache-2.0</td><td>Pacchetto</td></tr>
 <tr><td>Profondità</td><td>Depth Anything V2 Small</td><td>Apache-2.0</td><td>Pacchetto</td></tr>

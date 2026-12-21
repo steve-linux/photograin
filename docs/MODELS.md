@@ -219,6 +219,126 @@ picco scende a circa 0,5 GB, misurato con ncnn compilato per aarch64 ed eseguito
 maschera ancora uguale a onnxruntime sul 99,96% dei pixel (differenza media 0,001). Se il
 telefono ha meno di 1 GB libero, l'app usa U²-Net-p per quella volta.
 
+## BiRefNet (scontorno finissimo)
+
+`photograin-birefnet.zip` contiene `birefnet.ncnn.param` e `birefnet.ncnn.bin`: il modello
+**BiRefNet** (Peng Zheng et al., «Bilateral Reference for High-Resolution Dichotomous Image
+Segmentation», CAAI AIR 2024) nella versione leggera «general» con backbone Swin-T, convertito per
+ncnn con pesi in fp16. È il modello della qualità **alta** della maschera «Soggetto» e di
+«Rimuovi sfondo» (Impostazioni → Qualità delle maschere IA). È stato addestrato a 1024×1024;
+l'app lo usa a metà risoluzione, 512×512, che richiede un quarto di memoria e di tempo con una
+maschera ancora più fine di IS-Net.
+
+- **Licenza**: MIT, come il codice e i pesi di [BiRefNet](https://github.com/ZhengPeng7/BiRefNet).
+- **Pesi originali**: `BiRefNet-general-bb_swin_v1_tiny-epoch_232.pth` della release `v1` di
+  BiRefNet: <https://github.com/ZhengPeng7/BiRefNet/releases/download/v1/BiRefNet-general-bb_swin_v1_tiny-epoch_232.pth>
+  SHA-256 `6a1e050c6ec2697e5ed268455df544782b023acf8643ab771250979094875ab1`.
+  Ingresso: RGB 512×512 normalizzato come ImageNet (media 0,485 / 0,456 / 0,406, deviazione
+  0,229 / 0,224 / 0,225); uscita: la maschera 0..1 (la previsione più fine, dopo la sigmoide).
+- **Adattamento**: [`tools/birefnet/birefnet.patch`](../tools/birefnet/birefnet.patch), applicata
+  al commit `0dcc78392cd6f4b4f67d0d144a8459e1e2060223` di BiRefNet, sceglie il backbone Swin-T e
+  riscrive le stesse operazioni in una forma che ncnn esegue: al più 4 dimensioni, livelli lineari
+  su dati 2D, l'attenzione a finestre come prodotti e softmax con la maschera delle finestre
+  spostate come costante, il PatchMerging come `pixel_unshuffle`, le convoluzioni deformabili come
+  un `grid_sample` seguito da una convoluzione 1×1, e il ricampionamento da 1×1 del ramo globale di
+  ASPP come «nearest» (stessi valori). Il modello così modificato dà in PyTorch la stessa maschera
+  dell'originale a meno di 0,00002.
+- **Conversione**: [`tools/birefnet/convert.sh`](../tools/birefnet/convert.sh) con pnnx 20260526,
+  torch 2.9.1, timm 1.0.32, einops, kornia e huggingface_hub.
+- **File prodotti**:
+  - `birefnet_512.ncnn.param` SHA-256 `3396b26ffc7a54dff636bb40c9931bf87fef490d7b4f2e323af1a42867ae1ff3`
+  - `birefnet_512.ncnn.bin` SHA-256 `498b564cfb8ac34b9b5b916c505d3def6ea3e0cb02f288e75a001dd5948a872f`
+  - `photograin-birefnet.zip` (225 MB) SHA-256 `f91f2e2ab573da31d51dc528189f47ade1e8c4719ced05e23424527d7e67a600`
+
+Per rigenerarlo:
+
+```sh
+cd tools/birefnet
+git clone https://github.com/ZhengPeng7/BiRefNet
+git -C BiRefNet checkout 0dcc78392cd6f4b4f67d0d144a8459e1e2060223
+git -C BiRefNet apply ../birefnet.patch
+curl -LO https://github.com/ZhengPeng7/BiRefNet/releases/download/v1/BiRefNet-general-bb_swin_v1_tiny-epoch_232.pth
+sh convert.sh
+```
+
+e caricare `photograin-birefnet.zip` nella release `models-1`. Verificato rispetto a PyTorch su
+due foto con ncnn 20260526, la versione dell'app, dal suo modulo Python: la maschera coincide su più
+del 99,99% dei pixel (differenza media 0,00001, massima 0,007), con 4 e con 8 thread. Sul PC
+(4 thread) richiede circa 1,3 secondi e 2 GB di memoria al picco, pesi compresi in fp32; sul
+telefono, con le attivazioni in fp16, circa la metà. L'app lo usa se ha almeno 1,5 GB liberi,
+altrimenti passa a IS-Net o a U²-Net-p. La conversione è riproducibile: due esecuzioni danno lo
+stesso zip.
+
+Note sulla conversione, per chi la ripete: la versione di ncnn dell'app non conosce i batch
+impliciti delle versioni successive (pnnx recenti producono modelli che lì danno maschere
+sbagliate), e il suo livello SDPA con più thread si blocca su alcune forme. Per questo le
+attenzioni sono prodotti e softmax, e la conversione va fatta con pnnx 20260526.
+
+## SAM 2.1 tiny e small (selezione oggetti)
+
+`photograin-sam2-tiny.zip` e `photograin-sam2-small.zip` contengono `sam2_encoder.ncnn.{param,bin}`,
+`sam2_decoder.ncnn.{param,bin}` e `sam2_prompt.bin`: il modello **SAM 2.1** di Meta (Nikhila Ravi
+et al., «SAM 2: Segment Anything in Images and Videos», 2024) nelle taglie tiny e small, con
+encoder Hiera, convertito per ncnn con pesi in fp16. Sono i modelli delle qualità **media** (tiny)
+e **alta** (small) della selezione di un oggetto con un tocco, al posto di MobileSAM. L'app usa
+solo la parte per le immagini, non quella per i video.
+
+- **Licenza**: Apache-2.0, come il codice e i pesi di [SAM 2](https://github.com/facebookresearch/sam2).
+- **Pesi originali**:
+  <https://dl.fbaipublicfiles.com/segment_anything_2/092824/sam2.1_hiera_tiny.pt>
+  SHA-256 `7402e0d864fa82708a20fbd15bc84245c2f26dff0eb43a4b5b93452deb34be69` e
+  <https://dl.fbaipublicfiles.com/segment_anything_2/092824/sam2.1_hiera_small.pt>
+  SHA-256 `6d1aa6f30de5c92224f8172114de081d104bbd23dd9dc5c58996f0cad5dc4d38`.
+- **Divisione**: [`tools/sam2/export.py`](../tools/sam2/export.py) esporta, come per MobileSAM,
+  - l'encoder: la foto stirata su un quadrato 1024×1024 (come fa `SAM2ImagePredictor`) e
+    normalizzata come MobileSAM; uscite l'immagine codificata 256×64×64, con già aggiunto
+    l'embedding «nessuna memoria», e le due mappe più fini che usa il decoder, 32×256×256 e
+    64×128×128;
+  - il decoder senza maschera di ingresso: l'immagine codificata, un token per tocco più uno
+    «nessun punto», la codifica di posizione delle 64×64 celle e le due mappe fini; uscita
+    quattro maschere 256×256 con i loro punteggi, scelte come per MobileSAM;
+  - `sam2_prompt.bin`, nello stesso formato di `mobilesam_prompt.bin`.
+
+  Lo script usa il codice di SAM 2 così com'è e ne riscrive per l'esportazione quattro funzioni
+  senza cambiarne il risultato: l'attenzione di Hiera e quella del decoder come prodotti e
+  softmax con le teste unite al batch, la divisione in finestre in 4 dimensioni, il pooling delle
+  query su dati 3D, e la codifica di posizione a finestre come costante.
+- **Conversione**: [`tools/sam2/convert.sh`](../tools/sam2/convert.sh) con pnnx 20260526, torch
+  2.9.1, hydra-core e iopath, dal commit `2b90b9f5ceec907a1c18123530e92e794ad901a4` di SAM 2.
+- **File prodotti** (il decoder è lo stesso nelle due taglie, con pesi diversi):
+  - tiny: `sam2_encoder.ncnn.param` SHA-256 `00f20c1ca5f2f5d3dd717190feb05a590c30fd39352dff99be337cda2317c365`,
+    `sam2_encoder.ncnn.bin` SHA-256 `ef72ef41473d013d7b46e2fca897688021ede445f02ecff0daf62f88c5dc08e7`,
+    `sam2_decoder.ncnn.param` SHA-256 `fed92ec0b4966b01ed13c4979ec1db70359d08919f1828516bd944a01c3e97e8`,
+    `sam2_decoder.ncnn.bin` SHA-256 `1747fa1e809d55604c07b86a8a1ecfaa420e29110e41c28b5eca5da8d976a97c`,
+    `sam2_prompt.bin` SHA-256 `be1fae6f5b6c1b3f91511a8ff0f699396e6ded2ea97552f113aad289ff762890`;
+    `photograin-sam2-tiny.zip` (88 MB) SHA-256 `f6f709983cf810afa9a0fde0a354fc9106ee429654e4f24d5af856a2c4fbf32e`
+  - small: `sam2_encoder.ncnn.param` SHA-256 `06dd2276ca08255bf3e66ac5be83d00935b5153f6ac42bb0e8a4da6e0177bd7c`,
+    `sam2_encoder.ncnn.bin` SHA-256 `0ebd5d568cd027c0945cd75f5d637b32ebbd1edd40b449130d656441aaeebb32`,
+    `sam2_decoder.ncnn.param` SHA-256 `fed92ec0b4966b01ed13c4979ec1db70359d08919f1828516bd944a01c3e97e8`,
+    `sam2_decoder.ncnn.bin` SHA-256 `91ec410b9b92e68c14a37f63bd46a1026a87764bbcaf1e1821362cf1b7f3bb53`,
+    `sam2_prompt.bin` SHA-256 `3a43a0abba1d02eaded6e7b22bfedb5c221e9d077696c8680229504282305efc`;
+    `photograin-sam2-small.zip` (102 MB) SHA-256 `7e62d7cf5a7c83fbf7a2fba4e24be34c1a2641f095546b3a2f4938a28de88345`
+
+Per rigenerarli:
+
+```sh
+cd tools/sam2
+git clone https://github.com/facebookresearch/sam2
+git -C sam2 checkout 2b90b9f5ceec907a1c18123530e92e794ad901a4
+curl -LO https://dl.fbaipublicfiles.com/segment_anything_2/092824/sam2.1_hiera_tiny.pt
+curl -LO https://dl.fbaipublicfiles.com/segment_anything_2/092824/sam2.1_hiera_small.pt
+sh convert.sh tiny
+sh convert.sh small
+```
+
+e caricare i due zip nella release `models-1`. Verificato rispetto a `SAM2ImagePredictor` di
+PyTorch su una foto con un tocco, con ncnn 20260526 dal modulo Python e la stessa preparazione di
+`selector.cpp`: le tre maschere coincidono su più del 99,98% dei pixel, i valori differiscono di
+al più 0,08 e i punteggi di al più 0,001. Sul PC (4 thread) l'encoder richiede circa 2,5 secondi
+(tiny) o 2,9 (small), il decoder 0,07–0,09. L'app li usa se ha almeno 1 GB libero, altrimenti
+passa alla taglia sotto o a MobileSAM. La conversione è riproducibile: due esecuzioni danno lo
+stesso zip.
+
 ## SCUNet (riduzione rumore con IA)
 
 `photograin-denoise.zip` contiene `scunet.ncnn.param` e `scunet.ncnn.bin`: il modello **SCUNet**

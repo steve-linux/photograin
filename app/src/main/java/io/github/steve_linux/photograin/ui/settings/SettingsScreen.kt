@@ -67,6 +67,7 @@ import io.github.steve_linux.photograin.data.ModelPacks
 import io.github.steve_linux.photograin.data.SaveLocation
 import io.github.steve_linux.photograin.data.SettingsStore
 import io.github.steve_linux.photograin.data.ThemeMode
+import io.github.steve_linux.photograin.model.MaskQuality
 import io.github.steve_linux.photograin.model.ModelPack
 import io.github.steve_linux.photograin.ui.editor.ExportOptionsEditor
 import kotlinx.coroutines.Dispatchers
@@ -94,6 +95,8 @@ private val LIBRARIES = listOf(
     "MI-GAN (Picsart AI Research)" to "MIT",
     "MobileSAM (Segment Anything)" to "Apache-2.0",
     "IS-Net (DIS), model pack" to "Apache-2.0",
+    "BiRefNet, model pack" to "MIT",
+    "SAM 2.1 (Segment Anything 2), model packs" to "Apache-2.0",
     "SCUNet (AI noise reduction), model pack" to "Apache-2.0",
     "MediaPipe Selfie Multiclass and Face Landmarker (Google), AI masks pack" to "Apache-2.0",
     "DeepLab v3+ MobileNetV2 ADE20K (TensorFlow Model Garden), AI masks pack" to "Apache-2.0",
@@ -232,6 +235,13 @@ fun SettingsScreen(onClose: () -> Unit, onShowTips: () -> Unit) {
 
             ModelsSection()
 
+            MaskQualitySection(
+                settings.subjectQuality,
+                settings.selectionQuality,
+                onSubject = { q -> store.update { it.copy(subjectQuality = q) } },
+                onSelection = { q -> store.update { it.copy(selectionQuality = q) } },
+            )
+
             PeopleSection()
 
             SyncSection()
@@ -326,6 +336,9 @@ private fun ModelsSection() {
             ModelPack.MASKS -> R.string.settings_model_masks to R.string.settings_model_masks_desc
             ModelPack.DEPTH -> R.string.settings_model_depth to R.string.settings_model_depth_desc
             ModelPack.FACES -> R.string.settings_model_faces to R.string.settings_model_faces_desc
+            ModelPack.BIREFNET -> R.string.settings_model_birefnet to R.string.settings_model_birefnet_desc
+            ModelPack.SAM2_TINY -> R.string.settings_model_sam2_tiny to R.string.settings_model_sam2_tiny_desc
+            ModelPack.SAM2_SMALL -> R.string.settings_model_sam2_small to R.string.settings_model_sam2_small_desc
             else -> R.string.settings_model_isnet to R.string.settings_model_isnet_desc
         }
         InfoRow(
@@ -372,6 +385,62 @@ private fun ModelsSection() {
             color = if (it == R.string.settings_model_imported) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
         )
+    }
+}
+
+/**
+ * The quality of the subject mask and of the object selection (see [MaskQuality]): which model
+ * each uses, and whether its pack is installed.
+ */
+@Composable
+private fun MaskQualitySection(
+    subject: MaskQuality,
+    selection: MaskQuality,
+    onSubject: (MaskQuality) -> Unit,
+    onSelection: (MaskQuality) -> Unit,
+) {
+    val installed by ModelPacks.state.collectAsStateWithLifecycle()
+    Section(R.string.settings_mask_quality)
+    Text(
+        stringResource(R.string.settings_mask_quality_hint),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 16.dp),
+    )
+    val groups = listOf(
+        Triple(R.string.settings_quality_subject, subject to onSubject, listOf("U²-Net-p" to null, "IS-Net" to ModelPack.ISNET, "BiRefNet" to ModelPack.BIREFNET)),
+        Triple(
+            R.string.settings_quality_selection,
+            selection to onSelection,
+            listOf("MobileSAM" to null, "SAM 2.1 tiny" to ModelPack.SAM2_TINY, "SAM 2.1 small" to ModelPack.SAM2_SMALL),
+        ),
+    )
+    for ((title, choice, models) in groups) {
+        val (current, onChoose) = choice
+        Text(
+            stringResource(title),
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
+        )
+        for ((quality, model) in MaskQuality.entries.zip(models)) {
+            val (name, pack) = model
+            val label = when (quality) {
+                MaskQuality.LIGHT -> R.string.settings_quality_light
+                MaskQuality.MEDIUM -> R.string.settings_quality_medium
+                MaskQuality.HIGH -> R.string.settings_quality_high
+            }
+            val status = when {
+                pack == null -> R.string.settings_quality_included
+                installed?.contains(pack.id) == true -> R.string.settings_quality_installed
+                else -> R.string.settings_quality_missing
+            }
+            Choice(
+                title = stringResource(label),
+                subtitle = stringResource(status, name),
+                selected = current == quality,
+                onClick = { onChoose(quality) },
+            )
+        }
     }
 }
 

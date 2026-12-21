@@ -46,8 +46,8 @@ public:
     bool run(const uint8_t* rgba, int w, int h, int stride, uint8_t* out, std::string* error);
 
 private:
-    /** A new net with the options for this model. */
-    void configure();
+    /** A new net with the options for this model; [pack] for the large models of the packs. */
+    void configure(bool pack);
 
     int size_;
     bool normalizeOutput_;
