@@ -213,6 +213,9 @@
     <string name="preset_film">Film</string>
     <string name="preset_bw">B&amp;W</string>
     <string name="preset_bw_contrast">B&amp;W contrast</string>
+    <string name="msg_profile_imported">Profile imported</string>
+    <string name="msg_profile_invalid">This file is not a camera profile (.dcp) or a .cube table</string>
+    <string name="profile_import">Import .dcp or .cube</string>
     <string name="msg_lut_imported">LUT imported</string>
     <string name="msg_lut_invalid">This file is not a valid .cube LUT</string>
     <string name="msg_preset_saved">Preset saved</string>
@@ -513,9 +516,9 @@
     <string name="profile_title">Profile</string>
     <string name="profile_basic">Basic</string>
     <string name="profile_creative">Creative</string>
-    <string name="profile_imported">Imported (.cube)</string>
+    <string name="profile_imported">Imported (.dcp, .cube)</string>
     <string name="profile_amount">Amount</string>
-    <string name="help_profile">A profile is the starting rendering of colors and tones; every other adjustment works on top of it. Creative profiles add a look, and any imported .cube LUT can be used as a profile.</string>
+    <string name="help_profile">A profile is the starting rendering of colors and tones; every other adjustment works on top of it. Creative profiles add a look, and any imported .cube LUT can be used as a profile. A DNG camera profile (.dcp, as Lightroom and darktable use) brings that camera\'s color rendering: import the one made for your camera.</string>
     <string name="profile_color">Color</string>
     <string name="profile_neutral">Neutral</string>
     <string name="profile_landscape">Landscape</string>

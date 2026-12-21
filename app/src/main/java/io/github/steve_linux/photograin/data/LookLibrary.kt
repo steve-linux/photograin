@@ -4,6 +4,7 @@ package io.github.steve_linux.photograin.data
 import android.content.Context
 import android.net.Uri
 import io.github.steve_linux.photograin.model.CubeLut
+import io.github.steve_linux.photograin.model.DcpProfile
 import io.github.steve_linux.photograin.model.LightroomImport
 import io.github.steve_linux.photograin.model.LightroomPreset
 import io.github.steve_linux.photograin.model.Preset
@@ -33,9 +34,21 @@ class LookLibrary(private val context: Context) {
 
     fun luts(): List<LutEntry> = readList(lutIndex, LutEntry.serializer())
 
-    /** Copies and validates the .cube file at [uri]; throws [IOException] with a reason if it is not usable. */
+    /**
+     * Copies and validates the .cube file at [uri]; throws [IOException] with a reason if it is
+     * not usable. A DNG camera profile (.dcp) is baked into a .cube table first (see DcpProfile).
+     */
     fun importLut(uri: Uri): LutEntry {
-        val bytes = readLimited(uri, MAX_LUT_BYTES)
+        val bytes = readLimited(uri, MAX_LUT_BYTES).let { raw ->
+            if (!DcpProfile.isDcp(raw)) return@let raw
+            val profile = try {
+                DcpProfile.parse(raw)
+            } catch (e: IllegalArgumentException) {
+                throw IOException(e.message, e)
+            }
+            if (profile.isEmpty) throw IOException("The camera profile has no color or tone rendering")
+            profile.toCube().toByteArray()
+        }
         val lut = try {
             CubeLut.parse(bytes.decodeToString())
         } catch (e: IllegalArgumentException) {

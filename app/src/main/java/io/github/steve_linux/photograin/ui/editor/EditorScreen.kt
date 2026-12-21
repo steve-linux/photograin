@@ -516,6 +516,8 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                     lutLoaded = state.profileLut != null,
                     onSelect = viewModel::selectProfile,
                     onSelectLut = viewModel::selectProfileLut,
+                    onImport = viewModel::importProfile,
+                    onDeleteLut = viewModel::deleteLut,
                     onAmount = viewModel::setProfileAmount,
                     onAmountFinished = viewModel::commit,
                 )
@@ -998,6 +1000,8 @@ private fun messageText(m: Message): Int = when (m) {
     Message.OUT_OF_MEMORY -> R.string.msg_out_of_memory
     Message.LUT_IMPORTED -> R.string.msg_lut_imported
     Message.LUT_INVALID -> R.string.msg_lut_invalid
+    Message.PROFILE_IMPORTED -> R.string.msg_profile_imported
+    Message.PROFILE_INVALID -> R.string.msg_profile_invalid
     Message.LUT_MISSING -> R.string.look_lut_missing
     Message.PRESET_SAVED -> R.string.msg_preset_saved
     Message.PRESET_FAILED -> R.string.msg_preset_failed

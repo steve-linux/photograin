@@ -45,6 +45,13 @@ class CubeLut(val title: String?, val size: Int, val data: FloatArray) {
         /** Size a 1D table or a non-standard domain is resampled to. */
         private const val RESAMPLED_SIZE = 33
 
+        /**
+         * At most 32 printable characters of [s], for an error message: a file that is not a
+         * table can be binary, and the message ends up in the log.
+         */
+        private fun excerpt(s: String): String =
+            s.take(32).map { if (it in ' '..'~') it else '?' }.joinToString("") + if (s.length > 32) "…" else ""
+
         /** Parses .cube text; throws [IllegalArgumentException] with a reason when it is not valid. */
         fun parse(text: String): CubeLut {
             var title: String? = null
@@ -59,21 +66,21 @@ class CubeLut(val title: String?, val size: Int, val data: FloatArray) {
                 val first = line[0]
                 if (first.isDigit() || first == '-' || first == '.' || first == '+') {
                     val parts = line.split(WHITESPACE)
-                    require(parts.size == 3) { "Bad data line: $line" }
-                    for (p in parts) values += p.toFloatOrNull() ?: throw IllegalArgumentException("Bad number: $p")
+                    require(parts.size == 3) { "Bad data line: ${excerpt(line)}" }
+                    for (p in parts) values += p.toFloatOrNull() ?: throw IllegalArgumentException("Bad number: ${excerpt(p)}")
                     continue
                 }
                 val key = line.substringBefore(' ').uppercase()
                 val rest = line.substringAfter(' ', "").trim()
                 when (key) {
                     "TITLE" -> title = rest.trim('"').takeIf { it.isNotBlank() }
-                    "LUT_3D_SIZE" -> size3 = rest.toIntOrNull() ?: throw IllegalArgumentException("Bad size: $rest")
-                    "LUT_1D_SIZE" -> size1 = rest.toIntOrNull() ?: throw IllegalArgumentException("Bad size: $rest")
+                    "LUT_3D_SIZE" -> size3 = rest.toIntOrNull() ?: throw IllegalArgumentException("Bad size: ${excerpt(rest)}")
+                    "LUT_1D_SIZE" -> size1 = rest.toIntOrNull() ?: throw IllegalArgumentException("Bad size: ${excerpt(rest)}")
                     "DOMAIN_MIN" -> readTriple(rest, domainMin)
                     "DOMAIN_MAX" -> readTriple(rest, domainMax)
                     "LUT_1D_INPUT_RANGE", "LUT_3D_INPUT_RANGE" -> {
                         val parts = rest.split(WHITESPACE).mapNotNull { it.toFloatOrNull() }
-                        require(parts.size == 2) { "Bad input range: $rest" }
+                        require(parts.size == 2) { "Bad input range: ${excerpt(rest)}" }
                         domainMin.fill(parts[0])
                         domainMax.fill(parts[1])
                     }
@@ -111,8 +118,8 @@ class CubeLut(val title: String?, val size: Int, val data: FloatArray) {
 
         private fun readTriple(text: String, into: FloatArray) {
             val parts = text.split(WHITESPACE)
-            require(parts.size == 3) { "Bad domain: $text" }
-            for (i in 0..2) into[i] = parts[i].toFloatOrNull() ?: throw IllegalArgumentException("Bad domain: $text")
+            require(parts.size == 3) { "Bad domain: ${excerpt(text)}" }
+            for (i in 0..2) into[i] = parts[i].toFloatOrNull() ?: throw IllegalArgumentException("Bad domain: ${excerpt(text)}")
         }
 
         /** Maps a 0..1 lookup input to the table's own domain position, also 0..1. */
