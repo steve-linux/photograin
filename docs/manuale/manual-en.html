@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Photograin – User manual</title>
+<style>
+@page { size: A4; margin: 20mm 18mm 20mm 18mm; }
+@page :first { margin: 0; }
+* { box-sizing: border-box; }
+body { font-family: "Noto Sans", "DejaVu Sans", sans-serif; font-size: 10pt; line-height: 1.5; color: #1d1d1f; margin: 0; }
+h1, h2, h3, h4 { font-weight: 600; line-height: 1.25; color: #111; }
+h1 { font-size: 21pt; margin: 0 0 4mm; padding-bottom: 2mm; border-bottom: 2px solid #2f7cf6; break-before: page; }
+h1 .num { color: #2f7cf6; margin-right: 3mm; }
+h2 { font-size: 13.5pt; margin: 7mm 0 2mm; break-after: avoid; }
+h3 { font-size: 11pt; margin: 5mm 0 1.5mm; break-after: avoid; color: #2a2a2a; }
+p { margin: 0 0 2.5mm; }
+ul, ol { margin: 0 0 3mm; padding-left: 6mm; }
+li { margin-bottom: 1mm; }
+b, strong { font-weight: 600; }
+.ui { font-weight: 600; color: #1557c0; }
+.tip, .note, .warn { border-radius: 2mm; padding: 2.5mm 3.5mm; margin: 3mm 0; break-inside: avoid; }
+.tip { background: #eaf2ff; border-left: 3px solid #2f7cf6; }
+.note { background: #f3f3f5; border-left: 3px solid #8e8e93; }
+.warn { background: #fff4e5; border-left: 3px solid #f5a623; }
+.tip::before { content: "Tip  "; font-weight: 600; color: #1557c0; }
+.note::before { content: "Note  "; font-weight: 600; color: #555; }
+.warn::before { content: "Warning  "; font-weight: 600; color: #b26a00; }
+table { border-collapse: collapse; width: 100%; margin: 2mm 0 4mm; font-size: 9pt; break-inside: auto; }
+th, td { border-bottom: 1px solid #ddd; padding: 1.5mm 2mm; text-align: left; vertical-align: top; }
+th { background: #f3f3f5; font-weight: 600; }
+tr { break-inside: avoid; }
+figure { float: right; width: 52mm; margin: 0 0 4mm 6mm; break-inside: avoid; }
+figure img { width: 100%; border-radius: 3mm; border: 1px solid #ccc; display: block; }
+figcaption { font-size: 8pt; color: #666; margin-top: 1.5mm; text-align: center; }
+.clear { clear: both; }
+.steps { counter-reset: s; list-style: none; padding-left: 0; }
+.steps li { counter-increment: s; padding-left: 8mm; position: relative; }
+.steps li::before { content: counter(s); position: absolute; left: 0; top: 0.3mm; width: 5mm; height: 5mm; border-radius: 50%; background: #2f7cf6; color: #fff; font-size: 7.5pt; font-weight: 600; text-align: center; line-height: 5mm; }
+
+/* Cover */
+.cover { height: 297mm; width: 210mm; position: relative; background: linear-gradient(160deg, #15181e 0%, #23314a 60%, #2f7cf6 140%); color: #fff; padding: 40mm 25mm; }
+.cover img.icon { width: 34mm; height: 34mm; border-radius: 8mm; }
+.cover h1 { border: none; color: #fff; font-size: 40pt; margin: 12mm 0 2mm; break-before: avoid; padding: 0; }
+.cover .sub { font-size: 17pt; color: #cfd8e8; margin-bottom: 20mm; }
+.cover .desc { font-size: 11pt; color: #e3e8f0; max-width: 140mm; line-height: 1.6; }
+.cover .foot { position: absolute; bottom: 25mm; left: 25mm; right: 25mm; font-size: 9pt; color: #aab6c9; border-top: 1px solid rgba(255,255,255,.25); padding-top: 4mm; }
+.cover .shots { position: absolute; right: 22mm; bottom: 45mm; display: flex; gap: 4mm; }
+.cover .shots img { width: 36mm; border-radius: 3mm; box-shadow: 0 2mm 6mm rgba(0,0,0,.5); }
+
+/* Contents */
+.toc { break-before: page; }
+.toc h1 { break-before: avoid; }
+.toc ol { list-style: none; padding: 0; columns: 2; column-gap: 10mm; }
+.toc li { margin-bottom: 1.8mm; break-inside: avoid; }
+.toc a { color: #1d1d1f; text-decoration: none; }
+.toc a .n { color: #2f7cf6; font-weight: 600; display: inline-block; width: 7mm; }
+.toc ul { list-style: none; padding-left: 7mm; margin: 0.5mm 0 0; font-size: 8.5pt; color: #555; }
+.toc ul li { margin-bottom: 0.3mm; }
+.toc ul a { color: #555; }
+a { color: #1557c0; }
+.kbd { display: inline-block; border: 1px solid #bbb; border-radius: 1mm; padding: 0 1.2mm; font-size: 8.5pt; background: #fafafa; }
+</style>
+</head>
+<body>
+
+<!-- ============ COVER ============ -->
+<section class="cover">
+  <img class="icon" src="../../site/img/icon-512.png" alt="">
+  <h1>Photograin</h1>
+  <div class="sub">Detailed user manual</div>
+  <div class="desc">A non-destructive photo editor for Android, free software (GNU GPL v3 or later) built for F-Droid. This guide explains every feature of the app step by step: from the first photo you open to AI masks, from Ultra HDR export to organizing your library.</div>
+  <div class="shots"><img src="img/editor-luce.jpg" alt=""><img src="img/rimuovi-sfondo.jpg" alt=""></div>
+  <div class="foot">App version described: 0.3.0 · December 2026 · Photograin is free software: you can redistribute it and modify it under the terms of the GNU GPL version 3 or later.</div>
+</section>
+
+<!-- ============ CONTENTS ============ -->
+<section class="toc">
+<h1>Contents</h1>
+<ol>
+  <li><a href="#c1"><span class="n">1</span>Introduction</a></li>
+  <li><a href="#c2"><span class="n">2</span>The start screen</a></li>
+  <li><a href="#c3"><span class="n">3</span>The editor: controls and gestures</a></li>
+  <li><a href="#c4"><span class="n">4</span>Assistant and quick AI tools</a></li>
+  <li><a href="#c5"><span class="n">5</span>Profiles, looks and presets</a></li>
+  <li><a href="#c6"><span class="n">6</span>Crop, rotation and perspective</a></li>
+  <li><a href="#c7"><span class="n">7</span>Light</a></li>
+  <li><a href="#c8"><span class="n">8</span>Color</a></li>
+  <li><a href="#c9"><span class="n">9</span>Effects</a></li>
+  <li><a href="#c10"><span class="n">10</span>Detail and noise reduction</a></li>
+  <li><a href="#c11"><span class="n">11</span>Optics</a></li>
+  <li><a href="#c12"><span class="n">12</span>Graphics: frames, text and shapes</a></li>
+  <li><a href="#c13"><span class="n">13</span>Masks (local adjustments)</a></li>
+  <li><a href="#c14"><span class="n">14</span>Retouching and object removal</a></li>
+  <li><a href="#c15"><span class="n">15</span>History, versions and copying edits</a></li>
+  <li><a href="#c16"><span class="n">16</span>Exporting photos</a></li>
+  <li><a href="#c17"><span class="n">17</span>Batch editing</a></li>
+  <li><a href="#c18"><span class="n">18</span>HDR, focus stacking and panorama</a></li>
+  <li><a href="#c19"><span class="n">19</span>Organizing your photos</a></li>
+  <li><a href="#c20"><span class="n">20</span>Camera and shooting assistant</a></li>
+  <li><a href="#c21"><span class="n">21</span>Editing a video</a></li>
+  <li><a href="#c22"><span class="n">22</span>Settings and AI model packs</a></li>
+  <li><a href="#c23"><span class="n">23</span>Privacy and permissions</a></li>
+  <li><a href="#c24"><span class="n">24</span>FAQ and troubleshooting</a></li>
+  <li><a href="#c25"><span class="n">A</span>Appendix: gestures, formats, packs</a></li>
+</ol>
+</section>
+
+<!-- ============ 1 ============ -->
+<h1 id="c1"><span class="num">1</span>Introduction</h1>
+<p>Photograin is a complete photo editor for Android, laid out like professional raw developers but entirely free and able to work offline. Every adjustment is shown in real time on the phone's GPU, and the exported photo matches exactly what you see on screen.</p>
+
+<h2>The principles behind it</h2>
+<ul>
+  <li><b>Non-destructive.</b> The original photo is never changed. Each photo has a "recipe" holding all its edits, stored separately in the app's own space. You can reopen it, change it or step back at any time; a new copy is created only when you tap <span class="ui">Export</span>.</li>
+  <li><b>Everything on the phone.</b> The artificial intelligence features (cutouts, sky, object removal, noise reduction, upscaling) also run on the device. The app never goes online, except for the detailed OpenStreetMap map, which is optional and asks first.</li>
+  <li><b>One permission, optional.</b> Access to the phone's photos is needed only for the Gallery, the Map and People. Without it you can still open photos one at a time from the system pickers.</li>
+  <li><b>Free software.</b> GNU GPL v3 or later, no ads, no tracking, no dependency on Google services.</li>
+</ul>
+
+<h2>Formats you can open</h2>
+<p>JPEG, PNG, WebP, HEIC/HEIF, AVIF, JPEG XL, TIFF and camera RAW files (DNG, CR2, CR3, NEF, ARW, RAF, ORF, RW2 and many more, developed with LibRaw). RAW files stay at 16 bits per channel all the way to the GPU, so shadows and highlights recover without banding. Photos with a wide-gamut color profile (Display P3, Adobe RGB) and RAW files are edited in Display P3, without losing the most saturated colors.</p>
+
+<h2>How this manual is organized</h2>
+<p>Chapters 2–4 explain how to find your way around the app. Chapters 5–14 describe the editor's tools one by one, in the order they appear. Chapters 15–18 cover saving, working on many photos and merging several shots. Chapters 19–23 cover the library, the camera, video, settings and privacy. At the end you will find answers to the most common problems and a summary of gestures and formats.</p>
+<div class="tip">In every editor panel the <span class="ui">⋮</span> menu holds <span class="ui">Help for this tool</span>, and a long press on a slider's name tells you what it does. On the start screen, <span class="ui">Learn</span> opens a short guide to every feature.</div>
+
+<!-- ============ 2 ============ -->
+<h1 id="c2"><span class="num">2</span>The start screen</h1>
+<figure><img src="img/home.jpg" alt=""><figcaption>The Home tab</figcaption></figure>
+<p>When it opens, Photograin shows the start screen, split into tabs in the bottom bar.</p>
+
+<h3>Home</h3>
+<ul>
+  <li><b>Your edits</b>: the photos you edited last. The arrow at the end of the row leads to the full list.</li>
+  <li><b>Recent photos</b>: the latest shots on the phone, ready to open with one tap.</li>
+  <li><b>Start editing</b>: cards to open a photo, use the camera, edit a video and the AI tools (Remove background, Blur background, Erase object, Improve quality…). Choose what to do first, then the photo.</li>
+  <li><b>Learn</b>: the built-in guide, with a card for each area of the app.</li>
+</ul>
+
+<h3>All photos</h3>
+<p>Every photo you have edited, with its versions. You can search by file or version name, sort by <span class="ui">Recently opened</span>, <span class="ui">Name A–Z</span> or <span class="ui">Highest rating</span>, and filter by state (edited / not edited), rating, color label and flag (Picked, Rejected, Unflagged). The compare button shows original and edit side by side.</p>
+
+<h3>Gallery</h3>
+<p>The photos on the phone, grouped by day (Today, Yesterday…) and by album. The first time, Photograin asks for permission to read them; you can also share only some of them (from Android 14) and add more later with <span class="ui">Choose more</span>. A long press on a photo starts multiple selection, from which you can:</p>
+<ul>
+  <li>start <b>Edit together</b> (batch editing, chapter 17);</li>
+  <li>add the photos to an <b>album</b> or assign <b>keywords</b>;</li>
+  <li><b>analyze the content</b> for search (chapter 19).</li>
+</ul>
+<p>The burst-shaped button opens <b>Assisted culling</b> (chapter 19). In the grids, pinch in or out with two fingers to change how many photos fit in a row.</p>
+
+<h3>Map and People</h3>
+<p>The bottom bar has five tabs: Home, All photos, Gallery, People and Map. The <b>Map</b> tab shows where the photos were taken; the <b>People</b> tab groups them by face. Both are described in chapter 19.</p>
+
+<h3>Opening a photo</h3>
+<ol class="steps">
+  <li>Tap the <span class="ui">+</span> button (<span class="ui">Open photo</span>) to pick it from any app or folder, or tap it in the Gallery or among the recent photos.</li>
+  <li>Or, from another app (gallery, file manager), use <span class="ui">Share</span> or <span class="ui">Edit with</span> and choose <span class="ui">Edit with Photograin</span>.</li>
+  <li>The photo opens in the editor. Edits save themselves: to pick them up again, just reopen the photo from the recent ones.</li>
+</ol>
+
+<h3>The controls at the top</h3>
+<p>At the top right you will find the <b>Camera</b> icon, the <b>Settings</b> gear and the <span class="ui">⋮</span> menu, which leads to <b>Edit a video</b>, <b>Merge HDR</b>, <b>Merge panorama</b>, <b>Batch</b> editing and the <b>Guide</b>. Open photo, Camera and Edit a video are also among the <b>Start editing</b> cards.</p>
+<div class="clear"></div>
+
+<!-- ============ 3 ============ -->
+<h1 id="c3"><span class="num">3</span>The editor: controls and gestures</h1>
+<figure><img src="img/editor-luce.jpg" alt=""><figcaption>Edit → Light, with histogram and sliders</figcaption></figure>
+<h2>Top bar</h2>
+<ul>
+  <li><b>Back</b>: returns to the start screen; your edits stay saved.</li>
+  <li><b>Undo / Redo</b>: always visible, with no limit on steps.</li>
+  <li><b>Compare before and after</b>: splits the photo in two with a line you can drag.</li>
+  <li><b>Export</b> (share icon): saves a copy of the edited photo (chapter 16).</li>
+  <li><b>⋮ menu</b>: Photo information, Histogram, Edit history, Versions, Video of the edit, Copy / Paste adjustments, Reset…, Help for this tool.</li>
+</ul>
+
+<h2>Bottom bar</h2>
+<table>
+<tr><th>Item</th><th>What it holds</th></tr>
+<tr><td>Assistant</td><td>Automatic advice for the photo and quick AI tools (chapter 4).</td></tr>
+<tr><td>Looks</td><td>Profiles, presets, LUTs, adaptive and recommended presets (chapter 5).</td></tr>
+<tr><td>Crop</td><td>Aspect ratio, straightening, rotation, perspective and Upright (chapter 6).</td></tr>
+<tr><td>Edit</td><td>The global adjustments, split into Light, Color, Effects, Detail, Optics and Graphics (chapters 7–12).</td></tr>
+<tr><td>Masks</td><td>Adjustments to just one part of the photo (chapter 13).</td></tr>
+<tr><td>Retouch</td><td>Heal, clone, red eye, AI removal (chapter 14).</td></tr>
+</table>
+<p>A dot next to an item means that panel holds edits. Each panel has its own <span class="ui">Reset</span> button, and the arrow above the sliders hides the panel so you can see the photo larger.</p>
+
+<h2>Gestures on the photo</h2>
+<ul>
+  <li><b>Press and hold</b> on the photo: shows the original until you lift your finger.</li>
+  <li><b>Short tap</b>: hides all the controls (full-screen photo); another tap brings them back.</li>
+  <li><b>Two fingers, pinch</b>: zooms in down to pixel detail; drag to move around.</li>
+  <li><b>Two-finger tap</b>: shows or hides the histogram over the photo.</li>
+</ul>
+
+<h2>Gestures on the sliders</h2>
+<ul>
+  <li><b>Double tap on the name</b> of a slider: sets it back to its default value.</li>
+  <li><b>Long press on the name</b>: explains what that slider does.</li>
+  <li><b>A second finger on the screen</b> while you move a slider: shows blocked shadows in blue and blown highlights in red.</li>
+</ul>
+<p>The temperature, tint, saturation, color mixer and grading sliders have a colored track, so you can see at once which way you are shifting the color.</p>
+
+<h2>Resetting</h2>
+<p>From <span class="ui">⋮ → Reset…</span> you can choose between:</p>
+<ul>
+  <li><b>Adjustments</b>: every edit goes back to default, but the crop stays;</li>
+  <li><b>Reset all</b>: the crop too, so you get back the original photo;</li>
+  <li><b>To open</b>: the edit as it was when you opened the photo in this session.</li>
+</ul>
+<p>A reset can always be undone too.</p>
+<div class="clear"></div>
+
+<!-- ============ 4 ============ -->
+<h1 id="c4"><span class="num">4</span>Assistant and quick AI tools</h1>
+<figure><img src="img/assistente.jpg" alt=""><figcaption>Assistant: the Advice tab</figcaption></figure>
+<h2>Advice</h2>
+<p>In the <span class="ui">Advice</span> tab of the <span class="ui">Assistant</span> item, Photograin looks at the photo (offline) and suggests useful corrections, each with its reason. Tap <span class="ui">Apply</span> to carry one out or <span class="ui">Not now</span> to skip it. The possible advice is:</p>
+<table>
+<tr><th>Advice</th><th>When it appears</th></tr>
+<tr><td>Straighten by N°</td><td>The horizon or the lines are crooked.</td></tr>
+<tr><td>Correct the lens</td><td>There is a profile for the lens used: it removes distortion and dark corners.</td></tr>
+<tr><td>Recover the highlights</td><td>Some bright areas are blown out.</td></tr>
+<tr><td>Brighten / Darken a little</td><td>The photo is too dark or washed out.</td></tr>
+<tr><td>Add contrast</td><td>Flat tones, as if behind a veil.</td></tr>
+<tr><td>Correct the white balance</td><td>A yellow-orange or blue cast.</td></tr>
+<tr><td>Liven up the colors</td><td>Dull colors.</td></tr>
+<tr><td>Reduce the noise / Remove the noise with AI</td><td>Photo taken at high ISO.</td></tr>
+<tr><td>Bring out the sky</td><td>A large sky in the photo.</td></tr>
+<tr><td>Light the subject / Make the subject stand out</td><td>People in the photo, possibly in a dark photo.</td></tr>
+</table>
+<p>If there is nothing to correct, the assistant says so and suggests trying a look.</p>
+
+<h2>Quick AI tools</h2>
+<p>The most used artificial intelligence tools are one tap away, in the <span class="ui">AI tools</span> tab of the Assistant (next to Advice) and in <span class="ui">Start editing</span> on the Home tab:</p>
+<ul>
+  <li><b>Remove background</b>: finds the subject and makes the background transparent, a solid color, or replaces it with another photo (see 13.6).</li>
+  <li><b>Blur background</b>: blurs everything except the subject, like a lens shot wide open.</li>
+  <li><b>Lens blur</b>: realistic blur based on estimated depth (needs the Depth pack).</li>
+  <li><b>Erase object</b>: opens the Remove brush in Retouch.</li>
+  <li><b>Improve quality</b>: upscales the photo with Real-ESRGAN on export, ideal for small or old photos.</li>
+</ul>
+<p>Each one creates ordinary masks or corrections, which you can then refine in their own panels.</p>
+
+<!-- ============ 5 ============ -->
+<h1 id="c5"><span class="num">5</span>Profiles, looks and presets</h1>
+<figure><img src="img/stili.jpg" alt=""><figcaption>Looks, with the presets recommended for the photo</figcaption></figure>
+<p>The <span class="ui">Looks</span> item has two tabs: <b>Profile</b> and <b>Looks</b>.</p>
+
+<h2>Profile</h2>
+<p>The profile is the starting rendering of colors and tones: every other adjustment works on top of it. Each profile has an intensity from 0 to 200%.</p>
+<ul>
+  <li><b>Basic</b>: Color, Neutral, Landscape, Portrait, Vivid, Monochrome.</li>
+  <li><b>Creative</b>: Vintage, Cinematic, Warm film, Cool modern, High-contrast B&amp;W, Sepia.</li>
+  <li><b>Imported (.dcp, .cube)</b>: with <span class="ui">Import .dcp or .cube</span> you add a .cube LUT or a DNG camera profile (.dcp), the format used by Lightroom and darktable. A .dcp profile brings the color and tone rendering designed for that camera: use the one made for your model, which appears in its name. LUTs imported in Looks can also act as a profile. To remove an imported profile, tap the ✕ next to its name.</li>
+</ul>
+
+<figure><img src="img/confronto.jpg" alt=""><figcaption>Split view: original and B&amp;W look</figcaption></figure>
+<h2>Looks and presets</h2>
+<ul>
+  <li><b>Ready-made presets</b>: Natural, Vivid, Warm, Cool, Soft, Film, B&amp;W, B&amp;W contrast, Bright, Clear and more. One tap applies them; the <span class="ui">Intensity</span> slider sets how strong they are.</li>
+  <li><b>Import .cube</b>: imports 3D and 1D LUTs from other programs, applied on the GPU with adjustable intensity.</li>
+  <li><b>Import Lightroom preset</b>: reads <code>.xmp</code> files (Lightroom Classic 7.3+, Lightroom, Camera Raw) and the older <code>.lrtemplate</code>, even several at once. Light, presence, color, HSL, B&amp;W, color grading, curves, detail, vignette and grain are converted approximately; masks, profiles, white balance in kelvin and lens corrections are left out and reported.</li>
+</ul>
+
+<h2>Recommended for this photo</h2>
+<p>At the top of the looks, <span class="ui">Recommended for this photo</span> suggests up to 5 presets with the reason for each choice (Large sky, Portrait, Dark photo, Dull colors, Warm cast…). The analysis runs on the phone, with no network.</p>
+
+<h2>Adaptive presets</h2>
+<p>They act only on what the AI finds in each photo. A second tap removes them; they remain ordinary masks that you can refine in Masks.</p>
+<table>
+<tr><th>Group</th><th>Presets</th></tr>
+<tr><td>Subject</td><td>Subject pop, Light the subject, Warm subject</td></tr>
+<tr><td>Sky</td><td>Deep blue sky, Dramatic sky, Golden sunset</td></tr>
+<tr><td>Background</td><td>Blur background, Dark background, Muted background, B&amp;W background</td></tr>
+<tr><td>People*</td><td>Smooth skin, Glowing skin, Bright eyes, Whiter teeth, Shiny hair, Lip color</td></tr>
+<tr><td>Landscape*</td><td>Clear water, Lush greenery, Crisp mountains, Crisp buildings</td></tr>
+</table>
+<p style="font-size:8.5pt;color:#666">* Need the <b>AI masks</b> pack (chapter 22).</p>
+
+<h2>Saving and managing presets</h2>
+<ol class="steps">
+  <li>Edit the photo the way you like (look, light, color…).</li>
+  <li>Go back to <span class="ui">Looks</span> and tap <span class="ui">Save preset</span>, then give it a name.</li>
+  <li>If the photo has AI masks, you can tick <span class="ui">Include the AI masks</span>: they will adapt to every photo you use the preset on.</li>
+</ol>
+<p><span class="ui">Manage presets</span> lets you search, rename, duplicate and delete your saved presets. Deleting a preset does not change the photos it has already been applied to.</p>
+<div class="clear"></div>
+
+<!-- ============ 6 ============ -->
+<h1 id="c6"><span class="num">6</span>Crop, rotation and perspective</h1>
+<figure><img src="img/prospettiva.jpg" alt=""><figcaption>4-point perspective on a facade</figcaption></figure>
+<h2>Crop and aspect ratio</h2>
+<ul>
+  <li>Choose an aspect ratio: <b>Free</b>, <b>Original</b>, 1:1, 4:3, 3:2, 16:9 and 5:4 (the frame can be turned to portrait); then drag the corners and sides of the frame.</li>
+  <li><b>Rotate 90°</b>, <b>Flip horizontally</b> and <b>Flip vertically</b>.</li>
+  <li><b>Straighten</b>: a slider from −45° to +45° for a crooked horizon. <b>Auto straighten</b> levels the photo based on its lines.</li>
+  <li><b>Reset crop and rotation</b> undoes all geometric changes.</li>
+</ul>
+
+<h2>Perspective</h2>
+<ul>
+  <li><b>Vertical perspective</b>: straightens converging lines, such as buildings shot from below.</li>
+  <li><b>Horizontal perspective</b>: corrects a photo taken at an angle.</li>
+  <li><b>Auto verticals</b>: finds lines and vanishing points on its own and stands leaning buildings back up.</li>
+  <li><b>Auto perspective</b>: also squares up the main facade, as if it had been shot head-on.</li>
+</ul>
+<p>Both automatic corrections place the 4 perspective points, which you can then drag to fine-tune.</p>
+
+<h3>4-point perspective</h3>
+<ol class="steps">
+  <li>Tap <span class="ui">4-point perspective</span>.</li>
+  <li>Drag the four corners onto the edges of something that should be rectangular: a facade, a window, a sheet of paper. Pinch or double tap to zoom in.</li>
+  <li>Tap <span class="ui">Apply</span>: the object is squared up. With <span class="ui">Edit 4 points</span> or <span class="ui">Remove 4 points</span> you correct or undo it.</li>
+</ol>
+
+<h3>Guided Upright</h3>
+<ol class="steps">
+  <li>Tap <span class="ui">Guided Upright</span>.</li>
+  <li>Draw with a finger up to four lines that should be straight (edges of a building, a door). Light blue lines become vertical, yellow ones horizontal.</li>
+  <li>Drag an end to correct it, or use <span class="ui">Remove last</span>.</li>
+</ol>
+
+<h3>Manual transform</h3>
+<p>After a perspective correction, <b>Scale</b>, <b>Aspect</b>, <b>Offset X</b> and <b>Offset Y</b> bring back what was pushed outside the frame: Scale below 100% shrinks the photo, Aspect widens or stretches buildings that look squashed.</p>
+<div class="tip">If a message says there are not enough straight lines, or that they converge too much, use the 4-point perspective, which works on any rectangular subject.</div>
+<div class="clear"></div>
+
+<!-- ============ 7 ============ -->
+<h1 id="c7"><span class="num">7</span>Light</h1>
+<p>It opens from <span class="ui">Edit → Light</span>. At the top are the histogram, the <span class="ui">Auto light</span> button and the choice between <b>Basic</b> and <b>Curves</b>.</p>
+
+<h2>Basic sliders</h2>
+<table>
+<tr><th>Slider</th><th>What it does</th></tr>
+<tr><td>Exposure</td><td>Brightens or darkens the whole photo. Start here if it is too dark or too bright.</td></tr>
+<tr><td>Contrast</td><td>Pushes lights and darks apart for a punchy photo, or brings them closer for a soft look.</td></tr>
+<tr><td>Highlights</td><td>Only the bright areas: to the left it recovers detail in a sky or a white wall.</td></tr>
+<tr><td>Shadows</td><td>Only the dark areas: to the right you see into the shadows without brightening the rest.</td></tr>
+<tr><td>Whites</td><td>How bright the brightest points become.</td></tr>
+<tr><td>Blacks</td><td>How deep the darkest points become; raising it gives a faded film effect.</td></tr>
+</table>
+<p><b>Auto light</b> estimates exposure, contrast, highlights and shadows in one tap, without blowing out the sky.</p>
+
+<h2>Curves</h2>
+<p>In the <span class="ui">Curves</span> tab you control the tones precisely:</p>
+<ul>
+  <li><b>Point curve</b>, RGB or per channel (red, green, blue): tap to add a point, drag it to move it.</li>
+  <li><b>Parametric</b>: four sliders for Highlights, Lights, Darks and Shadows, easier to use for small corrections.</li>
+</ul>
+<p><span class="ui">Reset curve</span> makes the curve straight again.</p>
+
+<h2>Histogram, clipping and vectorscope</h2>
+<ul>
+  <li>The <b>RGB histogram</b> shows the distribution of tones. The triangles in the corners light up when shadows or highlights clip: tap them to see the clipping on the photo (blue = blocked shadows, red = blown highlights).</li>
+  <li>The <b>vectorscope</b> shows the photo's colors on the color wheel; the dashed line marks skin tones. Useful for checking skin. It has a 2× zoom.</li>
+</ul>
+
+<h2>HDR editing</h2>
+<p>With the <b>HDR</b> switch in the Light panel, exposure, highlights, whites and masks go beyond white instead of clipping.</p>
+<ul>
+  <li><b>HDR range</b>: how far the photo can go past SDR white, from +1 to +4 stops.</li>
+  <li><b>HDR highlights</b>: lifts the brightest areas (skies, lights, reflections) of photos that have none into the HDR range.</li>
+  <li><b>Show in HDR</b>: on HDR screens with Android 14 the photo appears in HDR a moment after you let go of a slider. With Clipping, yellow to orange shows the HDR range, red its limit.</li>
+</ul>
+<p>The photo exports as an <b>Ultra HDR</b> JPEG (chapter 16). On Android versions before 14 you see and save the SDR version, with highlights that roll off instead of clipping.</p>
+
+<!-- ============ 8 ============ -->
+<h1 id="c8"><span class="num">8</span>Color</h1>
+<p>The <span class="ui">Edit → Color</span> panel has six tabs: Balance, Mix, Point color, Grading, B&amp;W and Calibration.</p>
+
+<figure><img src="img/colore-grading.jpg" alt=""><figcaption>Color → Grading</figcaption></figure>
+<h2>Balance</h2>
+<ul>
+  <li><b>Temperature</b>: warmer (yellow) or cooler (blue).</li>
+  <li><b>Tint</b>: toward green or magenta, useful with neon and LED lights.</li>
+  <li><b>Vibrance</b>: livens up dull colors more than those already strong, and protects skin.</li>
+  <li><b>Saturation</b>: makes all colors stronger or weaker; all the way to the left gives black and white.</li>
+  <li><b>Eyedropper</b>: tap something that should be white or gray and the balance sets itself. <b>Auto</b> estimates it on its own.</li>
+</ul>
+<h3>RAW white balance</h3>
+<p>With RAW files the balance works on the sensor data, as in the camera: <b>As shot</b>, <b>Auto</b>, <b>Daylight</b>, <b>Cloudy</b>, <b>Shadow</b>, <b>Tungsten</b>, <b>Fluorescent</b>, <b>Flash</b> and <b>Custom</b>, with the temperature in kelvin and the tint.</p>
+
+<h2>Mix (HSL)</h2>
+<p>You change the <b>Hue</b>, <b>Saturation</b> and <b>Luminance</b> of just one color out of eight: Red, Orange, Yellow, Green, Aqua, Blue, Purple, Magenta. Example: lower the luminance of Blue for a deeper sky.</p>
+<p>With <b>Targeted adjustment</b> you tap a color on the photo to choose its band, then drag left or right on the photo to adjust it directly.</p>
+
+<h2>Point color</h2>
+<ol class="steps">
+  <li>Tap <span class="ui">Pick color</span> and then a color on the photo (up to 8 colors).</li>
+  <li>Shift its hue, saturation and luminance.</li>
+  <li>With <span class="ui">Range</span> you decide how many similar colors change together; <span class="ui">Show range</span> turns everything else gray, so you see what is affected.</li>
+</ol>
+
+<h2>Grading</h2>
+<p>Three color wheels for <b>Shadows</b>, <b>Midtones</b> and <b>Highlights</b>. <b>Intensity</b> sets the strength; <b>Balance</b> moves the boundary between the shadow correction and the highlight correction. Ideal for cinematic looks (cool shadows, warm highlights).</p>
+
+<h2>B&amp;W</h2>
+<p>Turn on <b>Black and white</b> and set the <b>Gray brightness</b> for each original color: for example darken blue for a dramatic sky or brighten orange for skin. <span class="ui">Reset mix</span> goes back to the neutral conversion.</p>
+
+<h2>Calibration</h2>
+<p>Changes how the photo's red, green and blue primaries are read, before any other color adjustment. Grays stay gray. Use it for basic corrections or for a consistent personal style.</p>
+
+<!-- ============ 9 ============ -->
+<h1 id="c9"><span class="num">9</span>Effects</h1>
+<p>The <span class="ui">Edit → Effects</span> panel has nine tabs; the row of tabs scrolls sideways.</p>
+<h2>Effects</h2>
+<ul>
+  <li><b>Texture</b>: brings out textures such as fabric and stone, or softens them.</li>
+  <li><b>Clarity</b>: contrast on mid-sized detail (stone, wood, faces); to the left it softens.</li>
+  <li><b>Dehaze</b>: removes fog and haze from landscapes; to the left it adds a dreamy veil.</li>
+</ul>
+<h2>Vignette</h2>
+<p>Darkens (or lightens) the corners to draw the eye to the center. You refine it with <b>Midpoint</b> (how far it reaches toward the center), <b>Feather</b>, <b>Roundness</b> (from the shape of the photo to a circle) and <b>Protect highlights</b>, which preserves lamps and bright spots.</p>
+<h2>Grain</h2>
+<p>Adds film grain. <b>Grain size</b> goes from fine to coarse, <b>Roughness</b> from even to irregular like push-processed film.</p>
+<h2>Glow</h2>
+<p>A soft halo of light around the bright parts, like a diffusion filter. <b>Glow size</b> decides how far it spreads, <b>Glow threshold</b> which tones glow.</p>
+<h2>Halation</h2>
+<p>The red-orange halo that film leaves around strong lights: street lamps, windows, the sun through leaves. <b>Halation size</b> goes from a thin red edge to a wider halo.</p>
+<h2>Blur</h2>
+<ul>
+  <li><b>Motion blur</b>: smears the whole photo in one direction, as if the camera had moved. <b>Direction</b> goes from 0° (horizontal) to 180°.</li>
+  <li><b>Zoom blur</b>: smears the photo out from a center, like turning the zoom ring during the exposure. The center stays sharp; you move it with <b>Zoom center, across</b> and <b>down</b>.</li>
+</ul>
+<h2>Light rays</h2>
+<p>Beams of light falling from a source through the bright parts of the photo, like sunbeams through trees or from a window; anything darker along the way casts its shadow into the rays. Put the source on the sun or the brightest part of the sky with <b>Light position, across</b> and <b>down</b>; <b>Ray length</b> decides how far they reach.</p>
+<h2>Fog</h2>
+<p>A fog that thickens with distance: the background fades into the haze and the subject stays sharp. It uses the photo's depth found by the AI, so it needs the depth pack. <b>Fog distance</b> decides how far away it starts, <b>Fog color</b> goes from bluish to golden.</p>
+<h2>Added light</h2>
+<p>A lamp placed in the scene: it lights what is near it in space and leaves the background behind dark, thanks to the photo's depth (needs the depth pack). You position it with <b>Light position, across</b> and <b>down</b>, and it sits at the depth of whatever is at that point; <b>Light reach</b> goes from a spotlight to a wide area, <b>Light color</b> from cool to warm.</p>
+
+<!-- ============ 10 ============ -->
+<h1 id="c10"><span class="num">10</span>Detail and noise reduction</h1>
+<p>The <span class="ui">Edit → Detail</span> panel has three tabs.</p>
+<h2>Sharpening</h2>
+<ul>
+  <li><b>Sharpening</b>: strengthens fine edges. If you overdo it, halos and noise appear.</li>
+  <li><b>Sharpening radius</b>: small for fine detail, larger for broad edges.</li>
+  <li><b>Sharpening masking</b>: limits the effect to the sharpest edges, protecting sky and skin.</li>
+</ul>
+<div class="tip">Zoom the photo to 100% with two fingers while you adjust sharpening: it is the only way to judge it properly.</div>
+
+<h2>Noise</h2>
+<ul>
+  <li><b>Noise reduction</b>: smooths the grainy specks in photos taken in low light. If you overdo it, surfaces look like plastic.</li>
+  <li><b>AI noise reduction</b>: a neural network (SCUNet) trained on real photos removes grain and color blotches while keeping edges and detail. It processes the preview once (this can take a while, with a progress percentage), then the slider chooses how much of the result you see. On export it works at full resolution, before any other adjustment, in batches too. It needs the <b>AI noise reduction</b> pack (chapter 22).</li>
+</ul>
+
+<h2>Color noise</h2>
+<ul>
+  <li><b>Color noise reduction</b>: removes the colored specks in dark areas without blurring detail.</li>
+  <li><b>Moiré reduction</b>: removes the rainbow stripes and rings left by fine patterns (fabrics, screens, roof tiles).</li>
+</ul>
+
+<!-- ============ 11 ============ -->
+<h1 id="c11"><span class="num">11</span>Optics</h1>
+<p>The <span class="ui">Edit → Optics</span> panel corrects lens flaws.</p>
+<ul>
+  <li><b>Correct lens</b>: if the shooting data matches a profile in the included database, distortion and vignetting are corrected automatically. The name of the profile found appears under the switch.</li>
+  <li><b>Remove chromatic aberration</b>: removes the lateral colored edges typical of wide-angle lenses.</li>
+  <li><b>Distortion</b>: to the right if straight lines bulge outward (barrel), to the left if they bend inward (pincushion).</li>
+  <li><b>Vignette</b>: compensates for dark corners caused by the lens.</li>
+</ul>
+<h2>Defringe</h2>
+<p>Removes purple or green fringes along high-contrast edges (branches against the sky, windows). Use the <b>Fringe eyedropper</b>: zoom in, tap a fringe and the sliders set themselves. You can fine-tune <b>Purple amount</b>, <b>Purple hue</b>, <b>Green amount</b> and <b>Green hue</b>.</p>
+
+<!-- ============ 12 ============ -->
+<h1 id="c12"><span class="num">12</span>Graphics: frames, text and shapes</h1>
+<h2>Frame</h2>
+<p>Choose <b>None</b>, <b>Border</b> or <b>Polaroid</b> (with space for a caption), the color and the <b>Width</b>.</p>
+<h2>Text</h2>
+<ol class="steps">
+  <li>Tap <span class="ui">Text</span> and write a caption, a date or a signature.</li>
+  <li>Drag it on the photo to position it.</li>
+  <li>Choose the font (Sans, Serif, Mono, Handwriting, Light, Thin, Condensed, Black, Small caps, Casual, Typewriter), size, color (custom or by hex code too), bold, opacity and rotation.</li>
+  <li>With <span class="ui">Shadow</span> you set the shadow's color, distance, direction, blur and strength.</li>
+</ol>
+<p>Turning on <b>Repeat as watermark</b> makes the text cover the whole photo, transparent and slanted: useful to protect an image.</p>
+<h2>Shapes</h2>
+<p>Add a <b>Line</b>, <b>Arrow</b>, <b>Rectangle</b> or <b>Ellipse</b> to point something out in the photo. Choose color, width and whether to fill it (<b>Filled</b>); drag shapes to move them.</p>
+
+<!-- ============ 13 ============ -->
+<h1 id="c13"><span class="num">13</span>Masks (local adjustments)</h1>
+<figure><img src="img/maschere.jpg" alt=""><figcaption>A Sky mask with the red overlay</figcaption></figure>
+<p>Masks let you adjust just one part of the photo. They open from the <span class="ui">Masks</span> item in the bottom bar.</p>
+
+<h2>13.1 Mask types</h2>
+<table>
+<tr><th>Type</th><th>Typical use</th></tr>
+<tr><td>Linear</td><td>A gradient to darken a sky or brighten the foreground.</td></tr>
+<tr><td>Radial</td><td>Make a subject stand out or create a custom vignette.</td></tr>
+<tr><td>Brush</td><td>Paint exactly the area you want; with <b>Lasso</b> you draw an outline that fills in.</td></tr>
+<tr><td>Whole photo</td><td>Useful with a range: all the bright sky, all the green…</td></tr>
+<tr><td>Subject</td><td>The AI finds the main subject; tapping an object selects that one.</td></tr>
+<tr><td>Sky AI (beta)</td><td>Selects the sky with an included model.</td></tr>
+<tr><td>People AI*</td><td>Face or body skin, hair, clothes, eyes, iris and pupil, eyebrows, lips, teeth.</td></tr>
+<tr><td>Landscape AI*</td><td>Water, vegetation, mountains, architecture, natural or man-made ground.</td></tr>
+<tr><td>Depth range**</td><td>A band of distances from the camera (e.g. only the foreground).</td></tr>
+</table>
+<p style="font-size:8.5pt;color:#666">* AI masks pack. ** Depth pack.</p>
+
+<h2>13.2 Creating and editing a mask</h2>
+<ol class="steps">
+  <li>Tap the mask type. For linear and radial masks, drag the points on the photo to move and shape it.</li>
+  <li>Check the red overlay (<span class="ui">Show mask</span>).</li>
+  <li>Refine with <b>Paint</b> and <b>Erase</b>, adjusting <b>Brush size</b> and <b>Hardness</b>. Zoom in with two fingers.</li>
+  <li>Use <b>Invert</b> to act on everything else, <b>Feather</b> for a gradual transition.</li>
+  <li>Adjust the mask's <b>Light</b>, <b>Color</b>, <b>Effects</b> and <b>Curves</b> tabs.</li>
+</ol>
+
+<h2>13.3 Compound masks</h2>
+<p>A mask can combine several selections: <b>Add selection</b>, <b>Subtract selection</b> and <b>Intersect selection</b>. Example: Subject minus the sky, or Sky intersected with a linear gradient. In the <span class="ui">Selection</span> tab you can reorder them (<b>Move before/after</b>) and delete them, and for the whole mask use <b>Duplicate</b>, <b>Rename</b> or turn it off temporarily.</p>
+
+<h2>13.4 Range</h2>
+<p>Limits the mask to a band of <b>Luminance</b> (from/to, with feathering) or to a <b>Color</b> chosen by tapping the photo, with a <b>Tolerance</b>. Example: a linear mask on the sky with a luminance range so the mountains are not darkened.</p>
+
+<h2>13.5 Adjustments available in a mask</h2>
+<p>Exposure, contrast, highlights, shadows, whites, blacks, temperature, tint, vibrance, saturation, texture, clarity, haze, sharpening, noise, moiré, <b>Lens blur</b>, its own tone curve and its own color grading. The mask's effects add up with the global ones.</p>
+
+<h2>13.6 Background and location</h2>
+<figure><img src="img/rimuovi-sfondo.jpg" alt=""><figcaption>Remove background: transparent background</figcaption></figure>
+<p>On the Subject mask, <b>Remove background</b> offers four choices: <b>Keep</b>, <b>Transparent</b> (kept in PNG and WebP), a solid <b>Color</b>, or <b>Photo</b>, which fills the frame behind the subject. In <b>Location</b> choose <b>Move subject</b> or <b>Move background</b>: drag with one finger, pinch with two fingers to resize and twist them to rotate.</p>
+<div class="note">For finer edges on hair and fur, import the <b>Precise cutout (IS-Net)</b> pack: it is slower, up to half a minute per photo.</div>
+
+<h2>13.7 Lens blur and depth</h2>
+<ul>
+  <li><b>Blur background</b>: blurs everything except the subject, with round bokeh and no halos. On a linear mask it gives the miniature (tilt-shift) effect.</li>
+  <li><b>Lens blur by depth</b>: estimates the distance of each part of the photo (Depth Anything V2) and blurs like a real lens. Tap the photo to focus; adjust <b>Focus distance</b>, <b>Depth of field</b> and <b>Transition</b>. Correct with the brush where the depth is wrong, for example on branches against the sky.</li>
+</ul>
+
+<h2>13.8 Saving as an adaptive preset</h2>
+<p><span class="ui">Save as adaptive preset</span> turns the mask into a reusable preset: only AI masks and tone or color ranges adapt to other photos; brush strokes are not saved.</p>
+<div class="clear"></div>
+
+<!-- ============ 14 ============ -->
+<h1 id="c14"><span class="num">14</span>Retouching and object removal</h1>
+<figure><img src="img/ritocco.jpg" alt=""><figcaption>Heal: the dashed circle is the source area</figcaption></figure>
+<h2>Heal and Clone</h2>
+<ol class="steps">
+  <li>Open <span class="ui">Retouch</span> and choose <b>Heal</b> (blends the patch into the photo) or <b>Clone</b> (an exact copy).</li>
+  <li>Tap a spot, a speck of dust or a wire: Photograin covers it with a similar nearby area.</li>
+  <li>Drag the circle to move the correction, or its dashed twin to choose where the patch comes from. Adjust <b>Brush size</b> and <b>Opacity</b>.</li>
+</ol>
+<h2>Red eye</h2>
+<p>Tap each red pupil: the circle fits itself to the red and darkens it. If some red remains at the edge, enlarge the circle.</p>
+<h2>Remove (AI)</h2>
+<p>For larger objects (people, cables, writing, signs) choose <b>Remove</b> and paint over them: the MI-GAN model rebuilds the background on the phone. More strokes nearby enlarge the same removal; painting further away creates a new one. The strokes stay in the recipe and are recomputed at full resolution on export. If the removals cover a large part of the photo, the exported file declares it (chapter 16).</p>
+<figure><img src="img/cancella-oggetto.jpg" alt=""><figcaption>Remove: the red stroke on the object to erase</figcaption></figure>
+<h2>Automatic distraction removal</h2>
+<ul>
+  <li><b>Remove people</b>: finds the people in the background on its own and removes them, leaving the subject. Delete a single removal to keep someone (AI masks pack).</li>
+  <li><b>Remove dust</b>: corrects sensor dust specks on even areas such as the sky.</li>
+  <li><b>Remove blemishes</b>: corrects spots and small marks on the skin, away from eyes, eyebrows and lips (AI masks pack). Delete a correction to keep a mole.</li>
+  <li><b>Visualize spots</b>: shows the photo in high-contrast black and white, so any remaining dust jumps out.</li>
+  <li><b>Sensitivity</b>: how faint a spot can be and still be found. Higher finds more, but may mistake a texture for dust.</li>
+</ul>
+<div class="clear"></div>
+
+<!-- ============ 15 ============ -->
+<h1 id="c15"><span class="num">15</span>History, versions and copying edits</h1>
+<figure><img src="img/versioni.jpg" alt=""><figcaption>Two versions of the same photo</figcaption></figure>
+<h2>Edit history</h2>
+<p>From <span class="ui">⋮ → Edit history</span> you see every step of the session, with the area it touched (Light, Curves, Masks…). Tap a step and <span class="ui">Restore step</span> to go back to it; the later steps stay available until you make a new edit.</p>
+<h2>Versions</h2>
+<p>Versions keep alternative edits of the same photo even after you close it (for example one in color and one in B&amp;W). From <span class="ui">⋮ → Versions</span> you can:</p>
+<ul>
+  <li><b>Duplicate</b> the current version or create a <b>New from original</b>;</li>
+  <li><b>Rename</b>, <b>Delete</b> or <b>Open</b> a version;</li>
+  <li><b>Compare</b> two versions full screen.</li>
+</ul>
+<p>Deleting a version touches neither the original nor the other versions. Each version is exported separately.</p>
+<h2>Copy and paste adjustments</h2>
+<ol class="steps">
+  <li>In the edited photo, <span class="ui">⋮ → Copy adjustments</span>.</li>
+  <li>Choose the groups to copy (Light, Color, Detail, Effects, Looks…) or <span class="ui">All</span>, <span class="ui">Modified</span>, <span class="ui">None</span>.</li>
+  <li>Open another photo and <span class="ui">⋮ → Paste adjustments</span>.</li>
+</ol>
+<h2>Photo information, ratings and labels</h2>
+<p><span class="ui">⋮ → Photo information</span> shows the file, dimensions, capture date, camera, lens, aperture, shutter speed, ISO, focal length, author, copyright and location. Here you also assign:</p>
+<ul>
+  <li>a <b>Rating</b> from 1 to 5 stars;</li>
+  <li>a <b>Flag</b>: Picked or Rejected;</li>
+  <li>a <b>Color label</b>: Red, Yellow, Green, Blue, Purple;</li>
+  <li><b>Keywords</b> and <b>albums</b>;</li>
+  <li><b>XMP sidecar</b>: <span class="ui">Read</span> imports rating, rejection and keywords (hierarchical ones too) from an <code>.xmp</code> file; <span class="ui">Save</span> writes them to an <code>.xmp</code> named after the photo, which Lightroom, darktable and digiKam can read.</li>
+</ul>
+<h2>Video of the edit</h2>
+<p>From <span class="ui">⋮ → Video of the edit</span> Photograin creates a short Full HD MP4 video, suited to Reels, Shorts and stories: the original photo, then the edits of each panel (Optics, Light, Color, Effects, Masks…) appearing one after another with their name, the result and finally a Before | After comparison. The steps come from the recipe, so it also works with photos edited days earlier. The video is saved in <b>Movies/Photograin</b>; crop and frame stay fixed for the whole video, and AI noise reduction is not shown.</p>
+<div class="clear"></div>
+
+<!-- ============ 16 ============ -->
+<h1 id="c16"><span class="num">16</span>Exporting photos</h1>
+<figure><img src="img/esporta.jpg" alt=""><figcaption>The Export window</figcaption></figure>
+<p>Tap the <b>Export</b> icon at the top of the editor. The photo is processed at full resolution (even beyond the GPU's limit, in tiles) and saved as a new file; the original stays untouched.</p>
+<h2>Format and quality</h2>
+<table>
+<tr><th>Format</th><th>When to use it</th></tr>
+<tr><td>JPEG</td><td>The most compatible. With HDR editing on, it becomes Ultra HDR.</td></tr>
+<tr><td>PNG</td><td>Lossless, with transparency (removed background).</td></tr>
+<tr><td>WebP</td><td>Light, for the web; keeps transparency.</td></tr>
+<tr><td>AVIF</td><td>Very efficient, excellent quality in small files.</td></tr>
+<tr><td>JPEG XL</td><td>Modern; at quality 100 it is lossless. It goes to Download/Photograin because Android does not accept it among images.</td></tr>
+<tr><td>TIFF 16 bit</td><td>For printing or for carrying on in another program. Very large files.</td></tr>
+</table>
+<p>Set the <b>Quality</b> and the <b>Size (long edge)</b>, or <b>Original</b>.</p>
+<h2>Enlarging</h2>
+<p><b>Enlarge 2×</b> or <b>4×</b>, with the <b>Bicubic</b> method (fast) or <b>AI (Real-ESRGAN)</b>, which rebuilds plausible detail and removes compression noise: much slower, ideal for small or old photos. The result is limited to 48 megapixels.</p>
+<h2>Color profile</h2>
+<p><b>sRGB</b> for sharing online; <b>Display P3</b> and <b>Adobe RGB</b> keep more colors for wide-gamut screens and printing. The ICC profile is embedded.</p>
+<h2>Ultra HDR</h2>
+<p>If you edited in HDR, the JPEG includes a gain map: on normal screens it looks like the SDR version, on HDR screens it is brighter. It requires Android 14 and the sRGB or Display P3 profiles.</p>
+<h2>Shooting data (EXIF) and privacy</h2>
+<p>With <b>Keep shooting data (EXIF)</b> you choose which information stays in the file: date, camera, settings, author, location. <b>GPS location is excluded</b> by default.</p>
+<h2>AI-generated content</h2>
+<p>When object removal (chapter 14) rebuilds at least 3% of the photo, the export declares it in the file with the IPTC <i>Digital Source Type</i> field ("composite with AI-generated content"), as the European AI Act requires. It does so even with shooting data turned off. Small retouches, noise reduction, upscaling and masks do not trigger it, because they do not invent parts of the photo. AVIF and JPEG XL do not carry this information yet.</p>
+<h2>Export presets</h2>
+<p>They save the whole configuration under a name (ready-made: <b>Web 2048</b>, <b>Social 1080</b>, <b>Print</b>). They can include:</p>
+<ul>
+  <li><b>Output sharpening</b> for Screen, Matte paper or Glossy paper, at Low, Standard or High strength;</li>
+  <li><b>IPTC information</b>: title, caption, author, copyright, keywords. <code>{year}</code> and <code>{creator}</code> are filled in, as in "© {year} {creator}";</li>
+  <li><b>Signature on the photo</b>: text, position (corners, bottom center or repeated), size and opacity;</li>
+  <li>a <b>File name</b> from a template: <code>{name}</code>, <code>{date}</code>, <code>{time}</code>, <code>{taken}</code>, <code>{seq}</code>, <code>{title}</code>, <code>{size}</code>.</li>
+</ul>
+<h2>Where the photos go</h2>
+<p>By default to <b>Pictures/Photograin</b>. You can change the folder or have the app ask every time in Settings (chapter 22).</p>
+<div class="clear"></div>
+
+<!-- ============ 17 ============ -->
+<h1 id="c17"><span class="num">17</span>Batch editing</h1>
+<ol class="steps">
+  <li>In the Gallery, press and hold a photo and select more, then tap <span class="ui">Edit together</span> (or <span class="ui">Batch</span> from the Home menu).</li>
+  <li>Choose what to apply: a preset (adaptive or with AI masks too) or the adjustments copied from another photo.</li>
+  <li>Tap <span class="ui">Save edits only</span> to update the recipes, or <span class="ui">Export…</span> to save them all to a folder with the export settings.</li>
+</ol>
+<p>Each photo keeps its own crop. With presets, each photo also keeps its sharpening and noise reduction, and adaptive presets find the subject and sky of each one. Progress is shown as "N of M" and you can <span class="ui">Stop</span> at any time; at the end you see how many photos succeeded.</p>
+
+<!-- ============ 18 ============ -->
+<h1 id="c18"><span class="num">18</span>HDR, focus stacking and panorama</h1>
+<h2>Merge HDR</h2>
+<p>For scenes too contrasty for a single shot (a window seen from inside, a sunset).</p>
+<ol class="steps">
+  <li>Shoot the same scene darker and brighter (bracketing, often called AEB or HDR on the camera). JPEG and RAW both work, from 2 to 9 shots.</li>
+  <li>On the Home tab tap <span class="ui">Merge HDR</span> and choose the shots.</li>
+  <li>Leave <b>Align handheld shots</b> (crops the edges the shots do not share) and <b>Remove ghosts</b> (where something moved, only the middle exposure is used) turned on.</li>
+  <li>Tap <span class="ui">Merge</span>: the result is saved as a JPEG and opens in the editor.</li>
+</ol>
+<div class="tip">With a tripod the result is cleaner. If memory is short, the result may be smaller: close other apps and try again.</div>
+
+<h2>Merge focus stack</h2>
+<p>To get everything sharp, from foreground to background, when a single focus point is not enough: macros of flowers and insects, products, landscapes with something very close.</p>
+<ol class="steps">
+  <li>Shoot the same scene several times, moving the focus point each time, from near to far (or the reverse). JPEG and RAW both work, from 2 to 40 shots.</li>
+  <li>On the Home tab tap <span class="ui">Merge focus stack</span> and choose the shots. They are merged in file-name order, which for the camera is the shooting order.</li>
+  <li>Leave <b>Align handheld shots</b> on: it lines the shots up again if the camera moved and corrects the slight zoom that changes with focus. The edges the shots do not share are cropped.</li>
+  <li>Tap <span class="ui">Merge</span>: for each area the shot where it is sharpest is used. The result is saved as a JPEG and opens in the editor.</li>
+</ol>
+<div class="tip">With a tripod the result is cleaner. Things that move between shots (leaves in the wind) can leave small halos. The shots are read one at a time, so even a long series does not need much memory.</div>
+
+<h2>Merge panorama</h2>
+<ol class="steps">
+  <li>Take 2 to 30 photos turning on the spot, without walking, each overlapping the next by about a third. You can shoot several rows, up to a full circle.</li>
+  <li>On the Home tab tap <span class="ui">Merge panorama</span> and choose the photos.</li>
+  <li>Choose the projection:
+    <ul>
+      <li><b>Spherical</b>: very wide views, up to 360°, across several rows too;</li>
+      <li><b>Cylindrical</b>: a single row, keeps verticals straight (landscapes, skylines);</li>
+      <li><b>Perspective</b>: keeps all lines straight, for buildings and interiors, up to about 150°.</li>
+    </ul></li>
+  <li>With <b>Crop automatically</b> the uneven edges are trimmed; turning it off fills the gaps with nearby colors.</li>
+  <li>Tap <span class="ui">Merge</span>. Shots that do not overlap are left out, and the app tells you.</li>
+</ol>
+
+<!-- ============ 19 ============ -->
+<h1 id="c19"><span class="num">19</span>Organizing your photos</h1>
+<figure><img src="img/galleria.jpg" alt=""><figcaption>The Gallery tab</figcaption></figure>
+<h2>Albums and keywords</h2>
+<p>Select one or more photos in the Gallery and use the album button to <b>Add to album</b> or <b>Create album</b>. From the album's menu you can rename it, delete it (the photos stay) or remove single photos. Keywords are added from multiple selection or from Photo information, separated by commas.</p>
+
+<h2>Search by content</h2>
+<p>The Gallery search finds names, folders, people, keywords, albums and what the photo shows: people, sky, sunset, water, sea, beach, plants and trees, flowers, mountains, buildings, roads, vehicles, boats, animals, food, interiors, night and low light. For content, the photos must first be analyzed (<span class="ui">Analyze content</span>), offline, with the AI masks pack.</p>
+
+<h2>Assisted culling</h2>
+<p>From the Gallery's burst button, Photograin groups similar photos (bursts, repeated shots) and duplicates, even days apart, and in each group suggests the <b>Best</b> one for sharpness, open eyes and exposure, with the reason (Sharpest, Eyes closed, Blurry…).</p>
+<ol class="steps">
+  <li>Choose how strict the grouping is: <b>Strict</b>, <b>Normal</b> or <b>Loose</b>; filter by Duplicates or Similar.</li>
+  <li>Tap a photo to keep it or reject it.</li>
+  <li><span class="ui">Flag picks and rejects</span> turns them into Picked/Rejected flags; <span class="ui">Move to trash</span> sends the rejects to the system trash (Android 11+).</li>
+</ol>
+<p>Eyes and faces need the AI masks pack; the rest works without models.</p>
+
+<h2>Map</h2>
+<p>The Map tab shows the photos where they were taken (GPS data read on the phone), grouped into markers with the most recent photo and the count. One tap shows the photos in the group and the nearby place; another opens them.</p>
+<ul>
+  <li><b>Offline map</b> (Natural Earth): always available, no connection.</li>
+  <li><b>OpenStreetMap (online)</b>: more detailed, turned on from <span class="ui">Map type</span> only after a warning. The server receives your IP address and the areas you look at, never the photos or their locations.</li>
+</ul>
+
+<h2>People</h2>
+<p>The People tab groups photos by face. It stays off until you tap <span class="ui">Turn on People</span> and needs the <b>Faces</b> pack (19 MB).</p>
+<ul>
+  <li>Name each person with <span class="ui">Add a name</span>.</li>
+  <li><span class="ui">Merge</span> two groups of the same person.</li>
+  <li>Press and hold a wrong photo and choose <span class="ui">Not this person</span>.</li>
+  <li><span class="ui">Forget this person</span> deletes faces and name; the photos stay.</li>
+</ul>
+<p>Faces are analyzed on the phone, stay in the app's private storage, are excluded from backups and transfers, and can be deleted from Settings → People.</p>
+
+<!-- ============ 20 ============ -->
+<h1 id="c20"><span class="num">20</span>Camera and shooting assistant</h1>
+<p>Photograin has its own camera, from the Home menu. Photos are saved in <b>DCIM/Photograin</b> and never leave the phone.</p>
+<ul>
+  <li><b>Auto</b> or manual controls: <b>Exposure</b> (EV), <b>White balance</b> (Daylight, Cloudy, Shadow, Tungsten, Fluorescent), <b>ISO</b>, <b>Shutter</b> and <b>Focus</b>.</li>
+  <li><b>Flash</b> off, auto or on; <b>Switch camera</b>.</li>
+  <li><b>Grid</b> and <b>Histogram</b> over the viewfinder.</li>
+  <li><b>Edit the last photo</b> opens it straight away in the editor.</li>
+</ul>
+<h2>Shooting assistant</h2>
+<p>With the <span class="ui">Assistant</span> on, tips appear while you frame, with a quick action when useful (−1 EV, +1 EV, RAW):</p>
+<ul>
+  <li>phone tilted against the horizon;</li>
+  <li>blown-out bright areas or an almost black frame;</li>
+  <li>slow shutter speed with the phone moving;</li>
+  <li>high ISO (noise): more light or shooting RAW is needed;</li>
+  <li>backlit face (tap the face to expose for it) or a face touching the edge;</li>
+  <li>subject in the center: try the rule of thirds.</li>
+</ul>
+
+<!-- ============ 21 ============ -->
+<h1 id="c21"><span class="num">21</span>Editing a video</h1>
+<ol class="steps">
+  <li>From the Home tab tap <span class="ui">Edit a video</span> and choose the video.</li>
+  <li>Apply a look or a LUT and adjust <b>Light</b>, <b>Color</b>, <b>Effects</b> and <b>Detail</b> as for photos. You can compare with the <b>Original</b>.</li>
+  <li>In <span class="ui">Trim and sound</span> drag the two handles to choose start and end (the player shows the frame under the handle) and, if you like, <b>Remove the sound</b>.</li>
+  <li>Tap <span class="ui">Export video</span> (or <span class="ui">Export this part</span>). Every frame is developed on the phone, so it can take about as long as the video. The file goes to <b>Movies/Photograin</b>.</li>
+</ol>
+
+<!-- ============ 22 ============ -->
+<h1 id="c22"><span class="num">22</span>Settings and AI model packs</h1>
+<h2>Saving</h2>
+<ul>
+  <li><b>Save location</b>: Pictures/Photograin (Android 10+), a folder of your choice, or <b>Ask every time</b>.</li>
+  <li><b>File name</b>: the original name or date and time.</li>
+  <li><b>Default export</b>: the format, quality, size, color profile and EXIF/GPS data the Export window opens with.</li>
+</ul>
+<h2>Appearance and language</h2>
+<p>Theme <b>Follow the system</b>, <b>Light</b> or <b>Dark</b>; <b>Language</b> (opens the system settings for the app's language, English or Italian); <b>Show tips again</b>.</p>
+
+<h2>AI models</h2>
+<p>Some models are already included in the app (sky, subject, object selection, object removal, upscaling). The larger ones are downloaded separately, so the app stays light and never goes online.</p>
+<ol class="steps">
+  <li>In <span class="ui">Settings → AI models</span> tap <span class="ui">Download</span> next to the pack: the browser opens on Photograin's GitHub releases page (<i>models-1</i>).</li>
+  <li>Download the <code>.zip</code> file.</li>
+  <li>Go back to Photograin and tap <span class="ui">Import file…</span>, then choose the downloaded file. When <b>Installed, in use</b> appears, it is ready.</li>
+</ol>
+<table>
+<tr><th>Pack</th><th>File</th><th>Size</th><th>Enables</th></tr>
+<tr><td>Precise cutout (IS-Net)</td><td>photograin-isnet.zip</td><td>88 MB</td><td>Finer edges on hair and fur for Subject and Remove background</td></tr>
+<tr><td>AI noise reduction (SCUNet)</td><td>photograin-denoise.zip</td><td>39 MB</td><td>AI noise reduction in Detail</td></tr>
+<tr><td>AI masks (people and landscape)</td><td>photograin-masks.zip</td><td>23 MB</td><td>People/Landscape masks, the related adaptive presets, Remove people/blemishes, search by content, eyes in assisted culling</td></tr>
+<tr><td>Depth (Depth Anything V2)</td><td>photograin-depth.zip</td><td>51 MB</td><td>Lens blur by depth, Depth range masks</td></tr>
+<tr><td>Faces (YuNet and SFace)</td><td>photograin-faces.zip</td><td>19 MB</td><td>People tab</td></tr>
+</table>
+<div class="warn">If you see "The file was damaged while downloading", download it again and import the new copy. A pack can be removed at any time with <span class="ui">Remove</span>.</div>
+
+<h2>Sync without the Internet</h2>
+<p>In <span class="ui">Settings → Sync</span> choose a folder (a Syncthing folder, or one of a cloud app such as Nextcloud). Edits, versions, ratings, labels, keywords and albums are saved there and merged with those of other phones that have the same photos (recognized by name and size). The photos themselves are not copied. Use <span class="ui">Sync now</span> to update; the summary shows the items sent, received and merged.</p>
+
+<h2>People</h2>
+<p>Turn grouping by face on or off, and <span class="ui">Delete all face data</span>. When turning it off you can choose whether to keep or delete the data.</p>
+
+<h2>About</h2>
+<p>Version, license (GNU GPL v3 or later), link to the source code and list of the open source libraries used.</p>
+
+<!-- ============ 23 ============ -->
+<h1 id="c23"><span class="num">23</span>Privacy and permissions</h1>
+<ul>
+  <li><b>No connection</b>: Photograin contains no ads or analytics and sends nothing. The only exception is the OpenStreetMap map, optional and turned on only after a warning.</li>
+  <li><b>Reading photos</b>: optional, asked only when you open the Gallery, the Map or People. From Android 14 you can share only some photos.</li>
+  <li><b>Photo location</b>: for the Map, Android also asks to read the GPS data stored in the photos. This is not the phone's location.</li>
+  <li><b>Camera</b>: asked only when you open the built-in camera.</li>
+  <li><b>GPS on export</b>: excluded by default.</li>
+  <li><b>Faces</b>: analyzed locally, excluded from backups and transfers, deletable at any time.</li>
+</ul>
+
+<!-- ============ 24 ============ -->
+<h1 id="c24"><span class="num">24</span>FAQ and troubleshooting</h1>
+<h3>Where did my edits go?</h3>
+<p>They are saved automatically in the photo's recipe. You find them in <b>Your edits</b> (Home) or in <b>All photos</b>. To get an edited file to share, you need to use <b>Export</b>.</p>
+<h3>I exported to JPEG XL but I can't see the photo in the gallery.</h3>
+<p>Android does not accept JPEG XL among images: the file is in <b>Download/Photograin</b>. Many galleries cannot show it yet.</p>
+<h3>The TIFF does not show up in the gallery.</h3>
+<p>That is normal: TIFFs are meant for printing and other programs. The file is saved all the same.</p>
+<h3>"Not enough memory" while exporting.</h3>
+<p>Reduce the size or the enlargement, or close other apps. The same goes for HDR and panorama.</p>
+<h3>An AI button does not appear or says the pack is missing.</h3>
+<p>That feature needs a model pack: import it from Settings → AI models (chapter 22).</p>
+<h3>AI noise reduction or precise cutout are slow.</h3>
+<p>They are neural networks running on the phone: from a few seconds to a few minutes per photo, depending on the device. Where Vulkan is available, the GPU speeds up the work.</p>
+<h3>The sky or subject selection is inaccurate.</h3>
+<p>Check the red overlay and refine with Paint and Erase. For hair and fur, import IS-Net. Sky AI is in beta: on difficult scenes it may need corrections.</p>
+<h3>"No clear lines to straighten by".</h3>
+<p>The photo has no clear lines: use the Straighten slider or the 4-point perspective.</p>
+<h3>The HDR photo doesn't look any brighter.</h3>
+<p>You need an HDR screen and Android 14. Otherwise you see the SDR version, but the Ultra HDR file keeps the light for screens that can show it.</p>
+<h3>Edits don't reach the other phone.</h3>
+<p>Check that both use the same sync folder, that the external tool (Syncthing, Nextcloud) has updated it, and that the photos have the same name and size. Then tap <b>Sync now</b>.</p>
+
+<!-- ============ A ============ -->
+<h1 id="c25"><span class="num">A</span>Appendix: gestures, formats, packs</h1>
+<h2>Gesture summary</h2>
+<table>
+<tr><th>Gesture</th><th>Where</th><th>Effect</th></tr>
+<tr><td>Press and hold</td><td>Photo</td><td>Shows the original</td></tr>
+<tr><td>Short tap</td><td>Photo</td><td>Hides/shows the controls</td></tr>
+<tr><td>Two-finger pinch</td><td>Photo, grids</td><td>Zoom / number of columns</td></tr>
+<tr><td>Two-finger tap</td><td>Photo</td><td>Shows/hides the histogram</td></tr>
+<tr><td>Double tap on the name</td><td>Slider</td><td>Back to the default value</td></tr>
+<tr><td>Long press on the name</td><td>Slider</td><td>Explains the slider</td></tr>
+<tr><td>Second finger</td><td>While moving a slider</td><td>Shows clipping</td></tr>
+<tr><td>Double tap</td><td>4 points, Guided Upright</td><td>Zooms in / back out</td></tr>
+<tr><td>Two fingers, twist</td><td>Subject/background location</td><td>Rotates and resizes</td></tr>
+</table>
+
+<h2>Formats</h2>
+<table>
+<tr><th></th><th>Open</th><th>Export</th></tr>
+<tr><td>JPEG</td><td>Yes</td><td>Yes, Ultra HDR too</td></tr>
+<tr><td>PNG / WebP</td><td>Yes</td><td>Yes, with transparency</td></tr>
+<tr><td>HEIC / HEIF</td><td>Yes</td><td>No</td></tr>
+<tr><td>AVIF</td><td>Yes</td><td>Yes</td></tr>
+<tr><td>JPEG XL</td><td>Yes</td><td>Yes, lossless too</td></tr>
+<tr><td>TIFF</td><td>Yes</td><td>Yes, 16 bit</td></tr>
+<tr><td>RAW (DNG, CR2, CR3, NEF, ARW, RAF, ORF, RW2…)</td><td>Yes</td><td>No (export to the formats above)</td></tr>
+<tr><td>.cube LUTs, .xmp/.lrtemplate presets</td><td>Import</td><td>–</td></tr>
+<tr><td>Video</td><td>Yes</td><td>Yes, to Movies/Photograin</td></tr>
+</table>
+
+<h2>AI models and licenses</h2>
+<table>
+<tr><th>Feature</th><th>Model</th><th>License</th><th>Where</th></tr>
+<tr><td>Sky</td><td>U²-Net-p</td><td>Apache-2.0</td><td>Included</td></tr>
+<tr><td>Subject</td><td>U²-Net (light)</td><td>Apache-2.0</td><td>Included</td></tr>
+<tr><td>One-tap selection</td><td>MobileSAM</td><td>Apache-2.0</td><td>Included</td></tr>
+<tr><td>Object removal</td><td>MI-GAN</td><td>MIT</td><td>Included</td></tr>
+<tr><td>Upscaling</td><td>Real-ESRGAN</td><td>BSD-3-Clause</td><td>Included</td></tr>
+<tr><td>Precise cutout</td><td>IS-Net</td><td>Apache-2.0</td><td>Pack</td></tr>
+<tr><td>Noise reduction</td><td>SCUNet</td><td>Apache-2.0</td><td>Pack</td></tr>
+<tr><td>People and landscape</td><td>MediaPipe, DeepLab</td><td>Apache-2.0</td><td>Pack</td></tr>
+<tr><td>Depth</td><td>Depth Anything V2 Small</td><td>Apache-2.0</td><td>Pack</td></tr>
+<tr><td>Faces</td><td>YuNet, SFace</td><td>MIT, Apache-2.0</td><td>Pack</td></tr>
+</table>
+<p>All models run with ncnn on the phone, on the GPU with Vulkan when available.</p>
+
+<p style="margin-top:10mm;color:#666;font-size:8.5pt">Photograin is free software distributed under the GNU General Public License version 3 or later. Source code: github.com/steve-linux/photograin. The screenshots were captured from the current version of the app; the sample photos are CC0.</p>
+
+</body>
+</html>
