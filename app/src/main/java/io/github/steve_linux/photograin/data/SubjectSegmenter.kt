@@ -19,9 +19,9 @@ import kotlin.math.max
 /**
  * Finds the main subject of a photo through ncnn, on the CPU, with the model of the quality
  * chosen in Settings (see [MaskQuality]): U^2-Net-p, small enough to take about a second and
- * shipped in the app's assets; IS-Net, finer but much slower; or BiRefNet, the finest. The last
- * two come in model packs (see [ModelPacks]); without the pack, or without the memory to run
- * it, the next smaller model is used. docs/MODELS.md says where they come from.
+ * shipped in the app's assets, or IS-Net, finer but much slower, from a model pack (see
+ * [ModelPacks]); without the pack, or without the memory to run it, U^2-Net-p is used.
+ * docs/MODELS.md says where they come from.
  */
 object SubjectSegmenter {
     private const val TAG = "SubjectSegmenter"
@@ -39,16 +39,6 @@ object SubjectSegmenter {
      */
     private const val ISNET_MEMORY = 1L shl 30
 
-    /** BiRefNet sees a 512 square normalized as ImageNet, and gives the mask in 0..1. */
-    private const val BIREFNET_SIZE = 512
-    private val IMAGENET_MEAN = floatArrayOf(0.485f, 0.456f, 0.406f)
-    private val IMAGENET_DEVIATION = floatArrayOf(0.229f, 0.224f, 0.225f)
-
-    /**
-     * Free memory BiRefNet needs: its weights (224 MB) and about 0.9 GB of activations in
-     * fp16 on ARM (1.5 GB in fp32 on a PC), with room to spare.
-     */
-    private const val BIREFNET_MEMORY = 3L shl 29
 
     private val loaded by lazy { runCatching { System.loadLibrary("photograin_ai") }.isSuccess }
     private var handle = 0L
@@ -62,8 +52,8 @@ object SubjectSegmenter {
     /** The pack of [quality], or null for the bundled model. */
     private fun packOf(quality: MaskQuality): ModelPack? = when (quality) {
         MaskQuality.LIGHT -> null
-        MaskQuality.MEDIUM -> ModelPack.ISNET
-        MaskQuality.HIGH -> ModelPack.BIREFNET
+        // IS-Net is the largest subject model: medium and high both use it.
+        MaskQuality.MEDIUM, MaskQuality.HIGH -> ModelPack.ISNET
     }
 
     /**
@@ -75,9 +65,8 @@ object SubjectSegmenter {
         val wanted = SettingsStore.get(context).value.subjectQuality
         val quality = MaskQuality.choose(wanted) { q ->
             val pack = packOf(q) ?: return@choose true
-            val memory = if (pack == ModelPack.BIREFNET) BIREFNET_MEMORY else ISNET_MEMORY
             // A model already loaded holds its weights: the run needs the rest.
-            val need = if (handle != 0L && pack == handlePack) memory - pack.bytes else memory
+            val need = if (handle != 0L && pack == handlePack) ISNET_MEMORY - pack.bytes else ISNET_MEMORY
             ModelPacks.isInstalled(context, pack) && ModelPacks.roomFor(context, need, pack.id)
         }
         val pack = packOf(quality)
@@ -89,13 +78,6 @@ object SubjectSegmenter {
             null -> {
                 handle = nativeLoad(context.applicationContext.assets, PARAM, MODEL)
                 size = SubjectMask.MODEL_SIZE
-            }
-            ModelPack.BIREFNET -> {
-                val param = ModelPacks.file(context, pack, "birefnet.ncnn.param") ?: throw IOException("The model pack is gone")
-                val model = ModelPacks.file(context, pack, "birefnet.ncnn.bin") ?: throw IOException("The model pack is gone")
-                // Its sigmoid already gives the mask in 0..1: kept as it is.
-                handle = nativeLoadFile(param.path, model.path, BIREFNET_SIZE, IMAGENET_MEAN, IMAGENET_DEVIATION, false)
-                size = BIREFNET_SIZE
             }
             else -> {
                 val param = ModelPacks.file(context, pack, "isnet.ncnn.param") ?: throw IOException("The model pack is gone")

@@ -219,60 +219,16 @@ picco scende a circa 0,5 GB, misurato con ncnn compilato per aarch64 ed eseguito
 maschera ancora uguale a onnxruntime sul 99,96% dei pixel (differenza media 0,001). Se il
 telefono ha meno di 1 GB libero, l'app usa U²-Net-p per quella volta.
 
-## BiRefNet (scontorno finissimo)
+## Perché non BiRefNet
 
-`photograin-birefnet.zip` contiene `birefnet.ncnn.param` e `birefnet.ncnn.bin`: il modello
-**BiRefNet** (Peng Zheng et al., «Bilateral Reference for High-Resolution Dichotomous Image
-Segmentation», CAAI AIR 2024) nella versione leggera «general» con backbone Swin-T, convertito per
-ncnn con pesi in fp16. È il modello della qualità **alta** della maschera «Soggetto» e di
-«Rimuovi sfondo» (Impostazioni → Qualità delle maschere IA). È stato addestrato a 1024×1024;
-l'app lo usa a metà risoluzione, 512×512, che richiede un quarto di memoria e di tempo con una
-maschera ancora più fine di IS-Net.
-
-- **Licenza**: MIT, come il codice e i pesi di [BiRefNet](https://github.com/ZhengPeng7/BiRefNet).
-- **Pesi originali**: `BiRefNet-general-bb_swin_v1_tiny-epoch_232.pth` della release `v1` di
-  BiRefNet: <https://github.com/ZhengPeng7/BiRefNet/releases/download/v1/BiRefNet-general-bb_swin_v1_tiny-epoch_232.pth>
-  SHA-256 `6a1e050c6ec2697e5ed268455df544782b023acf8643ab771250979094875ab1`.
-  Ingresso: RGB 512×512 normalizzato come ImageNet (media 0,485 / 0,456 / 0,406, deviazione
-  0,229 / 0,224 / 0,225); uscita: la maschera 0..1 (la previsione più fine, dopo la sigmoide).
-- **Adattamento**: [`tools/birefnet/birefnet.patch`](../tools/birefnet/birefnet.patch), applicata
-  al commit `0dcc78392cd6f4b4f67d0d144a8459e1e2060223` di BiRefNet, sceglie il backbone Swin-T e
-  riscrive le stesse operazioni in una forma che ncnn esegue: al più 4 dimensioni, livelli lineari
-  su dati 2D, l'attenzione a finestre come prodotti e softmax con la maschera delle finestre
-  spostate come costante, il PatchMerging come `pixel_unshuffle`, le convoluzioni deformabili come
-  un `grid_sample` seguito da una convoluzione 1×1, e il ricampionamento da 1×1 del ramo globale di
-  ASPP come «nearest» (stessi valori). Il modello così modificato dà in PyTorch la stessa maschera
-  dell'originale a meno di 0,00002.
-- **Conversione**: [`tools/birefnet/convert.sh`](../tools/birefnet/convert.sh) con pnnx 20260526,
-  torch 2.9.1, timm 1.0.32, einops, kornia e huggingface_hub.
-- **File prodotti**:
-  - `birefnet_512.ncnn.param` SHA-256 `3396b26ffc7a54dff636bb40c9931bf87fef490d7b4f2e323af1a42867ae1ff3`
-  - `birefnet_512.ncnn.bin` SHA-256 `498b564cfb8ac34b9b5b916c505d3def6ea3e0cb02f288e75a001dd5948a872f`
-  - `photograin-birefnet.zip` (225 MB) SHA-256 `f91f2e2ab573da31d51dc528189f47ade1e8c4719ced05e23424527d7e67a600`
-
-Per rigenerarlo:
-
-```sh
-cd tools/birefnet
-git clone https://github.com/ZhengPeng7/BiRefNet
-git -C BiRefNet checkout 0dcc78392cd6f4b4f67d0d144a8459e1e2060223
-git -C BiRefNet apply ../birefnet.patch
-curl -LO https://github.com/ZhengPeng7/BiRefNet/releases/download/v1/BiRefNet-general-bb_swin_v1_tiny-epoch_232.pth
-sh convert.sh
-```
-
-e caricare `photograin-birefnet.zip` nella release `models-1`. Verificato rispetto a PyTorch su
-due foto con ncnn 20260526, la versione dell'app, dal suo modulo Python: la maschera coincide su più
-del 99,99% dei pixel (differenza media 0,00001, massima 0,007), con 4 e con 8 thread. Sul PC
-(4 thread) richiede circa 1,3 secondi e 2 GB di memoria al picco, pesi compresi in fp32; sul
-telefono, con le attivazioni in fp16, circa la metà. L'app lo usa se ha almeno 1,5 GB liberi,
-altrimenti passa a IS-Net o a U²-Net-p. La conversione è riproducibile: due esecuzioni danno lo
-stesso zip.
-
-Note sulla conversione, per chi la ripete: la versione di ncnn dell'app non conosce i batch
-impliciti delle versioni successive (pnnx recenti producono modelli che lì danno maschere
-sbagliate), e il suo livello SDPA con più thread si blocca su alcune forme. Per questo le
-attenzioni sono prodotti e softmax, e la conversione va fatta con pnnx 20260526.
+Si è provato anche **BiRefNet** (MIT) nella versione leggera con backbone Swin-T, convertito per
+ncnn come pacchetto della qualità alta del soggetto. Il modello è addestrato a 1024×1024 e a
+512×512, la risoluzione che il telefono regge, dà spesso una maschera vuota: anche in PyTorch, su
+paesaggi e su scene con più oggetti, e sullo stesso sasso cambia da pieno a vuoto a seconda di come
+la foto è rimpicciolita. A 768 funziona ma su un Galaxy A52s richiede circa 35 secondi e 2,6 GB al
+picco; a 1024 la memoria non basta. Il modello ufficiale addestrato a 512 (BiRefNet_512x512) usa
+il backbone Swin-L: sul PC è lento quanto Swin-T a 768 e usa ancora più memoria. Per questo la
+qualità alta del soggetto resta IS-Net.
 
 ## SAM 2.1 tiny e small (selezione oggetti)
 

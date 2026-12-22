@@ -95,7 +95,6 @@ private val LIBRARIES = listOf(
     "MI-GAN (Picsart AI Research)" to "MIT",
     "MobileSAM (Segment Anything)" to "Apache-2.0",
     "IS-Net (DIS), model pack" to "Apache-2.0",
-    "BiRefNet, model pack" to "MIT",
     "SAM 2.1 (Segment Anything 2), model packs" to "Apache-2.0",
     "SCUNet (AI noise reduction), model pack" to "Apache-2.0",
     "MediaPipe Selfie Multiclass and Face Landmarker (Google), AI masks pack" to "Apache-2.0",
@@ -336,7 +335,6 @@ private fun ModelsSection() {
             ModelPack.MASKS -> R.string.settings_model_masks to R.string.settings_model_masks_desc
             ModelPack.DEPTH -> R.string.settings_model_depth to R.string.settings_model_depth_desc
             ModelPack.FACES -> R.string.settings_model_faces to R.string.settings_model_faces_desc
-            ModelPack.BIREFNET -> R.string.settings_model_birefnet to R.string.settings_model_birefnet_desc
             ModelPack.SAM2_TINY -> R.string.settings_model_sam2_tiny to R.string.settings_model_sam2_tiny_desc
             ModelPack.SAM2_SMALL -> R.string.settings_model_sam2_small to R.string.settings_model_sam2_small_desc
             else -> R.string.settings_model_isnet to R.string.settings_model_isnet_desc
@@ -407,12 +405,23 @@ private fun MaskQualitySection(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(horizontal = 16.dp),
     )
+    // IS-Net is the largest subject model, so the subject has two qualities: medium, which
+    // uses IS-Net too, shows as high.
+    val subjectShown = if (subject == MaskQuality.MEDIUM) MaskQuality.HIGH else subject
     val groups = listOf(
-        Triple(R.string.settings_quality_subject, subject to onSubject, listOf("U²-Net-p" to null, "IS-Net" to ModelPack.ISNET, "BiRefNet" to ModelPack.BIREFNET)),
+        Triple(
+            R.string.settings_quality_subject,
+            subjectShown to onSubject,
+            listOf(Triple(MaskQuality.LIGHT, "U²-Net-p", null), Triple(MaskQuality.HIGH, "IS-Net", ModelPack.ISNET)),
+        ),
         Triple(
             R.string.settings_quality_selection,
             selection to onSelection,
-            listOf("MobileSAM" to null, "SAM 2.1 tiny" to ModelPack.SAM2_TINY, "SAM 2.1 small" to ModelPack.SAM2_SMALL),
+            listOf(
+                Triple(MaskQuality.LIGHT, "MobileSAM", null),
+                Triple(MaskQuality.MEDIUM, "SAM 2.1 tiny", ModelPack.SAM2_TINY),
+                Triple(MaskQuality.HIGH, "SAM 2.1 small", ModelPack.SAM2_SMALL),
+            ),
         ),
     )
     for ((title, choice, models) in groups) {
@@ -422,8 +431,7 @@ private fun MaskQualitySection(
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
         )
-        for ((quality, model) in MaskQuality.entries.zip(models)) {
-            val (name, pack) = model
+        for ((quality, name, pack) in models) {
             val label = when (quality) {
                 MaskQuality.LIGHT -> R.string.settings_quality_light
                 MaskQuality.MEDIUM -> R.string.settings_quality_medium

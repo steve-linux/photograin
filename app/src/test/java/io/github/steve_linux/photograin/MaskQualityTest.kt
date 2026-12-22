@@ -35,7 +35,7 @@ class MaskQualityTest {
 
     @Test
     fun theNewPacksAreKnown() {
-        for (pack in listOf(ModelPack.BIREFNET, ModelPack.SAM2_TINY, ModelPack.SAM2_SMALL)) {
+        for (pack in listOf(ModelPack.SAM2_TINY, ModelPack.SAM2_SMALL)) {
             assertTrue(pack in ModelPack.all)
             assertEquals(pack, ModelPack.bySha256(pack.sha256))
         }

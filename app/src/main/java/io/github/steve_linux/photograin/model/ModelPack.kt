@@ -42,17 +42,6 @@ data class ModelPack(
             files = listOf("isnet.ncnn.param", "isnet.ncnn.bin"),
         )
 
-        /**
-         * BiRefNet-lite at half its resolution (512): the finest cutout of the main subject, for
-         * the subject mask at high quality (see [MaskQuality]).
-         */
-        val BIREFNET = ModelPack(
-            id = "birefnet",
-            fileName = "photograin-birefnet.zip",
-            sha256 = "f91f2e2ab573da31d51dc528189f47ade1e8c4719ced05e23424527d7e67a600",
-            bytes = 224_570_237,
-            files = listOf("birefnet.ncnn.param", "birefnet.ncnn.bin"),
-        )
 
         /** SAM 2.1 tiny: selects the object under a tap, for the object selection at medium quality. */
         val SAM2_TINY = ModelPack(
@@ -120,7 +109,7 @@ data class ModelPack(
             files = listOf("yunet.ncnn.param", "yunet.ncnn.bin", "sface.ncnn.param", "sface.ncnn.bin"),
         )
 
-        val all = listOf(ISNET, BIREFNET, SAM2_TINY, SAM2_SMALL, DENOISE, MASKS, FACES, DEPTH)
+        val all = listOf(ISNET, SAM2_TINY, SAM2_SMALL, DENOISE, MASKS, FACES, DEPTH)
 
         /** The pack whose file has checksum [sha256], or null if the file is not a known pack. */
         fun bySha256(sha256: String): ModelPack? = all.firstOrNull { it.sha256.equals(sha256, ignoreCase = true) }

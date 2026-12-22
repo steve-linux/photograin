@@ -287,8 +287,6 @@
     <string name="settings_models_download">Scarica i pacchetti di modelli</string>
     <string name="settings_model_isnet">Scontorno preciso (IS-Net)</string>
     <string name="settings_model_isnet_desc">Bordi più fini su capelli e pelo per la maschera Soggetto e Rimuovi sfondo. Più lento: fino a mezzo minuto per foto. %1$s</string>
-    <string name="settings_model_birefnet">Scontorno finissimo (BiRefNet)</string>
-    <string name="settings_model_birefnet_desc">I bordi più precisi per la maschera Soggetto e Rimuovi sfondo, in qualità alta. Serve circa 1,5 GB di memoria libera. %1$s</string>
     <string name="settings_model_sam2_tiny">Selezione oggetti, media (SAM 2.1 tiny)</string>
     <string name="settings_model_sam2_tiny_desc">Seleziona l\'oggetto toccato con più precisione del modello incluso, in qualità media. %1$s</string>
     <string name="settings_model_sam2_small">Selezione oggetti, alta (SAM 2.1 small)</string>

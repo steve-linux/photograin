@@ -301,8 +301,6 @@
     <string name="settings_models_download">Download model packs</string>
     <string name="settings_model_isnet">Precise cutout (IS-Net)</string>
     <string name="settings_model_isnet_desc">Finer edges on hair and fur for the Subject mask and Remove background. Slower: up to half a minute per photo. %1$s</string>
-    <string name="settings_model_birefnet">Finest cutout (BiRefNet)</string>
-    <string name="settings_model_birefnet_desc">The most precise edges for the Subject mask and Remove background, at high quality. Needs about 1.5 GB of free memory. %1$s</string>
     <string name="settings_model_sam2_tiny">Object selection, medium (SAM 2.1 tiny)</string>
     <string name="settings_model_sam2_tiny_desc">Selects the object under a tap more precisely than the included model, at medium quality. %1$s</string>
     <string name="settings_model_sam2_small">Object selection, high (SAM 2.1 small)</string>
