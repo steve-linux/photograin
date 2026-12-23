@@ -109,7 +109,10 @@ void main() {
     vec2 inside = step(vec2(-0.0005), uv) * step(uv, vec2(1.0005));
     vec2 st = clamp(uv, 0.0, 1.0);
     vec3 c = uLensOn ? correctedColor(st) : sampleImage(st);
-    oColor = vec4(c, inside.x * inside.y);
+    // The photo's own transparency (a PNG) goes on with the colors, which the texture holds
+    // premultiplied by it; it used to be dropped, so transparent areas turned black.
+    float alpha = texture(uTex, uLensOn ? tileUv(lensPoint(st)) : st).a;
+    oColor = vec4(c, inside.x * inside.y * alpha);
 }
 """
 
