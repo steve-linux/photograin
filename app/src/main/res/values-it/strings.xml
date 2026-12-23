@@ -327,6 +327,10 @@
     <string name="export_upscale_bicubic">Bicubico</string>
     <string name="export_upscale_ai">IA (Real-ESRGAN)</string>
     <string name="export_upscale_ai_hint">Una rete neurale addestrata sulle foto ricostruisce dettagli plausibili e toglie il rumore di compressione. Molto più lenta; ideale per foto piccole o vecchie.</string>
+    <string name="export_upscale_denoise">Riduzione del rumore</string>
+    <string name="export_upscale_denoise_low">Bassa: trama naturale</string>
+    <string name="export_upscale_denoise_medium">Media</string>
+    <string name="export_upscale_denoise_high">Alta: liscia, per foto vecchie</string>
     <string name="guide_entry_title">Sfrutta al massimo Photograin</string>
     <string name="guide_entry_body">Una guida breve a tutte le funzioni</string>
     <string name="quick_title">Strumenti IA</string>

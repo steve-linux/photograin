@@ -341,6 +341,10 @@
     <string name="export_upscale_bicubic">Bicubic</string>
     <string name="export_upscale_ai">AI (Real-ESRGAN)</string>
     <string name="export_upscale_ai_hint">A neural network trained on photos restores plausible detail and removes compression noise. Much slower; best for small or old photos.</string>
+    <string name="export_upscale_denoise">Noise removal</string>
+    <string name="export_upscale_denoise_low">Low: natural texture</string>
+    <string name="export_upscale_denoise_medium">Medium</string>
+    <string name="export_upscale_denoise_high">High: smooth, for old photos</string>
     <string name="guide_entry_title">Get the most out of Photograin</string>
     <string name="guide_entry_body">A short guide to every feature</string>
     <string name="quick_title">AI tools</string>

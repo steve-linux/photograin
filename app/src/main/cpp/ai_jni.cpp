@@ -155,15 +155,24 @@ bool sameShape(const AndroidBitmapInfo& a, const AndroidBitmapInfo& b) {
 
 extern "C" {
 
-/** Loads [param] and [model] from the app's assets; returns a handle, or 0 after throwing. */
+/**
+ * Loads [param] and [model] from the app's assets, mixed with [weakModel] when [denoise] is below 1
+ * (see Upscaler::load); returns a handle, or 0 after throwing.
+ */
 JNIEXPORT jlong JNICALL
 Java_io_github_steve_1linux_photograin_data_AiUpscaler_nativeLoad(
-        JNIEnv* env, jobject, jobject assetManager, jstring param, jstring model, jboolean gpu) {
-    std::vector<unsigned char> paramData, modelData;
+        JNIEnv* env, jobject, jobject assetManager, jstring param, jstring model, jstring weakModel, jfloat denoise,
+        jboolean gpu) {
+    std::vector<unsigned char> paramData, modelData, weakData;
     if (!readModel(env, assetManager, param, model, &paramData, &modelData)) return 0;
+    if (denoise < 1.f && !readAsset(env, AAssetManager_fromJava(env, assetManager), weakModel, &weakData)) {
+        throwIo(env, "Cannot read the model from the app");
+        return 0;
+    }
     auto* upscaler = new Upscaler();
     std::string error;
-    if (!upscaler->load(std::string(paramData.begin(), paramData.end()), std::move(modelData), gpu, &error)) {
+    if (!upscaler->load(std::string(paramData.begin(), paramData.end()), std::move(modelData), weakData, denoise, gpu,
+                        &error)) {
         delete upscaler;
         throwIo(env, error);
         return 0;

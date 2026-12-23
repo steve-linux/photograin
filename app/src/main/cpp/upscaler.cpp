@@ -2,6 +2,8 @@
 #include "upscaler.h"
 
 #include <algorithm>
+#include <cstring>
+#include <sstream>
 
 #include "net.h"
 #include "ncnn_cpu.h"
@@ -14,7 +16,11 @@ namespace photograin {
 
 namespace {
 constexpr int kTile = 400;  // input pixels per tile side, before padding
-constexpr int kPad = 10;    // context around each tile, cut away from the result
+// Context around each tile, cut away from the result. The 33 convolutions see 33 pixels each way;
+// with 10, as realesrgan-ncnn-vulkan uses, tile edges came out up to 50 levels off (visible lines),
+// with 24 at most 2, with 32 at most 1, for about 15% more work.
+constexpr int kPad = 32;
+constexpr uint32_t kFp16Tag = 0x01306B47;  // ncnn's marker before fp16 weights
 
 /** Multiplies every value of [m] by [factor]. Done by hand: ncnn's helper needs its Scale layer. */
 void scale(ncnn::Mat& m, float factor) {
@@ -24,7 +30,78 @@ void scale(ncnn::Mat& m, float factor) {
         for (int i = 0; i < n; i++) p[i] *= factor;
     }
 }
+/** The value of [key] in the "key=value" fields of a param line, or [fallback]. */
+int field(const std::vector<std::string>& tokens, const std::string& key, int fallback) {
+    for (const auto& t : tokens) {
+        if (t.size() > key.size() && t.compare(0, key.size(), key) == 0 && t[key.size()] == '=') {
+            return std::atoi(t.c_str() + key.size() + 1);
+        }
+    }
+    return fallback;
+}
 }  // namespace
+
+bool blendWeights(const std::string& param, const std::vector<unsigned char>& first,
+                  const std::vector<unsigned char>& second, float t, std::vector<unsigned char>* out) {
+    if (first.size() != second.size()) return false;
+    out->resize(first.size());
+    size_t at = 0;
+    auto fp32 = [&](int count) {
+        const size_t bytes = static_cast<size_t>(count) * 4;
+        if (count < 0 || at + bytes > first.size()) return false;
+        for (int i = 0; i < count; i++) {
+            float a, b;
+            std::memcpy(&a, &first[at + i * 4], 4);
+            std::memcpy(&b, &second[at + i * 4], 4);
+            const float v = a * t + b * (1 - t);
+            std::memcpy(&(*out)[at + i * 4], &v, 4);
+        }
+        at += bytes;
+        return true;
+    };
+    auto fp16 = [&](int count) {
+        uint32_t tagA, tagB;
+        if (count < 0 || at + 4 > first.size()) return false;
+        std::memcpy(&tagA, &first[at], 4);
+        std::memcpy(&tagB, &second[at], 4);
+        if (tagA != kFp16Tag || tagB != kFp16Tag) return false;
+        std::memcpy(&(*out)[at], &first[at], 4);
+        at += 4;
+        const size_t bytes = (static_cast<size_t>(count) * 2 + 3) / 4 * 4;
+        if (at + bytes > first.size()) return false;
+        std::memcpy(&(*out)[at], &first[at], bytes);  // keeps the alignment padding
+        for (int i = 0; i < count; i++) {
+            unsigned short a, b;
+            std::memcpy(&a, &first[at + i * 2], 2);
+            std::memcpy(&b, &second[at + i * 2], 2);
+            const float v = ncnn::float16_to_float32(a) * t + ncnn::float16_to_float32(b) * (1 - t);
+            const unsigned short h = ncnn::float32_to_float16(v);
+            std::memcpy(&(*out)[at + i * 2], &h, 2);
+        }
+        at += bytes;
+        return true;
+    };
+    std::istringstream lines(param);
+    std::string line;
+    int row = 0;
+    while (std::getline(lines, line)) {
+        if (row++ < 2) continue;  // magic number, layer and blob counts
+        std::istringstream words(line);
+        std::vector<std::string> tokens;
+        for (std::string w; words >> w;) tokens.push_back(w);
+        if (tokens.empty()) continue;
+        if (tokens[0] == "Convolution") {
+            if (!fp16(field(tokens, "6", 0))) return false;
+            if (field(tokens, "5", 0) != 0 && !fp32(field(tokens, "0", 0))) return false;
+        } else if (tokens[0] == "PReLU") {
+            if (!fp32(field(tokens, "0", 0))) return false;
+        } else if (tokens[0] != "Input" && tokens[0] != "Split" && tokens[0] != "PixelShuffle" &&
+                   tokens[0] != "Interp" && tokens[0] != "BinaryOp") {
+            return false;  // a layer with weights this does not know how to read
+        }
+    }
+    return at == first.size();
+}
 
 Upscaler::Upscaler() = default;
 
@@ -32,9 +109,18 @@ Upscaler::~Upscaler() {
     net_.reset();
 }
 
-bool Upscaler::load(const std::string& param, std::vector<unsigned char> model, bool gpu, std::string* error) {
+bool Upscaler::load(const std::string& param, std::vector<unsigned char> model, const std::vector<unsigned char>& weak,
+                    float denoise, bool gpu, std::string* error) {
     net_ = std::make_unique<ncnn::Net>();
     model_ = std::move(model);
+    if (!weak.empty() && denoise < 1.f) {
+        std::vector<unsigned char> mixed;
+        if (!blendWeights(param, model_, weak, std::clamp(denoise, 0.f, 1.f), &mixed)) {
+            *error = "The two sets of model weights do not match";
+            return false;
+        }
+        model_ = std::move(mixed);
+    }
 #if NCNN_VULKAN
     gpu_ = gpu && ncnn::get_gpu_count() > 0;
 #else

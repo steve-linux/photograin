@@ -250,6 +250,24 @@ fun ExportOptionsEditor(
                 }
             }
             val ai = options.aiUpscale && AiUpscaler.available
+            if (ai) {
+                Spacer(Modifier.height(8.dp))
+                Text(stringResource(R.string.export_upscale_denoise), style = MaterialTheme.typography.labelLarge)
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val labels = listOf(
+                        R.string.export_upscale_denoise_low,
+                        R.string.export_upscale_denoise_medium,
+                        R.string.export_upscale_denoise_high,
+                    )
+                    for ((level, label) in AiUpscaler.DENOISE_LEVELS.zip(labels)) {
+                        FilterChip(
+                            selected = options.aiUpscaleDenoise == level,
+                            onClick = { onChange(options.copy(aiUpscaleDenoise = level)) },
+                            label = { Text(stringResource(label)) },
+                        )
+                    }
+                }
+            }
             Text(
                 stringResource(if (ai) R.string.export_upscale_ai_hint else R.string.export_upscale_hint),
                 style = MaterialTheme.typography.bodySmall,
