@@ -149,6 +149,17 @@ fun VersionsDialog(
                 }
             }
             val controls: @Composable () -> Unit = {
+                // Compare stays off while the open version is the one shown; say what turns it on.
+                if (shown == current) {
+                    Text(
+                        stringResource(
+                            if (versions.size > 1) R.string.version_compare_hint else R.string.version_compare_hint_single,
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp),
+                    )
+                }
                 HintedLazyRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),

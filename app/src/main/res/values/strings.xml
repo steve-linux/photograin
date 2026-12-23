@@ -643,6 +643,8 @@
     <string name="version_delete_title">Delete %s?</string>
     <string name="version_delete_body">Its edit is lost; the original photo and the other versions stay as they are.</string>
     <string name="version_compare">Compare</string>
+    <string name="version_compare_hint">Tap another version below to compare it with the one you are editing.</string>
+    <string name="version_compare_hint_single">Duplicate this version or start a new one from the original, then tap it to compare.</string>
     <string name="version_keep_editing">Keep editing %s</string>
     <string name="version_editing">%s · open</string>
     <string name="panel_balance">Balance</string>

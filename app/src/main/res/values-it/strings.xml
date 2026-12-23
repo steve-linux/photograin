@@ -629,6 +629,8 @@
     <string name="version_delete_title">Eliminare %s?</string>
     <string name="version_delete_body">La sua modifica va persa; la foto originale e le altre versioni restano come sono.</string>
     <string name="version_compare">Confronta</string>
+    <string name="version_compare_hint">Tocca un’altra versione qui sotto per confrontarla con quella che stai modificando.</string>
+    <string name="version_compare_hint_single">Duplica questa versione o creane una nuova dall’originale, poi toccala per confrontarla.</string>
     <string name="version_keep_editing">Continua con %s</string>
     <string name="version_editing">%s · aperta</string>
     <string name="panel_balance">Bilanciamento</string>
