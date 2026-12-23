@@ -51,6 +51,11 @@ data class ExportOptions(
     val upscale: Int = 1,
     /** Enlarge with Real-ESRGAN instead of bicubic interpolation: slower, but it restores detail. */
     val aiUpscale: Boolean = false,
+    /**
+     * How much noise the AI enlargement removes, 0 to 1 (see AiUpscaler.DENOISE_LEVELS): low keeps
+     * the texture and grain of a good photo, high cleans an old or heavily compressed one.
+     */
+    val aiUpscaleDenoise: Float = 0.5f,
     /** Location is dropped by default so shared photos do not reveal where they were taken. */
     val keepLocation: Boolean = false,
     /** sRGB suits the web and most viewers; wider spaces keep more color for printing or wide-gamut screens. */

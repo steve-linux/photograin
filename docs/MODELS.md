@@ -29,6 +29,30 @@ cp realesr_general_x4v3.ncnn.param realesr_general_x4v3.ncnn.bin ../../app/src/m
 Verificato rispetto a PyTorch: su un'immagine di prova l'uscita di ncnn differisce di al più
 2 livelli su 255 (media 0,5).
 
+### realesr-general-wdn-x4v3 (riduzione del rumore regolabile)
+
+`app/src/main/assets/models/realesr_general_wdn_x4v3.ncnn.bin` sono i pesi di
+**realesr-general-wdn-x4v3**, la stessa rete addestrata a togliere meno rumore, pubblicata con
+Real-ESRGAN per regolare la riduzione del rumore (`--denoise_strength`). Usa lo stesso
+`realesr_general_x4v3.ncnn.param`. L'app mescola i due insiemi di pesi quando carica il modello,
+come fa Real-ESRGAN: `x4v3 · f + wdn · (1 − f)`, con `f` = 0,2 (bassa), 0,5 (media, il valore
+predefinito di Real-ESRGAN) o 1 (alta, il solo x4v3, come prima).
+
+- **Licenza**: BSD-3-Clause, come sopra.
+- **Pesi originali**: <https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-general-wdn-x4v3.pth>
+  SHA-256 `1641f8c4464b9f097c9fdda5589273713f67cf59f3d909e0bd688f0cee269dca`
+- **Conversione**: [`tools/realesrgan/convert_wdn.py`](../tools/realesrgan/convert_wdn.py), che
+  richiede solo numpy (legge il `.pth` senza torch e scrive i pesi nell'ordine del `.param`).
+- **File prodotto**: `realesr_general_wdn_x4v3.ncnn.bin` SHA-256
+  `bdd5bdc7da2c83411ced54c37a6646aebfe1b3f780bb7e6f877dd8934fbd3cc5`
+
+```sh
+cd tools/realesrgan
+curl -LO https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-general-wdn-x4v3.pth
+python convert_wdn.py
+cp realesr_general_wdn_x4v3.ncnn.bin ../../app/src/main/assets/models/
+```
+
 ## U²-Net-p (scontorno con IA)
 
 `app/src/main/assets/models/u2netp.ncnn.{param,bin}` è il modello **u2netp**, la versione

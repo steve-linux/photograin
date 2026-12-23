@@ -111,7 +111,7 @@ object Exporter {
         val full = GeometryMapper(source.width, source.height, base, edit.geometry).outputSize
         val factor = scaleFor(full, null, options.upscale)
         if (factor <= 1.0) return source to options
-        return AiUpscaleSource(context, source, factor) to options.copy(upscale = 1, maxLongEdge = null)
+        return AiUpscaleSource(context, source, factor, options.aiUpscaleDenoise) to options.copy(upscale = 1, maxLongEdge = null)
     }
 
     private fun scaleFor(full: PxSize, maxLongEdge: Int?, upscale: Int): Double {

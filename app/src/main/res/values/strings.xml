@@ -126,6 +126,10 @@
     <string name="export_color_profile_hint">Keeps more saturated colors for wide-gamut screens and printing. For sharing online, sRGB is safer.</string>
     <string name="export_action">Save</string>
     <string name="exporting">Exporting…</string>
+    <string name="export_cancelling">Cancelling…</string>
+    <string name="export_time_left_seconds">About %1$d s left</string>
+    <string name="export_time_left_minutes">About %1$d min left</string>
+    <string name="msg_export_cancelled">Export cancelled</string>
 
     <string name="msg_exported">Photo saved</string>
     <string name="msg_export_failed">Could not save the photo</string>
@@ -341,6 +345,10 @@
     <string name="export_upscale_bicubic">Bicubic</string>
     <string name="export_upscale_ai">AI (Real-ESRGAN)</string>
     <string name="export_upscale_ai_hint">A neural network trained on photos restores plausible detail and removes compression noise. Much slower; best for small or old photos.</string>
+    <string name="export_upscale_denoise">Noise removal</string>
+    <string name="export_upscale_denoise_low">Low: natural texture</string>
+    <string name="export_upscale_denoise_medium">Medium</string>
+    <string name="export_upscale_denoise_high">High: smooth, for old photos</string>
     <string name="guide_entry_title">Get the most out of Photograin</string>
     <string name="guide_entry_body">A short guide to every feature</string>
     <string name="quick_title">AI tools</string>
