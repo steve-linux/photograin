@@ -2,6 +2,7 @@
 #include "upscaler.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <sstream>
 
@@ -38,6 +39,77 @@ int field(const std::vector<std::string>& tokens, const std::string& key, int fa
         }
     }
     return fallback;
+}
+/** [values] (w x h, 3 floats a pixel) blurred in place by a Gaussian of [sigma] pixels, edges repeated. */
+void gaussianBlur(std::vector<float>& values, int w, int h, float sigma) {
+    const int radius = static_cast<int>(std::ceil(sigma * 3));
+    std::vector<float> kernel(2 * radius + 1);
+    float sum = 0;
+    for (int i = -radius; i <= radius; i++) sum += kernel[i + radius] = std::exp(-0.5f * i * i / (sigma * sigma));
+    for (float& k : kernel) k /= sum;
+    std::vector<float> tmp(values.size());
+    for (int y = 0; y < h; y++) {
+        for (int x = 0; x < w; x++) {
+            float acc[3] = {0, 0, 0};
+            for (int i = -radius; i <= radius; i++) {
+                const float* v = &values[(static_cast<size_t>(y) * w + std::clamp(x + i, 0, w - 1)) * 3];
+                for (int c = 0; c < 3; c++) acc[c] += v[c] * kernel[i + radius];
+            }
+            for (int c = 0; c < 3; c++) tmp[(static_cast<size_t>(y) * w + x) * 3 + c] = acc[c];
+        }
+    }
+    for (int y = 0; y < h; y++) {
+        for (int x = 0; x < w; x++) {
+            float acc[3] = {0, 0, 0};
+            for (int i = -radius; i <= radius; i++) {
+                const float* v = &tmp[(static_cast<size_t>(std::clamp(y + i, 0, h - 1)) * w + x) * 3];
+                for (int c = 0; c < 3; c++) acc[c] += v[c] * kernel[i + radius];
+            }
+            for (int c = 0; c < 3; c++) values[(static_cast<size_t>(y) * w + x) * 3 + c] = acc[c];
+        }
+    }
+}
+
+/**
+ * Brings the broad tones of [out] (RGBA, kScale times [w] x [h]) back to those of [in] (RGBA, w x h,
+ * [stride] bytes a row), keeping the detail the model added. Real-ESRGAN darkens textured areas:
+ * bricks and leaves came out about 5 levels darker on average, on the CPU in fp32 as on the GPU.
+ * The difference between the input and the output shrunk back to its size, blurred so that only
+ * tones are left, is enlarged and added to the output.
+ */
+void keepTones(const uint8_t* in, int w, int h, int stride, uint8_t* out, int outW) {
+    constexpr int k = Upscaler::kScale;
+    std::vector<float> diff(static_cast<size_t>(w) * h * 3);
+    for (int y = 0; y < h; y++) {
+        for (int x = 0; x < w; x++) {
+            for (int c = 0; c < 3; c++) {
+                int sum = 0;
+                for (int dy = 0; dy < k; dy++) {
+                    const uint8_t* row = out + (static_cast<size_t>(y * k + dy) * outW + x * k) * 4;
+                    for (int dx = 0; dx < k; dx++) sum += row[dx * 4 + c];
+                }
+                diff[(static_cast<size_t>(y) * w + x) * 3 + c] = in[y * stride + x * 4 + c] - sum / float(k * k);
+            }
+        }
+    }
+    gaussianBlur(diff, w, h, 3.f);
+    for (int Y = 0; Y < h * k; Y++) {
+        const float fy = std::clamp((Y + 0.5f) / k - 0.5f, 0.f, float(h - 1));
+        const int y0 = static_cast<int>(fy), y1 = std::min(y0 + 1, h - 1);
+        const float wy = fy - y0;
+        for (int X = 0; X < w * k; X++) {
+            const float fx = std::clamp((X + 0.5f) / k - 0.5f, 0.f, float(w - 1));
+            const int x0 = static_cast<int>(fx), x1 = std::min(x0 + 1, w - 1);
+            const float wx = fx - x0;
+            uint8_t* p = out + (static_cast<size_t>(Y) * outW + X) * 4;
+            for (int c = 0; c < 3; c++) {
+                auto at = [&](int x, int y) { return diff[(static_cast<size_t>(y) * w + x) * 3 + c]; };
+                const float d = (at(x0, y0) * (1 - wx) + at(x1, y0) * wx) * (1 - wy) +
+                                (at(x0, y1) * (1 - wx) + at(x1, y1) * wx) * wy;
+                p[c] = static_cast<uint8_t>(std::clamp(p[c] + d + 0.5f, 0.f, 255.f));
+            }
+        }
+    }
 }
 }  // namespace
 
@@ -181,6 +253,9 @@ bool Upscaler::run(const uint8_t* rgba, int w, int h, int stride, uint8_t* out, 
             const int rw = result.w;
             tileOut.resize(static_cast<size_t>(rw) * result.h * 4);
             result.to_pixels(tileOut.data(), ncnn::Mat::PIXEL_RGB2RGBA, rw * 4);
+            if (rw == (x1 - x0) * kScale && result.h == (y1 - y0) * kScale) {
+                keepTones(rgba + y0 * stride + x0 * 4, x1 - x0, y1 - y0, stride, tileOut.data(), rw);
+            }
 
             // Copy the tile without its padding.
             const int ox = (tx - x0) * kScale;
