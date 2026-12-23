@@ -49,13 +49,13 @@ Selector::Selector() = default;
 
 Selector::~Selector() {
     embedding_.release();
+    features0_.release();
+    features1_.release();
     encoder_.reset();
     decoder_.reset();
 }
 
-bool Selector::load(const std::string& encoderParam, std::vector<unsigned char> encoderModel,
-                    const std::string& decoderParam, std::vector<unsigned char> decoderModel,
-                    const std::vector<unsigned char>& prompt, std::string* error) {
+bool Selector::setPrompt(const std::vector<unsigned char>& prompt, std::string* error) {
     if (prompt.size() != (2 * kFeatures + 5 * kEmbed) * sizeof(float)) {
         *error = "The prompt weights have the wrong size";
         return false;
@@ -64,13 +64,6 @@ bool Selector::load(const std::string& encoderParam, std::vector<unsigned char> 
     embeddings_.resize(5 * kEmbed);
     std::memcpy(frequencies_.data(), prompt.data(), frequencies_.size() * sizeof(float));
     std::memcpy(embeddings_.data(), prompt.data() + frequencies_.size() * sizeof(float), embeddings_.size() * sizeof(float));
-
-    encoderModel_ = std::move(encoderModel);
-    decoderModel_ = std::move(decoderModel);
-    encoder_ = newNet();
-    decoder_ = newNet();
-    if (!loadNet(encoder_.get(), encoderParam, encoderModel_, error)) return false;
-    if (!loadNet(decoder_.get(), decoderParam, decoderModel_, error)) return false;
 
     // The position encoding of the center of every cell, as the decoder was traced to take it.
     densePe_.create(kGrid, kGrid, kEmbed);
@@ -88,6 +81,47 @@ bool Selector::load(const std::string& encoderParam, std::vector<unsigned char> 
     return true;
 }
 
+bool Selector::load(const std::string& encoderParam, std::vector<unsigned char> encoderModel,
+                    const std::string& decoderParam, std::vector<unsigned char> decoderModel,
+                    const std::vector<unsigned char>& prompt, std::string* error) {
+    sam2_ = false;
+    if (!setPrompt(prompt, error)) return false;
+    encoderModel_ = std::move(encoderModel);
+    decoderModel_ = std::move(decoderModel);
+    encoder_ = newNet();
+    decoder_ = newNet();
+    if (!loadNet(encoder_.get(), encoderParam, encoderModel_, error)) return false;
+    if (!loadNet(decoder_.get(), decoderParam, decoderModel_, error)) return false;
+    return true;
+}
+
+bool Selector::loadSam2(const std::string& encoderParamPath, const std::string& encoderModelPath,
+                        const std::string& decoderParamPath, const std::string& decoderModelPath,
+                        const std::vector<unsigned char>& prompt, std::string* error) {
+    sam2_ = true;
+    if (!setPrompt(prompt, error)) return false;
+    encoderModel_.clear();
+    decoderModel_.clear();
+    encoder_ = newNet();
+    decoder_ = newNet();
+    // As for the subject packs (see segmenter.cpp): no sgemm work buffers, and activations
+    // stored as fp16 where the CPU has it (ARM), still computed in fp32.
+    for (ncnn::Net* net : {encoder_.get(), decoder_.get()}) {
+        net->opt.use_sgemm_convolution = false;
+        net->opt.use_fp16_storage = true;
+        net->opt.use_fp16_packed = true;
+    }
+    if (encoder_->load_param(encoderParamPath.c_str()) != 0 || decoder_->load_param(decoderParamPath.c_str()) != 0) {
+        *error = "Cannot read the model description";
+        return false;
+    }
+    if (encoder_->load_model(encoderModelPath.c_str()) != 0 || decoder_->load_model(decoderModelPath.c_str()) != 0) {
+        *error = "Cannot read the model weights";
+        return false;
+    }
+    return true;
+}
+
 bool Selector::encode(const uint8_t* rgba, int w, int h, int stride, std::string* error) {
     if (!encoder_) {
         *error = "Model not loaded";
@@ -97,14 +131,24 @@ bool Selector::encode(const uint8_t* rgba, int w, int h, int stride, std::string
         *error = "The image has the wrong size";
         return false;
     }
-    // Normalized as the model was trained, in the top left corner; zero (the mean) elsewhere.
-    ncnn::Mat in(kSize, kSize, 3);
-    in.fill(0.f);
-    for (int c = 0; c < 3; c++) {
-        float* p = in.channel(c);
-        for (int y = 0; y < h; y++) {
-            const uint8_t* row = rgba + static_cast<size_t>(y) * stride;
-            for (int x = 0; x < w; x++) p[y * kSize + x] = (row[x * 4 + c] - kMean[c]) / kStd[c];
+    ncnn::Mat in;
+    if (sam2_) {
+        // Stretched over the whole square, as SAM2ImagePredictor does, then normalized.
+        in = ncnn::Mat::from_pixels_resize(rgba, ncnn::Mat::PIXEL_RGBA2RGB, w, h, stride, kSize, kSize);
+        for (int c = 0; c < 3; c++) {
+            float* p = in.channel(c);
+            for (int i = 0; i < kSize * kSize; i++) p[i] = (p[i] - kMean[c]) / kStd[c];
+        }
+    } else {
+        // Normalized as the model was trained, in the top left corner; zero (the mean) elsewhere.
+        in.create(kSize, kSize, 3);
+        in.fill(0.f);
+        for (int c = 0; c < 3; c++) {
+            float* p = in.channel(c);
+            for (int y = 0; y < h; y++) {
+                const uint8_t* row = rgba + static_cast<size_t>(y) * stride;
+                for (int x = 0; x < w; x++) p[y * kSize + x] = (row[x * 4 + c] - kMean[c]) / kStd[c];
+            }
         }
     }
     RunMemory memory(*encoder_);
@@ -112,12 +156,25 @@ bool Selector::encode(const uint8_t* rgba, int w, int h, int stride, std::string
     memory.attach(ex);
     ex.input("in0", in);
     ncnn::Mat out;
-    if (ex.extract("out0", out) != 0 || out.w != kGrid || out.h != kGrid || out.c != kEmbed) {
+    ncnn::Mat f0, f1;
+    bool ok = ex.extract("out0", out) == 0 && out.w == kGrid && out.h == kGrid && out.c == kEmbed;
+    if (ok && sam2_) {
+        ok = ex.extract("out1", f0) == 0 && f0.w == 4 * kGrid && f0.h == 4 * kGrid && f0.c == 32 &&
+             ex.extract("out2", f1) == 0 && f1.w == 2 * kGrid && f1.h == 2 * kGrid && f1.c == 64;
+    }
+    if (!ok) {
         embedding_.release();
+        features0_.release();
+        features1_.release();
         *error = "Inference failed";
         return false;
     }
+    // Clones: the run's memory goes when it ends (extract gives fp32 whatever the storage).
     embedding_ = out.clone();
+    if (sam2_) {
+        features0_ = f0.clone();
+        features1_ = f1.clone();
+    }
     return true;
 }
 
@@ -151,6 +208,10 @@ bool Selector::select(const float* coords, const int* labels, int n, float* out,
     ex.input("in0", embedding_);
     ex.input("in1", tokens);
     ex.input("in2", densePe_);
+    if (sam2_) {
+        ex.input("in3", features0_);
+        ex.input("in4", features1_);
+    }
     ncnn::Mat masks, scores;
     if (ex.extract("out0", masks) != 0 || ex.extract("out1", scores) != 0 ||
         masks.w != kMaskSize || masks.h != kMaskSize || masks.c != 4 || scores.w != 4) {

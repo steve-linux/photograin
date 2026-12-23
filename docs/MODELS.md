@@ -219,6 +219,82 @@ picco scende a circa 0,5 GB, misurato con ncnn compilato per aarch64 ed eseguito
 maschera ancora uguale a onnxruntime sul 99,96% dei pixel (differenza media 0,001). Se il
 telefono ha meno di 1 GB libero, l'app usa U²-Net-p per quella volta.
 
+## Perché non BiRefNet
+
+Si è provato anche **BiRefNet** (MIT) nella versione leggera con backbone Swin-T, convertito per
+ncnn come pacchetto della qualità alta del soggetto. Il modello è addestrato a 1024×1024 e a
+512×512, la risoluzione che il telefono regge, dà spesso una maschera vuota: anche in PyTorch, su
+paesaggi e su scene con più oggetti, e sullo stesso sasso cambia da pieno a vuoto a seconda di come
+la foto è rimpicciolita. A 768 funziona ma su un Galaxy A52s richiede circa 35 secondi e 2,6 GB al
+picco; a 1024 la memoria non basta. Il modello ufficiale addestrato a 512 (BiRefNet_512x512) usa
+il backbone Swin-L: sul PC è lento quanto Swin-T a 768 e usa ancora più memoria. Per questo la
+qualità alta del soggetto resta IS-Net.
+
+## SAM 2.1 tiny e small (selezione oggetti)
+
+`photograin-sam2-tiny.zip` e `photograin-sam2-small.zip` contengono `sam2_encoder.ncnn.{param,bin}`,
+`sam2_decoder.ncnn.{param,bin}` e `sam2_prompt.bin`: il modello **SAM 2.1** di Meta (Nikhila Ravi
+et al., «SAM 2: Segment Anything in Images and Videos», 2024) nelle taglie tiny e small, con
+encoder Hiera, convertito per ncnn con pesi in fp16. Sono i modelli delle qualità **media** (tiny)
+e **alta** (small) della selezione di un oggetto con un tocco, al posto di MobileSAM. L'app usa
+solo la parte per le immagini, non quella per i video.
+
+- **Licenza**: Apache-2.0, come il codice e i pesi di [SAM 2](https://github.com/facebookresearch/sam2).
+- **Pesi originali**:
+  <https://dl.fbaipublicfiles.com/segment_anything_2/092824/sam2.1_hiera_tiny.pt>
+  SHA-256 `7402e0d864fa82708a20fbd15bc84245c2f26dff0eb43a4b5b93452deb34be69` e
+  <https://dl.fbaipublicfiles.com/segment_anything_2/092824/sam2.1_hiera_small.pt>
+  SHA-256 `6d1aa6f30de5c92224f8172114de081d104bbd23dd9dc5c58996f0cad5dc4d38`.
+- **Divisione**: [`tools/sam2/export.py`](../tools/sam2/export.py) esporta, come per MobileSAM,
+  - l'encoder: la foto stirata su un quadrato 1024×1024 (come fa `SAM2ImagePredictor`) e
+    normalizzata come MobileSAM; uscite l'immagine codificata 256×64×64, con già aggiunto
+    l'embedding «nessuna memoria», e le due mappe più fini che usa il decoder, 32×256×256 e
+    64×128×128;
+  - il decoder senza maschera di ingresso: l'immagine codificata, un token per tocco più uno
+    «nessun punto», la codifica di posizione delle 64×64 celle e le due mappe fini; uscita
+    quattro maschere 256×256 con i loro punteggi, scelte come per MobileSAM;
+  - `sam2_prompt.bin`, nello stesso formato di `mobilesam_prompt.bin`.
+
+  Lo script usa il codice di SAM 2 così com'è e ne riscrive per l'esportazione quattro funzioni
+  senza cambiarne il risultato: l'attenzione di Hiera e quella del decoder come prodotti e
+  softmax con le teste unite al batch, la divisione in finestre in 4 dimensioni, il pooling delle
+  query su dati 3D, e la codifica di posizione a finestre come costante.
+- **Conversione**: [`tools/sam2/convert.sh`](../tools/sam2/convert.sh) con pnnx 20260526, torch
+  2.9.1, hydra-core e iopath, dal commit `2b90b9f5ceec907a1c18123530e92e794ad901a4` di SAM 2.
+- **File prodotti** (il decoder è lo stesso nelle due taglie, con pesi diversi):
+  - tiny: `sam2_encoder.ncnn.param` SHA-256 `00f20c1ca5f2f5d3dd717190feb05a590c30fd39352dff99be337cda2317c365`,
+    `sam2_encoder.ncnn.bin` SHA-256 `ef72ef41473d013d7b46e2fca897688021ede445f02ecff0daf62f88c5dc08e7`,
+    `sam2_decoder.ncnn.param` SHA-256 `fed92ec0b4966b01ed13c4979ec1db70359d08919f1828516bd944a01c3e97e8`,
+    `sam2_decoder.ncnn.bin` SHA-256 `1747fa1e809d55604c07b86a8a1ecfaa420e29110e41c28b5eca5da8d976a97c`,
+    `sam2_prompt.bin` SHA-256 `be1fae6f5b6c1b3f91511a8ff0f699396e6ded2ea97552f113aad289ff762890`;
+    `photograin-sam2-tiny.zip` (88 MB) SHA-256 `f6f709983cf810afa9a0fde0a354fc9106ee429654e4f24d5af856a2c4fbf32e`
+  - small: `sam2_encoder.ncnn.param` SHA-256 `06dd2276ca08255bf3e66ac5be83d00935b5153f6ac42bb0e8a4da6e0177bd7c`,
+    `sam2_encoder.ncnn.bin` SHA-256 `0ebd5d568cd027c0945cd75f5d637b32ebbd1edd40b449130d656441aaeebb32`,
+    `sam2_decoder.ncnn.param` SHA-256 `fed92ec0b4966b01ed13c4979ec1db70359d08919f1828516bd944a01c3e97e8`,
+    `sam2_decoder.ncnn.bin` SHA-256 `91ec410b9b92e68c14a37f63bd46a1026a87764bbcaf1e1821362cf1b7f3bb53`,
+    `sam2_prompt.bin` SHA-256 `3a43a0abba1d02eaded6e7b22bfedb5c221e9d077696c8680229504282305efc`;
+    `photograin-sam2-small.zip` (102 MB) SHA-256 `7e62d7cf5a7c83fbf7a2fba4e24be34c1a2641f095546b3a2f4938a28de88345`
+
+Per rigenerarli:
+
+```sh
+cd tools/sam2
+git clone https://github.com/facebookresearch/sam2
+git -C sam2 checkout 2b90b9f5ceec907a1c18123530e92e794ad901a4
+curl -LO https://dl.fbaipublicfiles.com/segment_anything_2/092824/sam2.1_hiera_tiny.pt
+curl -LO https://dl.fbaipublicfiles.com/segment_anything_2/092824/sam2.1_hiera_small.pt
+sh convert.sh tiny
+sh convert.sh small
+```
+
+e caricare i due zip nella release `models-1`. Verificato rispetto a `SAM2ImagePredictor` di
+PyTorch su una foto con un tocco, con ncnn 20260526 dal modulo Python e la stessa preparazione di
+`selector.cpp`: le tre maschere coincidono su più del 99,98% dei pixel, i valori differiscono di
+al più 0,08 e i punteggi di al più 0,001. Sul PC (4 thread) l'encoder richiede circa 2,5 secondi
+(tiny) o 2,9 (small), il decoder 0,07–0,09. L'app li usa se ha almeno 1 GB libero, altrimenti
+passa alla taglia sotto o a MobileSAM. La conversione è riproducibile: due esecuzioni danno lo
+stesso zip.
+
 ## SCUNet (riduzione rumore con IA)
 
 `photograin-denoise.zip` contiene `scunet.ncnn.param` e `scunet.ncnn.bin`: il modello **SCUNet**

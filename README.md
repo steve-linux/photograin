@@ -90,8 +90,12 @@ Editor fotografico non distruttivo per Android, libero (GPL-3.0-or-later) e pens
   riempie la cornice dietro al soggetto. Soggetto e foto di sfondo si spostano, ridimensionano e
   ruotano con le dita, in Posizione. Funziona anche nell'elaborazione
   in serie, dove ogni foto trova il proprio soggetto. Nessuna connessione. Per bordi più fini si
-  può importare dalle Impostazioni il pacchetto [IS-Net](https://github.com/xuebinqin/DIS) (88 MB),
-  scaricato col browser dalle [release](https://github.com/steve-linux/photograin/releases/tag/models-1).
+  possono importare dalle Impostazioni il pacchetto [IS-Net](https://github.com/xuebinqin/DIS) (88 MB),
+  e per selezionare meglio l'oggetto
+  toccato [SAM 2.1](https://github.com/facebookresearch/sam2) tiny (88 MB) o small (102 MB), scaricati
+  col browser dalle [release](https://github.com/steve-linux/photograin/releases/tag/models-1). Nelle
+  Impostazioni si sceglie per ciascuna maschera la qualità; senza il pacchetto,
+  o con poca memoria libera, si usa il modello più piccolo successivo.
 - **Sfocatura obiettivo (effetto ritratto)**: ogni maschera ha il cursore *Sfocatura obiettivo*, che sfoca
   la zona come un obiettivo molto aperto, con i punti luminosi che diventano bokeh rotondi e senza aloni
   attorno alle parti nitide. "Sfoca sfondo" (tra le azioni rapide e nelle maschere) sfoca in un tocco
@@ -235,6 +239,6 @@ compatibile con la GPL-3.0.
 libjxl (con highway, brotli e skcms), libavif e libaom sono BSD, compatibili con la GPL-3.0.
 ncnn (BSD-3-Clause) con glslang (licenze BSD/MIT/Apache-2.0), il modello Real-ESRGAN (BSD-3-Clause)
 il modello U²-Net (Apache-2.0), il modello MI-GAN (MIT) e il modello MobileSAM (Apache-2.0) sono
-compatibili con la GPL-3.0, come i pacchetti facoltativi IS-Net e SCUNet (Apache-2.0) e Volti
+compatibili con la GPL-3.0, come i pacchetti facoltativi IS-Net, SCUNet e SAM 2.1 (Apache-2.0) e Volti
 (YuNet, MIT, e SFace, Apache-2.0).
 Nessuna dipendenza da Google Play Services o servizi proprietari.

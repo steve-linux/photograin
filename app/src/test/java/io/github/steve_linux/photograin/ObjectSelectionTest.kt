@@ -54,6 +54,25 @@ class ObjectSelectionTest {
     }
 
     @Test
+    fun stretchedPromptFillsTheSquare() {
+        // SAM 2.1 sees any image stretched to the 1024 square.
+        val (coords, _) = ObjectSelection.prompt(listOf(0.5f, 0.25f, 1f), BaseOrientation(), PxSize(1024, 512), stretched = true)
+        assertArrayEquals(floatArrayOf(512f, 256f), coords, 1e-3f)
+    }
+
+    @Test
+    fun stretchedMaskCoversTheWholeAnswer() {
+        val n = ObjectSelection.LOGITS
+        // A 1024 x 512 image stretched to the square: the object is its bottom half, which is
+        // the bottom half of the answer too (not its second quarter, as in a corner).
+        val logits = FloatArray(n * n) { if (it / n >= n / 2) 10f else -10f }
+        val mask = ObjectSelection.fromLogits(logits, PxSize(1024, 512), BaseOrientation(), 100, 50, stretched = true)
+        fun at(x: Int, y: Int) = mask.data[y * 100 + x].toInt() and 0xFF
+        assertEquals(0, at(50, 10))
+        assertEquals(255, at(50, 40))
+    }
+
+    @Test
     fun maskFollowsTheModelsAnswer() {
         val n = ObjectSelection.LOGITS
         // The model saw a 1024 x 512 image: its answer covers the top half of the square.

@@ -8,6 +8,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <fstream>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -48,6 +50,22 @@ bool readAsset(JNIEnv* env, AAssetManager* assets, jstring name, std::vector<uns
 }
 
 /** Locks an RGBA_8888 [bitmap]; throws and returns null on failure. */
+/** The Java string [s] as UTF-8. */
+std::string utf8(JNIEnv* env, jstring s) {
+    const char* chars = env->GetStringUTFChars(s, nullptr);
+    std::string out(chars);
+    env->ReleaseStringUTFChars(s, chars);
+    return out;
+}
+
+/** The whole file at [path]; false if it cannot be read. */
+bool readFile(const std::string& path, std::vector<unsigned char>* out) {
+    std::ifstream in(path, std::ios::binary);
+    if (!in) return false;
+    out->assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    return !in.bad();
+}
+
 uint8_t* lock(JNIEnv* env, jobject bitmap, AndroidBitmapInfo* info) {
     void* pixels = nullptr;
     if (AndroidBitmap_getInfo(env, bitmap, info) != ANDROID_BITMAP_RESULT_SUCCESS ||
@@ -208,11 +226,13 @@ Java_io_github_steve_1linux_photograin_data_SubjectSegmenter_nativeLoad(
 
 /**
  * Loads a segmentation model from the files [param] and [model] (a model pack), for a [size]
- * square input normalized with [mean] and [deviation]; returns a handle, or 0 after throwing.
+ * square input normalized with [mean] and [deviation], its output stretched to 0..1 if
+ * [normalizeOutput]; returns a handle, or 0 after throwing.
  */
 JNIEXPORT jlong JNICALL
 Java_io_github_steve_1linux_photograin_data_SubjectSegmenter_nativeLoadFile(
-        JNIEnv* env, jobject, jstring param, jstring model, jint size, jfloatArray mean, jfloatArray deviation) {
+        JNIEnv* env, jobject, jstring param, jstring model, jint size, jfloatArray mean, jfloatArray deviation,
+        jboolean normalizeOutput) {
     if (env->GetArrayLength(mean) != 3 || env->GetArrayLength(deviation) != 3) {
         throwIo(env, "Expected three values for each channel");
         return 0;
@@ -220,7 +240,7 @@ Java_io_github_steve_1linux_photograin_data_SubjectSegmenter_nativeLoadFile(
     float m[3], d[3];
     env->GetFloatArrayRegion(mean, 0, 3, m);
     env->GetFloatArrayRegion(deviation, 0, 3, d);
-    auto* segmenter = new Segmenter(size, m, d);
+    auto* segmenter = new Segmenter(size, m, d, normalizeOutput);
     const char* paramPath = env->GetStringUTFChars(param, nullptr);
     const char* modelPath = env->GetStringUTFChars(model, nullptr);
     std::string error;
@@ -370,7 +390,31 @@ Java_io_github_steve_1linux_photograin_data_ObjectSelector_nativeLoad(
     return reinterpret_cast<jlong>(selector);
 }
 
-/** Frees the object selection models loaded by nativeLoad. */
+/**
+ * Loads SAM 2.1 from the files of a model pack: encoder, decoder and prompt weights. Returns a
+ * handle, or 0 after throwing.
+ */
+JNIEXPORT jlong JNICALL
+Java_io_github_steve_1linux_photograin_data_ObjectSelector_nativeLoadSam2(
+        JNIEnv* env, jobject, jstring encoderParam, jstring encoderModel,
+        jstring decoderParam, jstring decoderModel, jstring prompt) {
+    std::vector<unsigned char> promptData;
+    if (!readFile(utf8(env, prompt), &promptData)) {
+        throwIo(env, "Cannot read the model pack");
+        return 0;
+    }
+    auto* selector = new Selector();
+    std::string error;
+    if (!selector->loadSam2(utf8(env, encoderParam), utf8(env, encoderModel), utf8(env, decoderParam),
+                            utf8(env, decoderModel), promptData, &error)) {
+        delete selector;
+        throwIo(env, error);
+        return 0;
+    }
+    return reinterpret_cast<jlong>(selector);
+}
+
+/** Frees the object selection models loaded by nativeLoad or nativeLoadSam2. */
 JNIEXPORT void JNICALL
 Java_io_github_steve_1linux_photograin_data_ObjectSelector_nativeFree(JNIEnv*, jobject, jlong handle) {
     delete reinterpret_cast<Selector*>(handle);

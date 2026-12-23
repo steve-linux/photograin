@@ -22,6 +22,11 @@ data class ModelPack(
     val downloadUrl: String get() = "$DOWNLOAD_URL/$fileName"
 
     companion object {
+        private val SAM2_FILES = listOf(
+            "sam2_encoder.ncnn.param", "sam2_encoder.ncnn.bin", "sam2_decoder.ncnn.param", "sam2_decoder.ncnn.bin",
+            "sam2_prompt.bin",
+        )
+
         /** Where the packs are published. */
         const val RELEASES_URL = "https://github.com/steve-linux/photograin/releases/tag/models-1"
 
@@ -35,6 +40,25 @@ data class ModelPack(
             sha256 = "bfbde8053f32c2fdcd5115a0d7818ee1b2d0c49f3ec935028e7453ce6b180e73",
             bytes = 88_095_161,
             files = listOf("isnet.ncnn.param", "isnet.ncnn.bin"),
+        )
+
+
+        /** SAM 2.1 tiny: selects the object under a tap, for the object selection at medium quality. */
+        val SAM2_TINY = ModelPack(
+            id = "sam2-tiny",
+            fileName = "photograin-sam2-tiny.zip",
+            sha256 = "f6f709983cf810afa9a0fde0a354fc9106ee429654e4f24d5af856a2c4fbf32e",
+            bytes = 87_872_078,
+            files = SAM2_FILES,
+        )
+
+        /** SAM 2.1 small: the same, more precise, for the object selection at high quality. */
+        val SAM2_SMALL = ModelPack(
+            id = "sam2-small",
+            fileName = "photograin-sam2-small.zip",
+            sha256 = "7e62d7cf5a7c83fbf7a2fba4e24be34c1a2641f095546b3a2f4938a28de88345",
+            bytes = 102_093_302,
+            files = SAM2_FILES,
         )
 
         /** SCUNet: removes the noise of real photos, for the AI noise reduction. */
@@ -85,7 +109,7 @@ data class ModelPack(
             files = listOf("yunet.ncnn.param", "yunet.ncnn.bin", "sface.ncnn.param", "sface.ncnn.bin"),
         )
 
-        val all = listOf(ISNET, DENOISE, MASKS, FACES, DEPTH)
+        val all = listOf(ISNET, SAM2_TINY, SAM2_SMALL, DENOISE, MASKS, FACES, DEPTH)
 
         /** The pack whose file has checksum [sha256], or null if the file is not a known pack. */
         fun bySha256(sha256: String): ModelPack? = all.firstOrNull { it.sha256.equals(sha256, ignoreCase = true) }

@@ -1,15 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.steve_linux.photograin.data
 
-import android.app.ActivityManager
 import android.content.Context
 import android.content.res.AssetManager
 import android.graphics.Bitmap
 import android.graphics.Rect
-import android.util.Log
 import io.github.steve_linux.photograin.model.BaseOrientation
 import io.github.steve_linux.photograin.model.BrushRaster
 import io.github.steve_linux.photograin.model.EditState
+import io.github.steve_linux.photograin.model.MaskQuality
 import io.github.steve_linux.photograin.model.MaskType
 import io.github.steve_linux.photograin.model.ModelPack
 import io.github.steve_linux.photograin.model.SubjectMask
@@ -18,9 +17,11 @@ import java.io.IOException
 import kotlin.math.max
 
 /**
- * Finds the main subject of a photo through ncnn, on the CPU: with U^2-Net-p, small enough to
- * take about a second and shipped in the app's assets, or with IS-Net once its model pack is
- * imported (see [ModelPacks]), finer but much slower. docs/MODELS.md says where they come from.
+ * Finds the main subject of a photo through ncnn, on the CPU, with the model of the quality
+ * chosen in Settings (see [MaskQuality]): U^2-Net-p, small enough to take about a second and
+ * shipped in the app's assets, or IS-Net, finer but much slower, from a model pack (see
+ * [ModelPacks]); without the pack, or without the memory to run it, U^2-Net-p is used.
+ * docs/MODELS.md says where they come from.
  */
 object SubjectSegmenter {
     private const val TAG = "SubjectSegmenter"
@@ -38,6 +39,7 @@ object SubjectSegmenter {
      */
     private const val ISNET_MEMORY = 1L shl 30
 
+
     private val loaded by lazy { runCatching { System.loadLibrary("photograin_ai") }.isSuccess }
     private var handle = 0L
 
@@ -47,22 +49,42 @@ object SubjectSegmenter {
 
     val available: Boolean get() = loaded
 
-    /** Loads the best model installed; later calls reuse it until the packs change. */
+    /** The pack of [quality], or null for the bundled model. */
+    private fun packOf(quality: MaskQuality): ModelPack? = when (quality) {
+        MaskQuality.LIGHT -> null
+        // IS-Net is the largest subject model: medium and high both use it.
+        MaskQuality.MEDIUM, MaskQuality.HIGH -> ModelPack.ISNET
+    }
+
+    /**
+     * Loads the model of the quality chosen in Settings, or of the next one down that is
+     * installed and fits in memory; later calls reuse it until that choice changes.
+     */
     @Synchronized
     private fun handle(context: Context): Long {
-        val pack = ModelPack.ISNET.takeIf { ModelPacks.isInstalled(context, it) && roomFor(context, ISNET_MEMORY) }
+        val wanted = SettingsStore.get(context).value.subjectQuality
+        val quality = MaskQuality.choose(wanted) { q ->
+            val pack = packOf(q) ?: return@choose true
+            // A model already loaded holds its weights: the run needs the rest.
+            val need = if (handle != 0L && pack == handlePack) ISNET_MEMORY - pack.bytes else ISNET_MEMORY
+            ModelPacks.isInstalled(context, pack) && ModelPacks.roomFor(context, need, pack.id)
+        }
+        val pack = packOf(quality)
         if (handle != 0L && pack == handlePack) return handle
         if (!loaded) throw IOException("Subject detection is not available on this device")
         if (handle != 0L) nativeFree(handle)
         handle = 0L
-        if (pack != null) {
-            val param = ModelPacks.file(context, pack, "isnet.ncnn.param") ?: throw IOException("The model pack is gone")
-            val model = ModelPacks.file(context, pack, "isnet.ncnn.bin") ?: throw IOException("The model pack is gone")
-            handle = nativeLoadFile(param.path, model.path, ISNET_SIZE, ISNET_MEAN, ISNET_DEVIATION)
-            size = ISNET_SIZE
-        } else {
-            handle = nativeLoad(context.applicationContext.assets, PARAM, MODEL)
-            size = SubjectMask.MODEL_SIZE
+        when (pack) {
+            null -> {
+                handle = nativeLoad(context.applicationContext.assets, PARAM, MODEL)
+                size = SubjectMask.MODEL_SIZE
+            }
+            else -> {
+                val param = ModelPacks.file(context, pack, "isnet.ncnn.param") ?: throw IOException("The model pack is gone")
+                val model = ModelPacks.file(context, pack, "isnet.ncnn.bin") ?: throw IOException("The model pack is gone")
+                handle = nativeLoadFile(param.path, model.path, ISNET_SIZE, ISNET_MEAN, ISNET_DEVIATION, true)
+                size = ISNET_SIZE
+            }
         }
         handlePack = pack
         return handle
@@ -137,17 +159,15 @@ object SubjectSegmenter {
         }
     }
 
-    /** Whether the system has [bytes] of memory free, without running low. */
-    private fun roomFor(context: Context, bytes: Long): Boolean {
-        val manager = context.getSystemService(ActivityManager::class.java) ?: return true
-        val info = ActivityManager.MemoryInfo().also { manager.getMemoryInfo(it) }
-        val room = !info.lowMemory && info.availMem - info.threshold >= bytes
-        if (!room) Log.w(TAG, "Not enough memory for IS-Net (${info.availMem shr 20} MB free): using U^2-Net-p")
-        return room
-    }
-
     @JvmStatic private external fun nativeLoad(assets: AssetManager, param: String, model: String): Long
-    @JvmStatic private external fun nativeLoadFile(param: String, model: String, size: Int, mean: FloatArray, deviation: FloatArray): Long
+    @JvmStatic private external fun nativeLoadFile(
+        param: String,
+        model: String,
+        size: Int,
+        mean: FloatArray,
+        deviation: FloatArray,
+        normalizeOutput: Boolean,
+    ): Long
     @JvmStatic private external fun nativeFree(handle: Long)
     @JvmStatic private external fun nativeRun(handle: Long, input: Bitmap): ByteArray?
 }
