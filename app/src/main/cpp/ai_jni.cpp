@@ -7,6 +7,7 @@
 #include <jni.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <fstream>
 #include <iterator>
@@ -147,6 +148,9 @@ void fromFloats(const float* rgb, uint8_t* pixels, const AndroidBitmapInfo& info
 }
 
 /** Whether two locked bitmaps have the same size and format. */
+/** Set to stop the enlargement under way: one flag for the whole library, as only one runs at a time. */
+std::atomic<bool> gUpscaleCancel{false};
+
 bool sameShape(const AndroidBitmapInfo& a, const AndroidBitmapInfo& b) {
     return a.width == b.width && a.height == b.height && a.format == b.format;
 }
@@ -185,6 +189,12 @@ Java_io_github_steve_1linux_photograin_data_AiUpscaler_nativeUsesGpu(JNIEnv*, jo
     return reinterpret_cast<Upscaler*>(handle)->gpu();
 }
 
+/** Makes a running or later nativeRun stop with an error, until nativeSetCancel(false). */
+JNIEXPORT void JNICALL
+Java_io_github_steve_1linux_photograin_data_AiUpscaler_nativeSetCancel(JNIEnv*, jobject, jboolean cancel) {
+    gUpscaleCancel = cancel;
+}
+
 /** Frees an upscaling model loaded by nativeLoad. */
 JNIEXPORT void JNICALL
 Java_io_github_steve_1linux_photograin_data_AiUpscaler_nativeFree(JNIEnv*, jobject, jlong handle) {
@@ -194,7 +204,7 @@ Java_io_github_steve_1linux_photograin_data_AiUpscaler_nativeFree(JNIEnv*, jobje
 /** Enlarges [input] four times into [output], which must be exactly four times its size. */
 JNIEXPORT void JNICALL
 Java_io_github_steve_1linux_photograin_data_AiUpscaler_nativeRun(
-        JNIEnv* env, jobject, jlong handle, jobject input, jobject output) {
+        JNIEnv* env, jobject, jlong handle, jobject input, jobject output, jboolean alpha) {
     AndroidBitmapInfo inInfo, outInfo;
     uint8_t* in = lock(env, input, &inInfo);
     if (in == nullptr) return;
@@ -210,7 +220,7 @@ Java_io_github_steve_1linux_photograin_data_AiUpscaler_nativeRun(
     } else {
         ok = reinterpret_cast<Upscaler*>(handle)->run(in, static_cast<int>(inInfo.width), static_cast<int>(inInfo.height),
                                                       static_cast<int>(inInfo.stride), out, static_cast<int>(outInfo.stride),
-                                                      &error);
+                                                      alpha, &gUpscaleCancel, &error);
     }
     AndroidBitmap_unlockPixels(env, output);
     AndroidBitmap_unlockPixels(env, input);

@@ -33,6 +33,8 @@ object AiUpscaler {
 
     private val loaded by lazy { runCatching { System.loadLibrary("photograin_ai") }.isSuccess }
     private var handle = 0L
+
+    @Volatile private var cancelled = false
     private var handleDenoise = Float.NaN
 
     val available: Boolean get() = loaded
@@ -49,6 +51,21 @@ object AiUpscaler {
         return handle
     }
 
+    /**
+     * Stops the enlargement under way within a tile of the model (about a second on the GPU) and
+     * makes later ones fail with [ExportCancelledException], until [resetCancel].
+     */
+    fun cancel() {
+        cancelled = true
+        if (loaded) nativeSetCancel(true)
+    }
+
+    /** Lets enlargements run again after [cancel]: call it before starting an export. */
+    fun resetCancel() {
+        cancelled = false
+        if (loaded) nativeSetCancel(false)
+    }
+
     /** Frees the model: it loads again the next time it is needed (see [AiModels]). */
     @Synchronized
     fun free() {
@@ -63,14 +80,18 @@ object AiUpscaler {
      */
     @Synchronized
     fun upscale(context: Context, input: Bitmap, denoise: Float = DEFAULT_DENOISE): Bitmap {
+        if (cancelled) throw ExportCancelledException()
         val h = handle(context, denoise)
         val source = if (input.config == Bitmap.Config.ARGB_8888) input else input.copy(Bitmap.Config.ARGB_8888, false)
         val space = source.colorSpace ?: ColorSpaces.of(ColorProfile.SRGB)
-        val out = Bitmap.createBitmap(source.width * SCALE, source.height * SCALE, Bitmap.Config.ARGB_8888, false, space)
+        // A transparent PNG stays transparent: the model enlarges the colors, the alpha is interpolated.
+        val alpha = source.hasAlpha()
+        val out = Bitmap.createBitmap(source.width * SCALE, source.height * SCALE, Bitmap.Config.ARGB_8888, alpha, space)
         try {
-            nativeRun(h, source, out)
+            nativeRun(h, source, out, alpha)
         } catch (e: Exception) {
             out.recycle()
+            if (cancelled) throw ExportCancelledException()
             throw e
         } finally {
             if (source !== input) source.recycle()
@@ -88,8 +109,12 @@ object AiUpscaler {
     ): Long
     @JvmStatic private external fun nativeUsesGpu(handle: Long): Boolean
     @JvmStatic private external fun nativeFree(handle: Long)
-    @JvmStatic private external fun nativeRun(handle: Long, input: Bitmap, output: Bitmap)
+    @JvmStatic private external fun nativeRun(handle: Long, input: Bitmap, output: Bitmap, alpha: Boolean)
+    @JvmStatic private external fun nativeSetCancel(cancel: Boolean)
 }
+
+/** An export stopped by the user (see AiUpscaler.cancel and EditorViewModel.cancelExport). */
+class ExportCancelledException : IOException("Export cancelled")
 
 /**
  * [base] enlarged [factor] times by [AiUpscaler] with noise removal [denoise]: each region is

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.steve_linux.photograin.ui.editor
 
+import android.os.SystemClock
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -10,6 +12,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -22,13 +26,16 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -53,6 +60,7 @@ import io.github.steve_linux.photograin.model.SharpenTarget
 import io.github.steve_linux.photograin.model.Signature
 import io.github.steve_linux.photograin.model.SignaturePosition
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 private val SIZE_PRESETS = listOf<Int?>(null, 4096, 2048, 1080)
 private val UPSCALE_FACTORS = listOf(2, 4)
@@ -163,7 +171,7 @@ private fun suggestedName(options: ExportOptions, fullSize: String, signature: S
     "${options.format.label} ${options.maxLongEdge ?: fullSize}" + if (options.signature != null) " + $signature" else ""
 
 /** Format, quality, size, color profile and metadata choices; also the defaults in the settings. */
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun ExportOptionsEditor(
     options: ExportOptions,
@@ -233,52 +241,58 @@ fun ExportOptionsEditor(
             )
         }
         if (options.upscale > 1) {
-            if (AiUpscaler.available) {
-                Spacer(Modifier.height(8.dp))
-                Text(stringResource(R.string.export_upscale_method), style = MaterialTheme.typography.labelLarge)
-                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = !options.aiUpscale,
-                        onClick = { onChange(options.copy(aiUpscale = false)) },
-                        label = { Text(stringResource(R.string.export_upscale_bicubic)) },
-                    )
-                    FilterChip(
-                        selected = options.aiUpscale,
-                        onClick = { onChange(options.copy(aiUpscale = true)) },
-                        label = { Text(stringResource(R.string.export_upscale_ai)) },
-                    )
-                }
-            }
-            val ai = options.aiUpscale && AiUpscaler.available
-            if (ai) {
-                Spacer(Modifier.height(8.dp))
-                Text(stringResource(R.string.export_upscale_denoise), style = MaterialTheme.typography.labelLarge)
-                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val labels = listOf(
-                        R.string.export_upscale_denoise_low,
-                        R.string.export_upscale_denoise_medium,
-                        R.string.export_upscale_denoise_high,
-                    )
-                    for ((level, label) in AiUpscaler.DENOISE_LEVELS.zip(labels)) {
+            // Choosing an enlargement or its method shows the choices and the hint below the
+            // chips, which in a long dialog fell off the bottom of the screen.
+            val upscaleInfo = remember { BringIntoViewRequester() }
+            LaunchedEffect(options.upscale, options.aiUpscale) { upscaleInfo.bringIntoView() }
+            Column(Modifier.bringIntoViewRequester(upscaleInfo)) {
+                if (AiUpscaler.available) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(stringResource(R.string.export_upscale_method), style = MaterialTheme.typography.labelLarge)
+                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(
-                            selected = options.aiUpscaleDenoise == level,
-                            onClick = { onChange(options.copy(aiUpscaleDenoise = level)) },
-                            label = { Text(stringResource(label)) },
+                            selected = !options.aiUpscale,
+                            onClick = { onChange(options.copy(aiUpscale = false)) },
+                            label = { Text(stringResource(R.string.export_upscale_bicubic)) },
+                        )
+                        FilterChip(
+                            selected = options.aiUpscale,
+                            onClick = { onChange(options.copy(aiUpscale = true)) },
+                            label = { Text(stringResource(R.string.export_upscale_ai)) },
                         )
                     }
                 }
-            }
-            Text(
-                stringResource(if (ai) R.string.export_upscale_ai_hint else R.string.export_upscale_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (upscaleLimited) {
+                val ai = options.aiUpscale && AiUpscaler.available
+                if (ai) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(stringResource(R.string.export_upscale_denoise), style = MaterialTheme.typography.labelLarge)
+                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val labels = listOf(
+                            R.string.export_upscale_denoise_low,
+                            R.string.export_upscale_denoise_medium,
+                            R.string.export_upscale_denoise_high,
+                        )
+                        for ((level, label) in AiUpscaler.DENOISE_LEVELS.zip(labels)) {
+                            FilterChip(
+                                selected = options.aiUpscaleDenoise == level,
+                                onClick = { onChange(options.copy(aiUpscaleDenoise = level)) },
+                                label = { Text(stringResource(label)) },
+                            )
+                        }
+                    }
+                }
                 Text(
-                    stringResource(R.string.export_upscale_limited),
+                    stringResource(if (ai) R.string.export_upscale_ai_hint else R.string.export_upscale_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (upscaleLimited) {
+                    Text(
+                        stringResource(R.string.export_upscale_limited),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -515,15 +529,61 @@ private fun signaturePositionLabel(p: SignaturePosition) = when (p) {
     SignaturePosition.TILED -> R.string.signature_tiled
 }
 
+/**
+ * The progress of an export, with the time left once it can be told and a button to stop it.
+ * The screen stays on meanwhile: an AI enlargement can take minutes, and the screen turning off
+ * could get the app stopped halfway.
+ */
 @Composable
-fun ExportProgressDialog(progress: Float) {
+fun ExportProgressDialog(progress: Float, cancelling: Boolean = false, onCancel: (() -> Unit)? = null) {
+    val view = LocalView.current
+    DisposableEffect(view) {
+        view.keepScreenOn = true
+        onDispose { view.keepScreenOn = false }
+    }
+    val start = remember { SystemClock.elapsedRealtime() }
+    // When it should end, worked out again at each step: between steps the time left counts down.
+    var endsAt by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(progress) {
+        val elapsed = SystemClock.elapsedRealtime() - start
+        endsAt = if (progress >= 0.02f && elapsed >= 3_000) {
+            SystemClock.elapsedRealtime() + (elapsed * (1 - progress) / progress).toLong()
+        } else {
+            null
+        }
+    }
+    var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(1_000)
+            now = SystemClock.elapsedRealtime()
+        }
+    }
     AlertDialog(
         onDismissRequest = {},
-        title = { Text(stringResource(R.string.exporting)) },
+        title = { Text(stringResource(if (cancelling) R.string.export_cancelling else R.string.exporting)) },
         text = {
-            LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+            Column {
+                LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+                val left = endsAt?.let { ((it - now) / 1000).coerceAtLeast(1) }
+                Text(
+                    when {
+                        cancelling || left == null -> " "
+                        left < 60 -> stringResource(R.string.export_time_left_seconds, left.toInt())
+                        else -> stringResource(R.string.export_time_left_minutes, ((left + 30) / 60).toInt())
+                    } + "  " + (progress * 100).roundToInt() + "%",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
         },
         confirmButton = {},
+        dismissButton = {
+            if (onCancel != null) {
+                TextButton(onClick = onCancel, enabled = !cancelling) { Text(stringResource(android.R.string.cancel)) }
+            }
+        },
     )
 }
 

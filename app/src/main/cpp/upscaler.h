@@ -2,6 +2,7 @@
 // Real-ESRGAN 4x super-resolution with ncnn. Portable C++: no Android dependency.
 #pragma once
 
+#include <atomic>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -41,10 +42,13 @@ public:
     bool gpu() const { return gpu_; }
 
     /**
-     * Enlarges an opaque RGBA image [kScale] times into [out] (RGBA, kScale*w x kScale*h).
-     * Works in overlapping tiles so memory stays bounded whatever the image size.
+     * Enlarges a premultiplied RGBA image [kScale] times into [out] (RGBA, kScale*w x kScale*h).
+     * Works in overlapping tiles so memory stays bounded whatever the image size. The model sees
+     * only RGB: with [alpha], the transparency is enlarged by interpolation and put back. Stops
+     * with an error between tiles once [cancel] is set.
      */
-    bool run(const uint8_t* rgba, int w, int h, int stride, uint8_t* out, int outStride, std::string* error);
+    bool run(const uint8_t* rgba, int w, int h, int stride, uint8_t* out, int outStride, bool alpha,
+             const std::atomic<bool>* cancel, std::string* error);
 
 private:
     std::unique_ptr<ncnn::Net> net_;

@@ -126,6 +126,10 @@
     <string name="export_color_profile_hint">Keeps more saturated colors for wide-gamut screens and printing. For sharing online, sRGB is safer.</string>
     <string name="export_action">Save</string>
     <string name="exporting">Exporting…</string>
+    <string name="export_cancelling">Cancelling…</string>
+    <string name="export_time_left_seconds">About %1$d s left</string>
+    <string name="export_time_left_minutes">About %1$d min left</string>
+    <string name="msg_export_cancelled">Export cancelled</string>
 
     <string name="msg_exported">Photo saved</string>
     <string name="msg_export_failed">Could not save the photo</string>

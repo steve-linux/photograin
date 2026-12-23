@@ -1310,6 +1310,11 @@ void main() {
         // background shows, not the screen behind, just as in the export.
         float cover = uCutout >= 0 && !original ? 1.0 : src.a;
         oColor = vec4(mix(uBg, mix(bg, rgb, keep), cover), 1.0);
+    } else if ((uCutout < 0 || original) && src.a < 1.0) {
+        // The photo's own transparency (a PNG, or past the edge of a rotated photo) carries into
+        // the export, where it used to come out black: a JPEG now shows the white behind it. The
+        // colors came premultiplied from the photo; keep them within the alpha.
+        oColor = vec4(min(rgb, vec3(src.a)), src.a);
     } else {
         // Premultiplied, as Android bitmaps hold their pixels.
         oColor = vec4(rgb * keep, keep);

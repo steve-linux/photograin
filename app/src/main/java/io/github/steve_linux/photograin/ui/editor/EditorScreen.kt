@@ -971,7 +971,7 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
             },
         )
     }
-    state.exportProgress?.let { ExportProgressDialog(it) }
+    state.exportProgress?.let { ExportProgressDialog(it, state.exportCancelling, onCancel = viewModel::cancelExport) }
 }
 
 @Composable
@@ -991,6 +991,7 @@ private fun messageText(m: Message): Int = when (m) {
     Message.EXPORTED_TO_PICTURES -> R.string.msg_exported_pictures
     Message.EXPORTED_TO_DOWNLOADS -> R.string.msg_exported_downloads
     Message.EXPORT_FAILED -> R.string.msg_export_failed
+    Message.EXPORT_CANCELLED -> R.string.msg_export_cancelled
     Message.REPLAY_SAVED -> R.string.msg_replay_saved
     Message.REPLAY_NOTHING -> R.string.msg_replay_nothing
     Message.REPLAY_FAILED -> R.string.msg_replay_failed

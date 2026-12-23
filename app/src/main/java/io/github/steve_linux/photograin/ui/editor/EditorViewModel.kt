@@ -9,6 +9,8 @@ import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.steve_linux.photograin.data.ExportCancelledException
+import io.github.steve_linux.photograin.data.AiUpscaler
 import io.github.steve_linux.photograin.data.AiDenoiseSource
 import io.github.steve_linux.photograin.data.AiDenoiser
 import io.github.steve_linux.photograin.data.DenoiseBlocks
@@ -153,6 +155,7 @@ enum class Message {
     UPRIGHT_NOT_FOUND, UPRIGHT_TOO_STRONG, UPRIGHT_ALREADY_STRAIGHT,
     XMP_IMPORTED, XMP_IMPORTED_PARTIAL, XMP_INVALID,
     REPLAY_SAVED, REPLAY_NOTHING, REPLAY_FAILED,
+    EXPORT_CANCELLED,
 }
 
 /** The kinds of distraction found by themselves for removal. */
@@ -178,6 +181,8 @@ data class EditorUiState(
     /** Position of the before/after divider (0..1), or null when split view is off. */
     val split: Float? = null,
     val exportProgress: Float? = null,
+    /** The user asked to stop the export under way; it ends at the next tile. */
+    val exportCancelling: Boolean = false,
     /** Set when the settings name no place to save: the screen asks the user for one. */
     val askDestination: SaveRequest? = null,
     /** The video of the edit needs a place picked by the user (before Android 10); the file name to suggest. */
@@ -2681,7 +2686,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         }
         val lut = _state.value.lut
         val profileLut = _state.value.profileLut
-        _state.update { it.copy(exportProgress = 0f) }
+        startExport()
         viewModelScope.launch {
             val done = withContext(Dispatchers.Default) {
                 val pictures = mutableListOf<Bitmap>()
@@ -2695,7 +2700,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                                     source, image.base, stage.edit, lut, EditReplay.LONG_EDGE, ColorProfile.SRGB,
                                     subjects = subjects, opaque = true, inpaint = ObjectRemover.with(app),
                                     lensCorrection = image.lens, backdrop = backdrop, profileLut = profileLut,
-                                ) { p -> _state.update { s -> s.copy(exportProgress = 0.7f * (i + p) / stages.size) } }
+                                ) { p -> exportProgress(0.7f * (i + p) / stages.size) }
                             }
                         } finally {
                             backdrop?.recycle()
@@ -2712,9 +2717,12 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                     )
                     ReplayVideo.write(
                         file, EditReplay.videoSize(first.width, first.height), pictures, EditReplay.frames(stages), captions,
-                    ) { p -> _state.update { s -> s.copy(exportProgress = 0.7f + 0.3f * p) } }
+                    ) { p -> exportProgress(0.7f + 0.3f * p) }
                     VideoExporter.publish(app, file, target)
                     Message.REPLAY_SAVED
+                } catch (e: ExportCancelledException) {
+                    VideoExporter.discard(app, target)
+                    Message.EXPORT_CANCELLED
                 } catch (e: OutOfMemoryError) {
                     VideoExporter.discard(app, target)
                     Message.OUT_OF_MEMORY
@@ -2726,7 +2734,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                     pictures.forEach(Bitmap::recycle)
                 }
             }
-            _state.update { it.copy(exportProgress = null, message = done) }
+            _state.update { it.copy(exportProgress = null, exportCancelling = false, message = done) }
         }
     }
 
@@ -2739,7 +2747,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         val edit = _state.value.edit
         val lut = _state.value.lut
         val profileLut = _state.value.profileLut
-        _state.update { it.copy(exportProgress = 0f) }
+        startExport()
         viewModelScope.launch {
             val ok = withContext(Dispatchers.Default) {
                 val app = getApplication<Application>()
@@ -2763,9 +2771,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                                 subjects = subjects, opaque = !render.format.alpha, inpaint = ObjectRemover.with(app),
                                 lensCorrection = image.lens, backdrop = backdrop, profileLut = profileLut,
                                 gainMap = render.writesUltraHdr,
-                            ) { p ->
-                                _state.update { s -> s.copy(exportProgress = p) }
-                            }
+                            ) { p -> exportProgress(p) }
                         }
                     } finally {
                         backdrop?.recycle()
@@ -2774,6 +2780,9 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                     bitmap.recycle()
                     if (created) ExportDestination.finish(app, destination)
                     done
+                } catch (e: ExportCancelledException) {
+                    if (created) ExportDestination.discard(app, destination)
+                    Message.EXPORT_CANCELLED
                 } catch (e: OutOfMemoryError) {
                     if (created) ExportDestination.discard(app, destination)
                     Message.OUT_OF_MEMORY
@@ -2783,8 +2792,30 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                     Message.EXPORT_FAILED
                 }
             }
-            _state.update { it.copy(exportProgress = null, message = ok) }
+            _state.update { it.copy(exportProgress = null, exportCancelling = false, message = ok) }
         }
+    }
+
+    /** Stops the export or edit video under way, within a tile; the file being written is discarded. */
+    fun cancelExport() {
+        if (_state.value.exportProgress == null) return
+        exportCancelled = true
+        AiUpscaler.cancel()
+        _state.update { it.copy(exportCancelling = true) }
+    }
+
+    @Volatile private var exportCancelled = false
+
+    private fun startExport() {
+        exportCancelled = false
+        AiUpscaler.resetCancel()
+        _state.update { it.copy(exportProgress = 0f, exportCancelling = false) }
+    }
+
+    /** Shows [p] (0 to 1) of the export done, or stops it there if it was cancelled. */
+    private fun exportProgress(p: Float) {
+        if (exportCancelled) throw ExportCancelledException()
+        _state.update { s -> s.copy(exportProgress = p) }
     }
 
     fun messageShown() = _state.update { it.copy(message = null) }

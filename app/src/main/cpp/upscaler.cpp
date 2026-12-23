@@ -111,6 +111,31 @@ void keepTones(const uint8_t* in, int w, int h, int stride, uint8_t* out, int ou
         }
     }
 }
+/**
+ * Puts the transparency of [in] (w x h) into [out], [kScale] times larger, bilinearly. The model
+ * enlarged the premultiplied colors, which are already dark where the photo is transparent; they
+ * are kept within the new alpha so the result stays valid premultiplied RGBA.
+ */
+void restoreAlpha(const uint8_t* in, int w, int h, int stride, uint8_t* out, int outStride) {
+    constexpr int k = Upscaler::kScale;
+    for (int Y = 0; Y < h * k; Y++) {
+        const float fy = std::clamp((Y + 0.5f) / k - 0.5f, 0.f, float(h - 1));
+        const int y0 = static_cast<int>(fy), y1 = std::min(y0 + 1, h - 1);
+        const float wy = fy - y0;
+        uint8_t* row = out + static_cast<size_t>(Y) * outStride;
+        for (int X = 0; X < w * k; X++) {
+            const float fx = std::clamp((X + 0.5f) / k - 0.5f, 0.f, float(w - 1));
+            const int x0 = static_cast<int>(fx), x1 = std::min(x0 + 1, w - 1);
+            const float wx = fx - x0;
+            auto at = [&](int x, int y) { return float(in[y * stride + x * 4 + 3]); };
+            const float a = (at(x0, y0) * (1 - wx) + at(x1, y0) * wx) * (1 - wy) + (at(x0, y1) * (1 - wx) + at(x1, y1) * wx) * wy;
+            const uint8_t alpha = static_cast<uint8_t>(std::clamp(a + 0.5f, 0.f, 255.f));
+            uint8_t* p = row + X * 4;
+            for (int c = 0; c < 3; c++) p[c] = std::min(p[c], alpha);
+            p[3] = alpha;
+        }
+    }
+}
 }  // namespace
 
 bool blendWeights(const std::string& param, const std::vector<unsigned char>& first,
@@ -220,7 +245,8 @@ bool Upscaler::load(const std::string& param, std::vector<unsigned char> model, 
     return true;
 }
 
-bool Upscaler::run(const uint8_t* rgba, int w, int h, int stride, uint8_t* out, int outStride, std::string* error) {
+bool Upscaler::run(const uint8_t* rgba, int w, int h, int stride, uint8_t* out, int outStride, bool alpha,
+                   const std::atomic<bool>* cancel, std::string* error) {
     if (!net_) {
         *error = "Model not loaded";
         return false;
@@ -230,6 +256,10 @@ bool Upscaler::run(const uint8_t* rgba, int w, int h, int stride, uint8_t* out, 
     std::vector<uint8_t> tileOut;
     for (int ty = 0; ty < h; ty += kTile) {
         for (int tx = 0; tx < w; tx += kTile) {
+            if (cancel != nullptr && cancel->load()) {
+                *error = "Cancelled";
+                return false;
+            }
             const int tw = std::min(kTile, w - tx);
             const int th = std::min(kTile, h - ty);
             const int x0 = std::max(0, tx - kPad);
@@ -267,6 +297,7 @@ bool Upscaler::run(const uint8_t* rgba, int w, int h, int stride, uint8_t* out, 
             }
         }
     }
+    if (alpha) restoreAlpha(rgba, w, h, stride, out, outStride);
     return true;
 }
 
