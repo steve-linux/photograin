@@ -109,7 +109,19 @@ data class ModelPack(
             files = listOf("yunet.ncnn.param", "yunet.ncnn.bin", "sface.ncnn.param", "sface.ncnn.bin"),
         )
 
-        val all = listOf(ISNET, SAM2_TINY, SAM2_SMALL, DENOISE, MASKS, FACES, DEPTH)
+        /**
+         * CLIP ViT-B/32 (LAION-2B) and the concepts it compares photos with: the search of the
+         * Gallery by what photos show («cane», «bambina», «tramonto»...).
+         */
+        val SEARCH = ModelPack(
+            id = "search",
+            fileName = "photograin-search.zip",
+            sha256 = "325090313ea4042773e499b42d87450c3f5d9649ae906f07109f56b283287819",
+            bytes = 176_224_291,
+            files = listOf("clip.ncnn.param", "clip.ncnn.bin", "concepts.bin"),
+        )
+
+        val all = listOf(ISNET, SAM2_TINY, SAM2_SMALL, DENOISE, MASKS, FACES, DEPTH, SEARCH)
 
         /** The pack whose file has checksum [sha256], or null if the file is not a known pack. */
         fun bySha256(sha256: String): ModelPack? = all.firstOrNull { it.sha256.equals(sha256, ignoreCase = true) }

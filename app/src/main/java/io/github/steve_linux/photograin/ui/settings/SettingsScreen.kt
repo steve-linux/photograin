@@ -335,6 +335,7 @@ private fun ModelsSection() {
             ModelPack.MASKS -> R.string.settings_model_masks to R.string.settings_model_masks_desc
             ModelPack.DEPTH -> R.string.settings_model_depth to R.string.settings_model_depth_desc
             ModelPack.FACES -> R.string.settings_model_faces to R.string.settings_model_faces_desc
+            ModelPack.SEARCH -> R.string.settings_model_search to R.string.settings_model_search_desc
             ModelPack.SAM2_TINY -> R.string.settings_model_sam2_tiny to R.string.settings_model_sam2_tiny_desc
             ModelPack.SAM2_SMALL -> R.string.settings_model_sam2_small to R.string.settings_model_sam2_small_desc
             else -> R.string.settings_model_isnet to R.string.settings_model_isnet_desc

@@ -83,7 +83,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.steve_linux.photograin.data.CatalogStore
+import io.github.steve_linux.photograin.data.ContentEmbedder
 import io.github.steve_linux.photograin.data.ContentIndexer
+import io.github.steve_linux.photograin.data.ModelPacks
 import io.github.steve_linux.photograin.ui.catalog.AlbumPickerDialog
 import io.github.steve_linux.photograin.ui.catalog.KeywordsDialog
 import io.github.steve_linux.photograin.ui.catalog.rememberContentTerms
@@ -92,8 +94,10 @@ import io.github.steve_linux.photograin.data.DevicePhotos
 import io.github.steve_linux.photograin.data.GallerySearch
 import io.github.steve_linux.photograin.data.FaceStore
 import io.github.steve_linux.photograin.data.ImageLoader
+import io.github.steve_linux.photograin.model.ContentVocabulary
 import io.github.steve_linux.photograin.model.DevicePhoto
 import io.github.steve_linux.photograin.model.Gallery
+import io.github.steve_linux.photograin.model.SearchQuery
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -158,6 +162,13 @@ internal fun GalleryTab(
     // time, so the box keeps up with the typing and the bar below it can show how far it is.
     val search = GallerySearch.shared
     val words = remember(query) { GallerySearch.words(query) }
+    // The search pack's words, which find photos by what they show rather than by their names.
+    val packs by ModelPacks.state.collectAsStateWithLifecycle()
+    val vocabulary by produceState<ContentVocabulary?>(null, packs) {
+        value = withContext(Dispatchers.IO) { ContentEmbedder.vocabulary(context) }
+    }
+    val searchVersion = vocabulary?.version
+    val parsed = remember(query, vocabulary) { SearchQuery.parse(query, vocabulary) }
     val searchText = { photo: DevicePhoto ->
         val key = search.key(photo.uri)
         photo.name + " " + photo.album + " " + catalog.searchText(key, photo.uri, contentTerms) +
@@ -173,7 +184,7 @@ internal fun GalleryTab(
             }
         }
     }
-    val searchProgress by produceState(GallerySearch.Progress(emptyList(), all, all.size, all.size), all, words, catalog, namesByPhoto) {
+    val searchProgress by produceState(GallerySearch.Progress(emptyList(), all, all.size, all.size), all, words, parsed, catalog, namesByPhoto) {
         if (words.isEmpty()) {
             value = GallerySearch.Progress(words, all, all.size, all.size)
             return@produceState
@@ -188,7 +199,7 @@ internal fun GalleryTab(
             val end = minOf(done + SEARCH_CHUNK, all.size)
             val chunk = all.subList(done, end)
             found += withContext(Dispatchers.Default) {
-                chunk.filter { search.matches(words, it.uri, searchText(it)) }
+                chunk.filter { search.matches(parsed, it.uri, searchText(it), catalog.concepts(search.key(it.uri))) }
             }
             done = end
             val now = System.nanoTime()
@@ -282,12 +293,12 @@ internal fun GalleryTab(
                 // analyzed are the very ones a search by content cannot find.
                 val shownAlbum = album?.takeIf { it in albums }
                 val inAlbum = remember(all, shownAlbum) { all.filter { shownAlbum == null || it.album == shownAlbum } }
-                val unanalyzed = remember(inAlbum, catalog) {
-                    inAlbum.count { catalog.content(search.key(it.uri)) == null }
+                val unanalyzed = remember(inAlbum, catalog, searchVersion) {
+                    inAlbum.count { !catalog.analyzed(search.key(it.uri), searchVersion) }
                 }
                 val failed by ContentIndexer.failed.collectAsStateWithLifecycle()
-                val failedHere = remember(inAlbum, catalog, failed) {
-                    if (failed.isEmpty()) 0 else inAlbum.count { it.uri in failed && catalog.content(search.key(it.uri)) == null }
+                val failedHere = remember(inAlbum, catalog, failed, searchVersion) {
+                    if (failed.isEmpty()) 0 else inAlbum.count { it.uri in failed && !catalog.analyzed(search.key(it.uri), searchVersion) }
                 }
                 Text(
                     when {

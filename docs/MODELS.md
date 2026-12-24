@@ -585,3 +585,57 @@ luce scarsa, volti di profilo, occhiali scuri o bambini che crescono una persona
 in più gruppi (si uniscono con «Unisci») o, più di rado, due persone simili possono finire insieme
 (si separano con «Non è questa persona»). YuNet vede volti da circa 10 a 300 pixel nel suo quadrato:
 in una foto di gruppo molto ampia i volti lontani possono sfuggire.
+
+## Ricerca IA (CLIP, ricerca per contenuto)
+
+Pacchetto `photograin-search.zip`, importato dalle Impostazioni come gli altri. Serve alla
+ricerca della Galleria e della home per ciò che le foto mostrano («cane», «bambina», «mare»,
+«tramonto», «bianco e nero»...). Sostituisce, per la ricerca, il contenuto trovato dal modello
+di scena del pacchetto maschere, che conosce solo zone (cielo, acqua, persona...) e prendeva per
+esempio un cane per una persona.
+
+- **`clip.ncnn.*`**: la metà per le immagini di **CLIP ViT-B/32** (Radford et al., «Learning
+  Transferable Visual Models From Natural Language Supervision», 2021) addestrata da LAION su
+  LAION-2B (`laion/CLIP-ViT-B-32-laion2B-s34B-b79K`, OpenCLIP). Legge il quadrato centrale della
+  foto ridotto a 224×224 col bicubico di Pillow, come la preparazione originale di CLIP
+  (`ClipInput.kt`), normalizzato con media e deviazione di CLIP, e dà 512 numeri. Pesi fp16,
+  176 MB; in memoria, in fp32 come gli altri modelli dell'app, circa 350 MB, liberati appena
+  finisce l'analisi.
+  - **Licenza**: MIT (scheda del modello su Hugging Face).
+  - **Originale**: <https://huggingface.co/laion/CLIP-ViT-B-32-laion2B-s34B-b79K/tree/1a25a446712ba5ee05982a381eed697ef9b435cf>,
+    `model.safetensors` SHA-256 `74813fbcdc750f235c9784c367ca1394d2a5c25eb0aac92761752ac239db7cff`.
+  - Con ncnn in fp32 sulla CPU, sulle 25 foto di prova dei video, il coseno con PyTorch sullo
+    stesso ingresso è 1,0000.
+- **`concepts.bin`**: il vocabolario, scritto da [`build_pack.py`](../tools/clip/build_pack.py)
+  a partire da [`concepts.tsv`](../tools/clip/concepts.tsv): 159 concetti, ognuno con le parole
+  italiane e inglesi che lo trovano (singolare o plurale, frasi come «bianco e nero») e i 512
+  numeri della metà per i testi di CLIP (media di alcune frasi inglesi in quattro forme, «a photo
+  of ...»). Il telefono non ha bisogno del modello dei testi: confronta la foto con questi numeri.
+  Per ogni concetto c'è anche quanto vale il coseno sulle foto che non lo mostrano (mediana e
+  deviazione), misurato sulle 2476 foto della prima metà della validazione di COCO 2017
+  (escluse quelle etichettate con le sue categorie COCO, se ne ha): una foto mostra il concetto
+  se il suo coseno supera la mediana di 3,2 deviazioni. Sulle foto di prova la soglia 3,2 dà
+  l'85% di concetti giusti tra quelli trovati e ne trova il 71% di quelli presenti; con 3,0 si
+  trova qualcosa in più (73%) ma il 78% è giusto.
+  - Le foto analizzate ricordano la versione del vocabolario (`VERSION` in `build_pack.py`):
+    con un pacchetto nuovo vengono analizzate di nuovo.
+- **Perché non TinyCLIP** (ViT-40M/32, MIT): metà dei pesi, ma su COCO, a parità di soglia,
+  trova meno oggetti e sbaglia di più (precisione media 0,66 contro 0,70 a 3 deviazioni).
+- **File prodotti**:
+  - `clip.ncnn.param` SHA-256 `67207efee9bb65f0083d0d00c61fc82aab1a59df3cbd4a8048b50777dae74c8f`
+  - `clip.ncnn.bin` SHA-256 `c06dfe6074a38e8535b4e889cd2ece3ef49e5502cccee139ad437aa06461710d`
+  - `concepts.bin` SHA-256 `158a9b59d84668680c8d3be55054b39594209a19282526bc0074c7d383ff3010`
+  - `photograin-search.zip` (176,2 MB) SHA-256 `325090313ea4042773e499b42d87450c3f5d9649ae906f07109f56b283287819`
+
+Per rigenerarlo, con torch 2.9.0, transformers 4.57, pyarrow e pnnx 20260526
+(`pip install torch==2.9.0 "transformers<5" pyarrow pillow pnnx==20260526`):
+
+```sh
+cd tools/clip
+# scaricare il modello e le foto di COCO come scritto in testa a convert.sh, poi
+sh convert.sh
+```
+
+e caricare `photograin-search.zip` nella release `models-1`. Per aggiungere parole a un
+concetto o concetti nuovi basta modificare `concepts.tsv`, aumentare `VERSION` e rifare il
+pacchetto.

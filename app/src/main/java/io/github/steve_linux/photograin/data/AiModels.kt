@@ -20,6 +20,7 @@ object AiModels {
         val models = listOf(
             AiDenoiser::free, AiUpscaler::free, ObjectRemover::free, ObjectSelector::free, SkySelector::free,
             SubjectSegmenter::free, SceneSegmenter::free, DepthEstimator::free, FaceRecognizer::free,
+            ContentEmbedder::free,
         )
         for (free in models) runCatching { free() }.onFailure { Log.w(TAG, "Cannot free a model", it) }
     }

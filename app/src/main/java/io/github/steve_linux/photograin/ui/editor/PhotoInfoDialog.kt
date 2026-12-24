@@ -49,6 +49,7 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.steve_linux.photograin.data.CatalogStore
+import io.github.steve_linux.photograin.data.ContentEmbedder
 import io.github.steve_linux.photograin.data.ContentIndexer
 import io.github.steve_linux.photograin.ui.catalog.AlbumPickerDialog
 import io.github.steve_linux.photograin.ui.catalog.KeywordsDialog
@@ -56,8 +57,10 @@ import io.github.steve_linux.photograin.ui.catalog.contentLabel
 import io.github.steve_linux.photograin.data.LoadedImage
 import io.github.steve_linux.photograin.data.Metadata
 import io.github.steve_linux.photograin.data.MetadataEntry
+import io.github.steve_linux.photograin.data.ModelPacks
 import io.github.steve_linux.photograin.data.Preferences
 import io.github.steve_linux.photograin.data.XmpSidecars
+import io.github.steve_linux.photograin.model.ContentVocabulary
 import io.github.steve_linux.photograin.model.PhotoLibraryQuery
 import io.github.steve_linux.photograin.ui.home.ColorLabelPicker
 import io.github.steve_linux.photograin.model.XmpSidecar
@@ -207,6 +210,15 @@ private fun PhotoCatalogInfo(uri: Uri, onKeywords: () -> Unit, onAlbums: () -> U
     val albums = catalog.albumsOf(uri.toString())
     val content = catalog.content(key)
     val analyzing by ContentIndexer.progress.collectAsStateWithLifecycle()
+    // What the search pack found, by the names of its vocabulary, in the language of the app.
+    val packs by ModelPacks.state.collectAsStateWithLifecycle()
+    val vocabulary by produceState<ContentVocabulary?>(null, packs) {
+        value = withContext(Dispatchers.IO) { ContentEmbedder.vocabulary(context) }
+    }
+    val italian = stringResource(R.string.content_words_language) == "it"
+    val concepts = catalog.concepts(key)?.let { ids ->
+        vocabulary?.let { v -> ids.mapNotNull { v.label(it, italian) }.distinct().take(MAX_CONCEPTS) }
+    }
 
     CatalogHeading(R.string.keywords, R.string.keywords_edit, onKeywords)
     Text(
@@ -227,6 +239,14 @@ private fun PhotoCatalogInfo(uri: Uri, onKeywords: () -> Unit, onAlbums: () -> U
     )
     when {
         analyzing != null -> LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 8.dp))
+        concepts != null && concepts.isEmpty() -> Text(
+            stringResource(R.string.content_nothing),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        concepts != null -> FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (name in concepts) AssistChip(onClick = {}, label = { Text(name) })
+        }
         content == null -> Text(
             stringResource(if (canAnalyze) R.string.content_not_analyzed else R.string.gallery_analyze_needs_pack),
             style = MaterialTheme.typography.bodyMedium,
@@ -300,3 +320,6 @@ private fun InfoRow(label: String, value: String) {
         Text(value, Modifier.weight(0.6f), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.End)
     }
 }
+
+/** At most this many of the things the search pack found are shown, the clearest first. */
+private const val MAX_CONCEPTS = 12

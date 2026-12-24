@@ -2,6 +2,7 @@ package io.github.steve_linux.photograin
 
 import io.github.steve_linux.photograin.data.GallerySearch
 import io.github.steve_linux.photograin.data.RecipeStore
+import io.github.steve_linux.photograin.model.SearchQuery
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -23,8 +24,9 @@ class GallerySearchTest {
         val search = GallerySearch()
         val words = GallerySearch.words("  NICOLÒ   mare ")
         assertEquals(listOf("nicolo", "mare"), words)
-        assertTrue(search.matches(words, "p1", "IMG_1.jpg Camera Mare Nicolò Rossi"))
-        assertFalse(search.matches(words, "p2", "IMG_2.jpg Camera Nicolò"))
+        val query = SearchQuery.parse("  NICOLÒ   mare ", null)
+        assertTrue(search.matches(query, "p1", "IMG_1.jpg Camera Mare Nicolò Rossi", null))
+        assertFalse(search.matches(query, "p2", "IMG_2.jpg Camera Nicolò", null))
         assertTrue(GallerySearch.words("   ").isEmpty())
     }
 
@@ -33,10 +35,10 @@ class GallerySearchTest {
         val search = GallerySearch()
         val text = "IMG_1.jpg Montagne mountains Alberi Laghi Barche trees beaches"
         for (word in listOf("montagna", "montagne", "mountain", "albero", "lago", "barca", "tree", "beach", "Montagna")) {
-            assertTrue(word, search.matches(GallerySearch.words(word), "p1", text))
+            assertTrue(word, search.matches(SearchQuery.parse(word, null), "p1", text, null))
         }
-        assertTrue(search.matches(GallerySearch.words("alberi"), "p2", "IMG_2.jpg Albero"))
-        assertFalse(search.matches(GallerySearch.words("cielo"), "p1", text))
+        assertTrue(search.matches(SearchQuery.parse("alberi", null), "p2", "IMG_2.jpg Albero", null))
+        assertFalse(search.matches(SearchQuery.parse("cielo", null), "p1", text, null))
         // Words too short to have a useful stem stay whole.
         assertEquals("re", GallerySearch.stem("re"))
         assertEquals("sky", GallerySearch.stem("sky"))
@@ -47,10 +49,10 @@ class GallerySearchTest {
     @Test
     fun aChangedTextIsWorkedOutAgain() {
         val search = GallerySearch()
-        val words = GallerySearch.words("anna")
-        assertFalse(search.matches(words, "p1", "IMG_1.jpg"))
+        val query = SearchQuery.parse("anna", null)
+        assertFalse(search.matches(query, "p1", "IMG_1.jpg", null))
         // The photo was given a person's name since: the remembered text must not hide it.
-        assertTrue(search.matches(words, "p1", "IMG_1.jpg Anna"))
+        assertTrue(search.matches(query, "p1", "IMG_1.jpg Anna", null))
         assertEquals("img_1.jpg anna", search.text("p1", "IMG_1.jpg Anna"))
     }
 

@@ -198,12 +198,16 @@ object SceneSegmenter {
 
     /**
      * Loads another model of the same kind (one RGBA square in, float tensors out; see
-     * scene.h), for [FaceRecognizer]. [mean] and [deviation] apply to every channel of v / 255.
+     * scene.h), for [FaceRecognizer] and [ContentEmbedder]. [mean] and [deviation] apply to every channel of v / 255.
      * Returns a handle for [runModel] and [freeModel].
      */
-    internal fun loadModel(param: String, bin: String, size: Int, mean: Float, deviation: Float, outputs: Int): Long {
+    internal fun loadModel(param: String, bin: String, size: Int, mean: Float, deviation: Float, outputs: Int): Long =
+        loadModel(param, bin, size, FloatArray(3) { mean }, FloatArray(3) { deviation }, outputs)
+
+    /** The same, with a [mean] and [deviation] for each channel, red first, for [ContentEmbedder]. */
+    internal fun loadModel(param: String, bin: String, size: Int, mean: FloatArray, deviation: FloatArray, outputs: Int): Long {
         if (!loaded) throw IOException("AI models are not available on this device")
-        return nativeLoad(param, bin, size, FloatArray(3) { mean }, FloatArray(3) { deviation }, outputs)
+        return nativeLoad(param, bin, size, mean, deviation, outputs)
     }
 
     /** The outputs of the model [handle] for the ARGB_8888 square [input]. */

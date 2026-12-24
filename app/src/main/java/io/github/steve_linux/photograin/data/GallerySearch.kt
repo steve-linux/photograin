@@ -2,6 +2,7 @@ package io.github.steve_linux.photograin.data
 
 import io.github.steve_linux.photograin.model.Catalog
 import io.github.steve_linux.photograin.model.DevicePhoto
+import io.github.steve_linux.photograin.model.SearchQuery
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -26,13 +27,12 @@ class GallerySearch {
     }
 
     /**
-     * Whether every one of [words] is in [raw], what [uri] can be found by, singular or plural:
-     * «montagna» finds «Montagne», «albero» finds «alberi», «tree» finds «trees».
+     * Whether [query] matches [uri], found by [raw] and showing [concepts] (null if the search
+     * pack did not analyze it): «montagna» finds «Montagne», «albero» finds «alberi», «cane»
+     * finds the photos that show a dog.
      */
-    fun matches(words: List<String>, uri: String, raw: String): Boolean {
-        val text = text(uri, raw)
-        return words.all { stem(it) in text }
-    }
+    fun matches(query: SearchQuery, uri: String, raw: String, concepts: Collection<String>?): Boolean =
+        query.matches(text(uri, raw), concepts)
 
     /** How far a search for [words] is: the photos found in the first [done] of [total]. */
     data class Progress(val words: List<String>, val found: List<DevicePhoto>, val done: Int, val total: Int) {
@@ -47,19 +47,7 @@ class GallerySearch {
         fun words(query: String): List<String> =
             Catalog.normalize(query).split(Regex("\\s+")).filter { it.isNotEmpty() }
 
-        /**
-         * [word] without the ending that changes between singular and plural in Italian and
-         * English (a final s, then final vowels, and the h of «-chi», «-ghe» and the like), so
-         * that it is found in either form. Short words stay as they are: their stem would be
-         * found in too many others.
-         */
-        fun stem(word: String): String {
-            if (word.length < 4) return word
-            var end = word.length
-            if (word[end - 1] == 's') end--
-            while (end > 0 && word[end - 1] in "aeiouy") end--
-            if (end >= 2 && word[end - 1] == 'h' && word[end - 2] in "cg") end--
-            return if (end >= 3) word.substring(0, end) else word
-        }
+        /** See [SearchQuery.stem]. */
+        fun stem(word: String): String = SearchQuery.stem(word)
     }
 }

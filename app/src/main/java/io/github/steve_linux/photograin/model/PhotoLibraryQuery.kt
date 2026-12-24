@@ -60,6 +60,8 @@ object PhotoLibraryQuery {
         /** More words a search finds the photo by: its keywords, albums and content. */
         val terms: String = "",
         val label: ColorLabel = ColorLabel.NONE,
+        /** What the search pack found in the photo, null if it did not analyze it (see [SearchQuery]). */
+        val concepts: List<String>? = null,
     )
 
     fun apply(
@@ -70,8 +72,9 @@ object PhotoLibraryQuery {
         sort: Sort,
         flags: FlagFilter = FlagFilter.ALL,
         labels: LabelFilter = LabelFilter.ALL,
+        vocabulary: ContentVocabulary? = null,
     ): List<Entry> {
-        val words = normalized(query).split(Regex("\\s+")).filter { it.isNotEmpty() }
+        val search = SearchQuery.parse(query, vocabulary)
         val filtered = entries.filter { entry ->
             entry.rating >= minimumRating && when (status) {
                 Status.ALL -> true
@@ -82,7 +85,8 @@ object PhotoLibraryQuery {
                 FlagFilter.PICKED -> entry.flag == Flag.PICK
                 FlagFilter.UNFLAGGED -> entry.flag == Flag.NONE
                 FlagFilter.REJECTED -> entry.flag == Flag.REJECT
-            } && labels.accepts(entry.label) && words.all { it in normalized(entry.name + " " + entry.version + " " + entry.terms) }
+            } && labels.accepts(entry.label) &&
+                (search.isEmpty || search.matches(normalized(entry.name + " " + entry.version + " " + entry.terms), entry.concepts))
         }
         // Stable sorting keeps recent order for equal names or ratings and groups same-file versions.
         return when (sort) {

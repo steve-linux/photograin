@@ -928,6 +928,8 @@
     <string name="content">Contenuto</string>
     <string name="content_not_analyzed">Non ancora analizzata</string>
     <string name="content_nothing">Nulla di riconosciuto</string>
+    <!-- Which words of the AI search pack name what a photo shows: "it" for its Italian words, "en" for its English ones. -->
+    <string name="content_words_language">it</string>
     <string name="keywords">Parole chiave</string>
     <string name="keywords_edit">Modifica</string>
     <string name="keywords_none">Nessuna parola chiave</string>
@@ -950,7 +952,7 @@
     <string name="album_remove_photo">Togli dall\'album</string>
     <string name="album_empty">L\'album è vuoto. Seleziona delle foto nella Galleria e aggiungile con il pulsante album.</string>
     <string name="gallery_search">Cerca</string>
-    <string name="gallery_search_hint">Nome, persona, parola chiave, album o contenuto (cielo, mare…)</string>
+    <string name="gallery_search_hint">Nome, persona, parola chiave, album o contenuto (cane, mare…)</string>
     <string name="gallery_searching">Cerco… %1$d di %2$d foto</string>
     <string name="gallery_search_none">Nessuna foto trovata</string>
     <plurals name="gallery_search_found">
@@ -960,7 +962,7 @@
     <string name="gallery_analyze">Analizza</string>
     <string name="gallery_analyze_selected">Analizza contenuto</string>
     <string name="gallery_analyzing">Analisi del contenuto: %1$d di %2$d</string>
-    <string name="gallery_analyze_needs_pack">Installa il pacchetto maschere IA nelle Impostazioni per cercare le foto per contenuto.</string>
+    <string name="gallery_analyze_needs_pack">Installa il pacchetto Ricerca IA (o il pacchetto maschere IA) nelle Impostazioni per cercare le foto per contenuto.</string>
     <string name="gallery_analyzed_all">Tutte le foto sono analizzate: cerca per contenuto, ad es. «cielo» o «persone».</string>
     <string name="settings_sync">Sincronizzazione</string>
     <string name="settings_sync_hint">Tiene modifiche, versioni, valutazioni, parole chiave e album in una cartella a tua scelta: una cartella di Syncthing o di un\'app cloud come Nextcloud. Un altro telefono con le stesse foto le ritrova. Le foto non vengono copiate e Photograin non va mai online.</string>
@@ -1207,6 +1209,8 @@
     </plurals>
     <string name="settings_model_faces">Volti (YuNet e SFace)</string>
     <string name="settings_model_faces_desc">Trova i volti nelle foto e li raggruppa per persona, per la vista Persone. Usato solo se attivi Persone. %1$s</string>
+    <string name="settings_model_search">Ricerca IA (CLIP)</string>
+    <string name="settings_model_search_desc">Trova le foto della Galleria per ciò che mostrano: un cane, una bambina, il mare, un tramonto… in italiano o in inglese. Sostituisce il contenuto trovato dal pacchetto maschere. %1$s</string>
     <string name="settings_people">Persone</string>
     <string name="settings_people_enable">Raggruppa le foto per volto</string>
     <string name="settings_people_enable_desc">Trova i volti nelle foto, su questo telefono. Richiede il pacchetto Volti.</string>
