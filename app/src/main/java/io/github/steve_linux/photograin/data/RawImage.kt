@@ -20,6 +20,8 @@ object RawImage {
         val make: String, val model: String, val lens: String, val focal: Double, val aperture: Double,
         /** White balance data, or null for sensors that are not plain RGB. */
         val color: RawColor? = null,
+        /** A DNG that corrects its own lens distortion (as phones' do), so no Lensfun profile applies. */
+        val correctsLens: Boolean = false,
     )
 
     private val EXTENSIONS = setOf(
@@ -49,6 +51,7 @@ object RawImage {
         Info(
             v[0].toInt(), v[1].toInt(), flipToExif(v[2].toInt()), v[3], v[4], v[5],
             v[6].toDoubleOrNull() ?: 0.0, v[7].toDoubleOrNull() ?: 0.0, RawColor.unpack(color),
+            correctsLens = v.getOrNull(8) == "1",
         )
     }
 

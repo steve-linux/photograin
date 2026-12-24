@@ -10,6 +10,8 @@
 
 namespace photograin {
 
+struct DngOpcodes;
+
 /** Size of the developed image as stored, before orientation, plus the LibRaw flip code. */
 struct RawInfo {
     int width = 0;
@@ -21,6 +23,8 @@ struct RawInfo {
     const char* lens = "";
     float focal = 0;
     float aperture = 0;
+    /** The file corrects its own lens distortion (a DNG with WarpRectilinear), so no profile applies. */
+    bool correctsLens = false;
 };
 
 /**
@@ -42,7 +46,8 @@ struct RawColorInfo {
 
 /**
  * One camera RAW file. Pixels are developed to 16-bit Display P3 with the camera white balance and are
- * left unrotated: callers apply [RawInfo::flip] themselves, like an EXIF orientation.
+ * left unrotated: callers apply [RawInfo::flip] themselves, like an EXIF orientation. A DNG's own
+ * lens corrections (its opcode lists, see dng_opcodes.h) are applied, as phones expect.
  * Each call opens the file afresh, so probe(), develop() and thumbnail() are independent.
  */
 class RawDecoder {
@@ -82,6 +87,8 @@ public:
 
 private:
     void releaseImage();
+    /** Applies a DNG's gain maps and radial vignetting to the CFA data, before demosaicing. */
+    void applyLensShading(const DngOpcodes& opcodes);
 
     std::unique_ptr<LibRaw> raw_;
     libraw_processed_image_t* image_ = nullptr;

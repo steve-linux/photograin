@@ -63,12 +63,13 @@ Java_io_github_steve_1linux_photograin_data_RawImage_nativeProbe(
     const std::string values[] = {
         std::to_string(info.width), std::to_string(info.height), std::to_string(info.flip),
         info.make, info.model, info.lens, std::to_string(info.focal), std::to_string(info.aperture),
+        info.correctsLens ? "1" : "0",
     };
     auto cls = env->FindClass("java/lang/String");
     if (cls == nullptr) return nullptr;
-    auto result = env->NewObjectArray(8, cls, nullptr);
+    auto result = env->NewObjectArray(9, cls, nullptr);
     if (result == nullptr) return nullptr;
-    for (int i = 0; i < 8; ++i) {
+    for (int i = 0; i < 9; ++i) {
         auto value = env->NewStringUTF(values[i].c_str());
         if (value == nullptr) return nullptr;
         env->SetObjectArrayElement(result, i, value);

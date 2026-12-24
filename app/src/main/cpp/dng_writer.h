@@ -1,0 +1,51 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace photograin {
+
+/**
+ * An image to save as DNG, written from the public DNG specification 1.4: uncompressed, the
+ * raw data in IFD 0. Either Bayer data (one sample per pixel) or linear RGB ("LinearRaw", three
+ * samples per pixel, as merged HDR and panoramas are), in 16-bit integers or 32-bit floats.
+ * Plain C++, no LibRaw or Android dependency.
+ */
+struct DngImage {
+    int width = 0;
+    int height = 0;
+    /** 1 for a Bayer mosaic, 3 for linear RGB. */
+    int samples = 1;
+    /** Exactly one of these holds width x height x samples values. Floats are scene-linear, 1 = white. */
+    std::vector<uint16_t> data16;
+    std::vector<float> dataFloat;
+    /** 2x2 Bayer pattern, row by row: 0 red, 1 green, 2 blue. */
+    uint8_t cfa[4] = {0, 1, 1, 2};
+    float black = 0;
+    float white = 65535;
+    /** XYZ (D65) to camera RGB, row-major: the DNG ColorMatrix1, with illuminant D65. */
+    double colorMatrix[9] = {3.2404542, -1.5371385, -0.4985314, -0.9692660, 1.8760108,
+                             0.0415560, 0.0556434, -0.2040259, 1.0572252};  // linear sRGB
+    /** Camera RGB of a neutral under the shot's light; 1, 1, 1 when the data is already balanced. */
+    double asShotNeutral[3] = {1, 1, 1};
+    /** Stops to brighten by default, for floats that keep highlights well above 1. */
+    double baselineExposure = 0;
+    /** EXIF orientation, 1 to 8. */
+    int orientation = 1;
+    std::string make = "Photograin";
+    std::string model = "Photograin";
+    std::string software = "Photograin";
+    /** Raw opcode lists to embed, big-endian as the specification fixes; empty for none. */
+    std::vector<uint8_t> opcodeList2;
+    std::vector<uint8_t> opcodeList3;
+};
+
+/** Encodes [image] as a DNG file; empty on bad input. */
+std::vector<uint8_t> encodeDng(const DngImage& image);
+
+/** Writes [image] to [path]; false when the input is bad or the file cannot be written. */
+bool writeDng(const char* path, const DngImage& image);
+
+}  // namespace photograin

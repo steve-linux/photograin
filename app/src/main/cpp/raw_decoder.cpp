@@ -3,6 +3,8 @@
 
 #include <cstring>
 
+#include "dng_opcodes.h"
+
 namespace photograin {
 
 namespace {
@@ -38,6 +40,24 @@ const std::vector<uint16_t>& halfTable() {
     return table;
 }
 
+/** The OpcodeList2 and OpcodeList3 corrections of a DNG; empty for other files or bad lists. */
+DngOpcodes readOpcodes(const LibRaw& raw) {
+    DngOpcodes opcodes;
+    const libraw_dng_levels_t& levels = raw.imgdata.color.dng_levels;
+    for (int list = 2; list <= 3; ++list) {
+        const libraw_dng_rawopcode_t& op = levels.rawopcodes[list - 1];
+        DngOpcodes one;
+        if (op.data != nullptr && op.len > 0 &&
+            one.parse(static_cast<const uint8_t*>(op.data), op.len, list)) {
+            for (auto& m : one.gainMaps) opcodes.gainMaps.push_back(std::move(m));
+            for (auto& m : one.rgbGainMaps) opcodes.rgbGainMaps.push_back(std::move(m));
+            for (auto& v : one.vignettes) opcodes.vignettes.push_back(v);
+            for (auto& w : one.warps) opcodes.warps.push_back(std::move(w));
+        }
+    }
+    return opcodes;
+}
+
 }  // namespace
 
 RawDecoder::RawDecoder() : raw_(new LibRaw(LIBRAW_OPTIONS_NONE)) {}
@@ -68,6 +88,7 @@ int RawDecoder::probe(RawInfo* info) {
     info->lens = raw_->imgdata.lens.Lens[0] ? raw_->imgdata.lens.Lens : raw_->imgdata.lens.makernotes.Lens;
     info->focal = raw_->imgdata.other.focal_len;
     info->aperture = raw_->imgdata.other.aperture;
+    info->correctsLens = readOpcodes(*raw_).correctsDistortion();
     return LIBRAW_SUCCESS;
 }
 
@@ -117,6 +138,8 @@ int RawDecoder::develop(bool halfSize, bool autoBright) {
 
     int ret = raw_->unpack();
     if (ret != LIBRAW_SUCCESS) return ret;
+    const DngOpcodes opcodes = readOpcodes(*raw_);
+    applyLensShading(opcodes);
     ret = raw_->dcraw_process();
     if (ret != LIBRAW_SUCCESS) return ret;
     image_ = raw_->dcraw_make_mem_image(&ret);
@@ -128,7 +151,40 @@ int RawDecoder::develop(bool halfSize, bool autoBright) {
         releaseImage();
         return LIBRAW_FILE_UNSUPPORTED;
     }
+    applyWarps(opcodes, reinterpret_cast<uint16_t*>(image_->data), image_->width, image_->height, image_->colors);
     return LIBRAW_SUCCESS;
+}
+
+void RawDecoder::applyLensShading(const DngOpcodes& opcodes) {
+    libraw_rawdata_t& rd = raw_->imgdata.rawdata;
+    const libraw_colordata_t& color = raw_->imgdata.color;
+    // Phones' DNGs are Bayer data; linear DNGs with gain maps are rare and left as they are.
+    if (rd.raw_image == nullptr || raw_->imgdata.idata.filters == 0 ||
+        (opcodes.gainMaps.empty() && opcodes.rgbGainMaps.empty() && opcodes.vignettes.empty())) {
+        return;
+    }
+    const libraw_image_sizes_t& sizes = raw_->imgdata.sizes;
+    CfaImage image;
+    image.data = rd.raw_image;
+    image.pitch = sizes.raw_pitch / sizeof(uint16_t);
+    image.top = sizes.top_margin;
+    image.left = sizes.left_margin;
+    image.width = sizes.width;
+    image.height = sizes.height;
+    LibRaw* raw = raw_.get();
+    image.color = [raw](int row, int col) { return raw->COLOR(row, col); };
+    image.black = [raw, &color](int row, int col) {
+        // Black is the sum of a global level, a per-color level and a repeating pattern.
+        float black = static_cast<float>(color.black);
+        const int c = raw->COLOR(row, col);
+        if (c >= 0 && c < 4) black += static_cast<float>(color.cblack[c]);
+        const unsigned rows = color.cblack[4], cols = color.cblack[5];
+        if (rows > 0 && cols > 0 && 6 + rows * cols <= LIBRAW_CBLACK_SIZE) {
+            black += static_cast<float>(color.cblack[6 + (row % rows) * cols + col % cols]);
+        }
+        return black;
+    };
+    applyCfaCorrections(opcodes, image);
 }
 
 int RawDecoder::developedWidth() const { return image_ != nullptr ? image_->width : 0; }

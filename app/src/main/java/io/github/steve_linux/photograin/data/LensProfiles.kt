@@ -21,6 +21,8 @@ internal object LensProfiles {
         val info = raw ?: if (RawImage.isRaw(resolver.getType(uri), ImageLoader.queryName(context, uri))) {
             runCatching { RawImage.probe(context, uri) }.getOrNull()
         } else null
+        // The DNG already straightens itself when it is developed; a profile would do it twice.
+        if (info?.correctsLens == true) return null
         fun tag(name: String, fallback: String?) =
             exif?.getAttribute(name)?.takeIf { it.isNotBlank() } ?: fallback.orEmpty()
         fun number(name: String, fallback: Double?) =

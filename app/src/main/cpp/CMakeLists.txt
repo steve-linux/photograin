@@ -24,7 +24,7 @@ target_compile_definitions(raw PRIVATE LIBRAW_NODLL)
 target_compile_options(raw PRIVATE -w -O2 -fexceptions)
 
 # Portable core: plain C++ with no Android or NDK dependency, so it can be reused elsewhere.
-add_library(raw_core STATIC raw_decoder.cpp)
+add_library(raw_core STATIC raw_decoder.cpp dng_opcodes.cpp dng_writer.cpp)
 target_link_libraries(raw_core PUBLIC raw)
 target_compile_options(raw_core PRIVATE -Wall -O2 -fexceptions)
 

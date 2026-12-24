@@ -73,6 +73,9 @@ Editor fotografico non distruttivo per Android, libero (GPL-3.0-or-later) e pens
 - **File RAW** (DNG, CR2, CR3, NEF, ARW, RAF, ORF, RW2 e altri) sviluppati con LibRaw:
   anteprima rapida a metà risoluzione, esportazione a piena risoluzione con demosaicizzazione AHD;
   i dati restano a 16 bit per canale fino alla GPU, così ombre e luci si recuperano senza scalini.
+  Dei DNG dei telefoni si applicano le correzioni che contengono (mappe di guadagno per angoli scuri e
+  dominanti di colore, vignettatura radiale, distorsione e aberrazione cromatica), scritte dalla
+  specifica DNG pubblica senza l'SDK Adobe.
 - **Ingrandimento** 2× o 4× all'esportazione, con interpolazione bicubica oppure con l'IA
   ([Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) eseguito da ncnn, sulla GPU con Vulkan
   quando c'è): il modello è incluso nell'app, nessuna connessione. Provenienza in [docs/MODELS.md](docs/MODELS.md).
@@ -197,7 +200,7 @@ app/src/main/java/io/github/steve_linux/photograin/
 ├── data/      decodifica (anche per regioni e RAW), salvataggio ricette, esportazione
 └── ui/        Jetpack Compose: home, editor, pannelli strumenti, overlay di ritaglio
 app/src/main/cpp/
-├── LibRaw/          sottomodulo git, versione 0.22.2
+├── LibRaw/          sottomodulo git, versione 0.22.3
 ├── libjxl/          sottomodulo git, JPEG XL 0.12.0
 ├── libavif/, aom/   sottomoduli git, AVIF 1.4.2 con l'encoder AV1 libaom 3.15.2
 ├── raw_decoder.*    C++ portabile, senza dipendenze Android
