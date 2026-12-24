@@ -8,7 +8,15 @@ import kotlin.math.min
  * A 3D color lookup table in the Adobe/Resolve .cube format, normalized to the 0..1 domain.
  * [data] holds size³ RGB triples with red varying fastest, then green, then blue.
  */
-class CubeLut(val title: String?, val size: Int, val data: FloatArray) {
+class CubeLut(
+    val title: String?,
+    val size: Int,
+    val data: FloatArray,
+    /** The color matrices of the DNG camera profile this table was baked from, if any. */
+    val camera: DcpCamera? = null,
+) {
+    fun withCamera(camera: DcpCamera?) = CubeLut(title, size, data, camera)
+
     init {
         require(size in 2..MAX_SIZE) { "LUT size $size out of range" }
         require(data.size == size * size * size * 3) { "LUT has ${data.size / 3} entries, expected ${size * size * size}" }

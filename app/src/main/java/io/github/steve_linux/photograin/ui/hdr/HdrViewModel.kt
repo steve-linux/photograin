@@ -23,6 +23,7 @@ import io.github.steve_linux.photograin.model.HdrProblem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -31,7 +32,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-enum class HdrError { UNREADABLE, OUT_OF_MEMORY, FAILED, SAVE_FAILED }
+enum class HdrError { UNREADABLE, OUT_OF_MEMORY, FAILED, SAVE_FAILED, DNG_FAILED }
 
 data class HdrUiState(
     val uris: List<Uri> = emptyList(),
@@ -42,23 +43,30 @@ data class HdrUiState(
     val reduced: Boolean = false,
     val align: Boolean = true,
     val deghost: Boolean = true,
+    /** Every bracket is RAW, so the merge can also be saved as an HDR DNG. */
+    val allRaw: Boolean = false,
+    val saveDng: Boolean = false,
     val stage: HdrMerger.Stage? = null,
     val progress: Float = 0f,
     val error: HdrError? = null,
     /** Set when the settings say to ask where to save: the file name to suggest. */
     val askDestination: String? = null,
+    /** The same for the HDR DNG, once the JPEG is saved. */
+    val askDngDestination: String? = null,
     /** Pixels the frames were moved by to line them up, once merged. */
     val shift: Int = 0,
     /** The saved merge, to open in the editor. */
     val saved: Uri? = null,
 ) {
     val running: Boolean get() = stage != null
-    val canMerge: Boolean get() = uris.isNotEmpty() && !probing && problem == null && !running && askDestination == null
+    val canMerge: Boolean get() = uris.isNotEmpty() && !probing && problem == null && !running && askDestination == null &&
+            askDngDestination == null
 }
 
 /**
  * Merges bracketed exposures into one photo, saves it as a high-quality JPEG next to the other
- * exports (with the metadata of the middle exposure) and hands it to the editor.
+ * exports (with the metadata of the middle exposure) and hands it to the editor. RAW brackets
+ * can also be saved as a floating point DNG that keeps their whole range.
  */
 class HdrViewModel(app: Application) : AndroidViewModel(app) {
     private val settings = SettingsStore.get(app)
@@ -67,6 +75,8 @@ class HdrViewModel(app: Application) : AndroidViewModel(app) {
     private var job: Job? = null
     /** A merge waiting for the user to pick where to save it. */
     private var pending: HdrOutput? = null
+    /** A saved JPEG whose HDR DNG waits for the user to pick where to save it. */
+    private var pendingDng: Pair<HdrOutput, Uri>? = null
 
     private val _state = MutableStateFlow(HdrUiState())
     val state: StateFlow<HdrUiState> = _state.asStateFlow()
@@ -93,6 +103,7 @@ class HdrViewModel(app: Application) : AndroidViewModel(app) {
                 it.copy(
                     probing = false,
                     problem = problem,
+                    allRaw = probed.allRaw,
                     megapixels = if (problem == null) HdrPlan.megapixels(probed.frames, scale) else 0f,
                     reduced = scale < 1f,
                 )
@@ -102,6 +113,7 @@ class HdrViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setAlign(on: Boolean) = _state.update { it.copy(align = on) }
     fun setDeghost(on: Boolean) = _state.update { it.copy(deghost = on) }
+    fun setSaveDng(on: Boolean) = _state.update { it.copy(saveDng = on) }
 
     fun merge() {
         val current = input ?: return
@@ -153,7 +165,7 @@ class HdrViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.Default) { save(output, target) }
     }
 
-    private fun save(output: HdrOutput, target: Uri) {
+    private suspend fun save(output: HdrOutput, target: Uri) {
         val app = getApplication<Application>()
         _state.update { it.copy(stage = HdrMerger.Stage.FUSE, progress = 1f) }
         try {
@@ -170,13 +182,62 @@ class HdrViewModel(app: Application) : AndroidViewModel(app) {
             ExportWriter.write(app, output.bitmap, output.reference, target, options)
             ExportDestination.finish(app, target)
             prefs.addRecent(target)
-            _state.update { it.copy(stage = null, saved = target, shift = output.alignment.largestShift) }
         } catch (e: Exception) {
             Log.w(TAG, "Cannot save the HDR merge", e)
             ExportDestination.discard(app, target)
             _state.update { it.copy(stage = null, error = HdrError.SAVE_FAILED) }
+            return
         } finally {
             output.bitmap.recycle()
+        }
+        val s = _state.value
+        if (!(s.saveDng && input?.allRaw == true)) {
+            _state.update { it.copy(stage = null, saved = target, shift = output.alignment.largestShift) }
+            return
+        }
+        val name = HdrPlan.dngName(ImageLoader.queryName(app, target) ?: "photo_HDR.jpg")
+        val dng = ExportDestination.create(app, settings.value, name, DNG_MIME)
+        if (dng == null) {
+            pendingDng = output to target
+            _state.update { it.copy(stage = null, askDngDestination = name) }
+        } else {
+            saveDng(output, target, dng)
+        }
+    }
+
+    /** The user picked where to save the HDR DNG, or skipped it ([target] null). */
+    fun saveDngTo(target: Uri?) {
+        val (output, jpeg) = pendingDng ?: return
+        pendingDng = null
+        _state.update { it.copy(askDngDestination = null) }
+        if (target == null) {
+            _state.update { it.copy(saved = jpeg, shift = output.alignment.largestShift) }
+            return
+        }
+        job = viewModelScope.launch(Dispatchers.Default) { saveDng(output, jpeg, target) }
+    }
+
+    private suspend fun saveDng(output: HdrOutput, jpeg: Uri, target: Uri) {
+        val app = getApplication<Application>()
+        val current = input ?: return
+        _state.update { it.copy(stage = HdrMerger.Stage.DNG, progress = 0f) }
+        try {
+            val active = currentCoroutineContext()
+            HdrMerger.mergeDng(app, current, output, _state.value.deghost, target) { fraction ->
+                _state.update { it.copy(progress = fraction) }
+                active.isActive
+            }
+            ExportDestination.finish(app, target)
+            _state.update { it.copy(stage = null, saved = jpeg, shift = output.alignment.largestShift) }
+        } catch (e: CancellationException) {
+            ExportDestination.discard(app, target)
+            _state.update { it.copy(stage = null) }
+            throw e
+        } catch (e: Throwable) {
+            // The JPEG is saved already: say the DNG is missing rather than open the editor.
+            Log.w(TAG, "Cannot save the HDR DNG", e)
+            ExportDestination.discard(app, target)
+            _state.update { it.copy(stage = null, error = HdrError.DNG_FAILED) }
         }
     }
 
@@ -189,6 +250,7 @@ class HdrViewModel(app: Application) : AndroidViewModel(app) {
         job?.cancel()
         pending?.bitmap?.recycle()
         pending = null
+        pendingDng = null
         input = null
         _state.value = HdrUiState()
     }
@@ -199,5 +261,6 @@ class HdrViewModel(app: Application) : AndroidViewModel(app) {
 
     private companion object {
         const val TAG = "HdrViewModel"
+        const val DNG_MIME = "image/x-adobe-dng"
     }
 }

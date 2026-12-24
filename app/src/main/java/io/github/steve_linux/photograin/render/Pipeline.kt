@@ -362,7 +362,9 @@ internal class Pipeline {
 
         val wb = ShaderParams.whiteBalanceGains(adjustments)
         p.vec3("uWb", wb[0], wb[1], wb[2])
-        val rawWb = rawColor?.takeIf { working == it.developedIn }?.correction(adjustments.rawWhiteBalance)
+        // An imported DNG camera profile brings its own color matrices for the sensor.
+        val dcp = profileLut?.camera?.takeIf { adjustments.profile.isActive && adjustments.profile.lutId != null }
+        val rawWb = rawColor?.takeIf { working == it.developedIn }?.correction(adjustments.rawWhiteBalance, dcp)
         p.int("uRawWbOn", if (rawWb != null) 1 else 0)
         if (rawWb != null) p.mat3("uRawWb", Mat3.toGl(rawWb))
         val calibration = adjustments.calibration
@@ -577,6 +579,7 @@ internal class Pipeline {
             program.vec3("uLensAxes", lens.axisX.toFloat(), lens.axisY.toFloat(), lens.scale.toFloat())
             program.vec4("uLensDist", lens.profile.distortion.take(4).map(Double::toFloat).toFloatArray())
             program.float("uLensDist4", lens.profile.distortion[4].toFloat())
+            program.vec2("uLensFish", lens.profile.projection.ordinal.toFloat(), lens.profile.focal.toFloat())
         }
     }
 

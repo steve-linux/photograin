@@ -23,9 +23,21 @@ target_include_directories(raw PUBLIC ${LIBRAW_DIR})
 target_compile_definitions(raw PRIVATE LIBRAW_NODLL)
 target_compile_options(raw PRIVATE -w -O2 -fexceptions)
 
+# librtprocess (GPL-3.0-or-later; RawTherapee's demosaicing and highlight reconstruction),
+# pinned as a git submodule. Only the parts Photograin calls; no OpenMP, Photograin threads strips itself.
+set(RTPROCESS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/librtprocess/src)
+add_library(rtprocess STATIC
+    ${RTPROCESS_DIR}/demosaic/rcd.cc
+    ${RTPROCESS_DIR}/demosaic/amaze.cc
+    ${RTPROCESS_DIR}/demosaic/border.cc
+    ${RTPROCESS_DIR}/postprocess/hilite_recon.cc)
+target_include_directories(rtprocess PUBLIC ${RTPROCESS_DIR}/include)
+target_compile_definitions(rtprocess PUBLIC LIBRTPROCESS_STATIC)
+target_compile_options(rtprocess PRIVATE -w -O3)
+
 # Portable core: plain C++ with no Android or NDK dependency, so it can be reused elsewhere.
-add_library(raw_core STATIC raw_decoder.cpp)
-target_link_libraries(raw_core PUBLIC raw)
+add_library(raw_core STATIC raw_decoder.cpp raw_develop.cpp dng_opcodes.cpp dng_writer.cpp)
+target_link_libraries(raw_core PUBLIC raw rtprocess)
 target_compile_options(raw_core PRIVATE -Wall -O2 -fexceptions)
 
 if(ANDROID)
@@ -36,7 +48,7 @@ if(ANDROID)
 endif()
 
 # HDR merge of bracketed exposures and focus stacking: own code only, so they build in seconds.
-add_library(hdr_core STATIC hdr_merge.cpp focus_stack.cpp)
+add_library(hdr_core STATIC hdr_merge.cpp focus_stack.cpp hdr_radiance.cpp dng_writer.cpp)
 target_compile_options(hdr_core PRIVATE -Wall -O3 -fexceptions)
 
 if(ANDROID)
@@ -47,7 +59,7 @@ if(ANDROID)
 endif()
 
 # Panorama stitching: own code only, like the HDR merge.
-add_library(pano_core STATIC pano_stitch.cpp)
+add_library(pano_core STATIC pano_stitch.cpp lens_undistort.cpp pano_dng.cpp dng_writer.cpp)
 target_compile_options(pano_core PRIVATE -Wall -O3 -fexceptions)
 
 if(ANDROID)

@@ -24,6 +24,13 @@ class DcpProfileTest {
     private fun floats(tag: Int, v: FloatArray) =
         Tag(tag, 11, v.size, ByteBuffer.allocate(4 * v.size).order(ByteOrder.LITTLE_ENDIAN).apply { v.forEach { putFloat(it) } }.array())
 
+    private fun srationals(tag: Int, v: DoubleArray) = Tag(
+        tag, 10, v.size,
+        ByteBuffer.allocate(8 * v.size).order(ByteOrder.LITTLE_ENDIAN).apply {
+            v.forEach { putInt(Math.round(it * 10000).toInt()); putInt(10000) }
+        }.array(),
+    )
+
     /** A little-endian DCP file with [tags], values after the IFD. */
     private fun dcp(tags: List<Tag>): ByteArray {
         val sorted = tags.sortedBy { it.tag }
@@ -119,5 +126,27 @@ class DcpProfileTest {
     fun otherFilesAreRefused() {
         assertFalse(DcpProfile.isDcp("TITLE \"x\"\nLUT_3D_SIZE 2\n".toByteArray()))
         assertFalse(DcpProfile.isDcp(byteArrayOf(0x49, 0x49, 0x2A, 0, 8, 0, 0, 0)))
+    }
+
+    @Test
+    fun readsTheColorMatricesOfBothLights() {
+        val cm1 = doubleArrayOf(0.9, -0.3, -0.1, -0.4, 1.3, 0.1, -0.1, 0.2, 0.6)
+        val cm2 = doubleArrayOf(0.7, -0.2, -0.05, -0.45, 1.25, 0.2, -0.08, 0.15, 0.7)
+        val fm = doubleArrayOf(0.6, 0.25, 0.1, 0.25, 0.8, -0.05, 0.03, -0.1, 0.9)
+        val bytes = dcp(listOf(
+            ascii(50708, "Nikon D750"),
+            srationals(50721, cm1), srationals(50722, cm2),
+            shorts(50778, 17), shorts(50779, 21),
+            srationals(50964, fm), srationals(50965, fm),
+        ))
+        val profile = DcpProfile.parse(bytes)
+        val camera = profile.camera!!
+        assertFalse(profile.isEmpty)
+        assertEquals(cm1[4], camera.colorMatrix1[4], 1e-4)
+        assertEquals(cm2[8], camera.colorMatrix2!![8], 1e-4)
+        assertEquals(fm[0], camera.forwardMatrix1!![0], 1e-4)
+        assertEquals(17, camera.illuminant1)
+        assertEquals(21, camera.illuminant2)
+        assertTrue(camera.matches("Nikon D750"))
     }
 }

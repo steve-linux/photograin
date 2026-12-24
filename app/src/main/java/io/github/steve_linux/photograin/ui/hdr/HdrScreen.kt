@@ -58,6 +58,12 @@ fun HdrScreen(viewModel: HdrViewModel, onClose: () -> Unit, onMerged: (Uri) -> U
     LaunchedEffect(state.askDestination) {
         state.askDestination?.let { saveAs.launch(it) }
     }
+    val saveDngAs = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/x-adobe-dng")) { uri ->
+        viewModel.saveDngTo(uri)
+    }
+    LaunchedEffect(state.askDngDestination) {
+        state.askDngDestination?.let { saveDngAs.launch(it) }
+    }
     LaunchedEffect(state.saved) {
         state.saved?.let(onMerged)
     }
@@ -115,6 +121,15 @@ fun HdrScreen(viewModel: HdrViewModel, onClose: () -> Unit, onMerged: (Uri) -> U
                     enabled = !state.running,
                     onChange = viewModel::setDeghost,
                 )
+                if (state.allRaw) {
+                    OptionRow(
+                        title = stringResource(R.string.hdr_dng),
+                        body = stringResource(R.string.hdr_dng_body),
+                        checked = state.saveDng,
+                        enabled = !state.running,
+                        onChange = viewModel::setSaveDng,
+                    )
+                }
 
                 val message: String? = when {
                     state.problem == HdrProblem.TOO_FEW -> stringResource(R.string.hdr_too_few, HdrPlan.MIN_FRAMES)
@@ -124,6 +139,7 @@ fun HdrScreen(viewModel: HdrViewModel, onClose: () -> Unit, onMerged: (Uri) -> U
                     state.error == HdrError.OUT_OF_MEMORY -> stringResource(R.string.hdr_out_of_memory)
                     state.error == HdrError.FAILED -> stringResource(R.string.hdr_failed)
                     state.error == HdrError.SAVE_FAILED -> stringResource(R.string.msg_export_failed)
+                    state.error == HdrError.DNG_FAILED -> stringResource(R.string.hdr_dng_failed)
                     else -> null
                 }
                 if (message != null) {
@@ -143,6 +159,7 @@ fun HdrScreen(viewModel: HdrViewModel, onClose: () -> Unit, onMerged: (Uri) -> U
                     val stage = when (state.stage) {
                         HdrMerger.Stage.DECODE -> R.string.hdr_stage_decode
                         HdrMerger.Stage.ALIGN -> R.string.hdr_stage_align
+                        HdrMerger.Stage.DNG -> R.string.hdr_stage_dng
                         else -> R.string.hdr_stage_fuse
                     }
                     LinearProgressIndicator(

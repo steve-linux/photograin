@@ -36,6 +36,7 @@ data class RawWhiteBalance(
  *
  * @param rgbCam linear sRGB from white-balanced camera RGB (row-major 3x3).
  * @param presets the camera's own multipliers per preset, where the file records them.
+ * @param camera "Make Model" as LibRaw names the camera, to match DNG camera profiles against.
  */
 class RawColor(
     val asShot: DoubleArray,
@@ -43,7 +44,10 @@ class RawColor(
     val rgbCam: DoubleArray,
     val presets: Map<WbPreset, DoubleArray>,
     val developedIn: ColorProfile = ColorProfile.DISPLAY_P3,
+    val camera: String = "",
 ) {
+    fun withCamera(name: String) = RawColor(asShot, daylight, rgbCam, presets, developedIn, name)
+
     /** Linear [developedIn] from white-balanced camera RGB. */
     private val outFromCam = Mat3.multiply(ColorProfile.SRGB.conversionTo(developedIn), rgbCam)
     private val camFromOut = Mat3.inverse(outFromCam)
@@ -93,12 +97,25 @@ class RawColor(
      * Linear [developedIn] to linear [developedIn] matrix that turns the photo developed with
      * [asShot] into one developed with [wb]'s multipliers; null when that changes nothing.
      */
-    fun correction(wb: RawWhiteBalance): DoubleArray? {
-        if (wb.isAsShot) return null
+    fun correction(wb: RawWhiteBalance): DoubleArray? = correction(wb, null)
+
+    /**
+     * As above, also replacing LibRaw's standard color matrix with [profile]'s, blended for the
+     * light [wb] makes neutral when the profile has two calibrations. A profile made for another
+     * camera is left out (its matrices would mean nothing for this sensor).
+     */
+    fun correction(wb: RawWhiteBalance, profile: DcpCamera?): DoubleArray? {
         val target = multipliers(wb)
         val ratio = DoubleArray(3) { target[it] / asShot[it] }
-        if (ratio.all { abs(it - 1) < 1e-4 }) return null
-        return Mat3.multiply(Mat3.multiply(outFromCam, diagonal(ratio)), camFromOut)
+        val dcp = profile?.takeIf { it.matches(camera) }
+        if (dcp == null) {
+            if (wb.isAsShot || ratio.all { abs(it - 1) < 1e-4 }) return null
+            return Mat3.multiply(Mat3.multiply(outFromCam, diagonal(ratio)), camFromOut)
+        }
+        val profiled = runCatching {
+            Mat3.multiply(ColorProfile.SRGB.conversionTo(developedIn), dcp.srgbFromCamera(DoubleArray(3) { 1 / target[it] }))
+        }.getOrNull()?.takeIf { m -> m.all { it.isFinite() } } ?: return correction(wb, null)
+        return Mat3.multiply(Mat3.multiply(profiled, diagonal(ratio)), camFromOut)
     }
 
     /**

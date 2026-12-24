@@ -8,6 +8,7 @@ import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
@@ -56,9 +57,27 @@ class PanoAlignment(
     /** Shots that overlapped nothing and were left out, by index. */
     val leftOut: List<Int> get() = used.indices.filter { !used[it] }
 
+    /**
+     * [packed] with the exposure gains carried over to shots developed without a tone curve: the
+     * gains were measured on gamma-encoded pixels, about the 2.2th root of linear light.
+     */
+    fun linearPacked(): DoubleArray {
+        val v = packed.copyOf()
+        for (i in used.indices) {
+            for (c in 0 until 3) {
+                val at = HEADER + PER_CAMERA * i + GAIN + c
+                v[at] = v[at].pow(GAMMA)
+            }
+        }
+        return v
+    }
+
     companion object {
         private const val HEADER = 5
         private const val PER_CAMERA = 13
+        /** Where a camera's three gains start: after used and the 3 x 3 rotation. */
+        private const val GAIN = 10
+        private const val GAMMA = 2.2
 
         fun fromNative(v: DoubleArray): PanoAlignment {
             require(v.size >= HEADER) { "Malformed alignment" }
@@ -214,4 +233,7 @@ object PanoramaPlan {
         }
         return "$base.jpg"
     }
+
+    /** The linear DNG saved beside the panorama named [jpegName]. */
+    fun dngName(jpegName: String): String = jpegName.substringBeforeLast('.') + ".dng"
 }

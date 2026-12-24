@@ -23,6 +23,12 @@ enum class FileNaming { ORIGINAL, DATE }
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
+/**
+ * How RAW files are demosaiced, in the order the native code numbers them (raw_develop.h).
+ * RCD and AMaZE come from librtprocess, RawTherapee's algorithms; AHD is LibRaw's.
+ */
+enum class RawDemosaic { AHD, RCD, AMAZE }
+
 data class AppSettings(
     val saveLocation: SaveLocation = SaveLocation.PICTURES,
     val folder: Uri? = null,
@@ -34,6 +40,10 @@ data class AppSettings(
     val subjectQuality: MaskQuality = MaskQuality.HIGH,
     /** The model of the object selection with a tap (see ObjectSelector). */
     val selectionQuality: MaskQuality = MaskQuality.HIGH,
+    /** Demosaicing of RAW files at full resolution (the quick preview at half size skips it). */
+    val rawDemosaic: RawDemosaic = RawDemosaic.RCD,
+    /** Rebuild clipped RAW highlights from the surrounding colors instead of blending them to white. */
+    val rawHighlights: Boolean = true,
 )
 
 /** App-wide settings in SharedPreferences, shared by every screen through [state]. */
@@ -72,6 +82,8 @@ class SettingsStore private constructor(context: Context) {
             theme = enumOf(prefs.getString(KEY_THEME, null), d.theme),
             subjectQuality = enumOf(prefs.getString(KEY_SUBJECT_QUALITY, null), d.subjectQuality),
             selectionQuality = enumOf(prefs.getString(KEY_SELECTION_QUALITY, null), d.selectionQuality),
+            rawDemosaic = enumOf(prefs.getString(KEY_RAW_DEMOSAIC, null), d.rawDemosaic),
+            rawHighlights = prefs.getBoolean(KEY_RAW_HIGHLIGHTS, d.rawHighlights),
         )
     }
 
@@ -92,6 +104,8 @@ class SettingsStore private constructor(context: Context) {
             .putString(KEY_THEME, s.theme.name)
             .putString(KEY_SUBJECT_QUALITY, s.subjectQuality.name)
             .putString(KEY_SELECTION_QUALITY, s.selectionQuality.name)
+            .putString(KEY_RAW_DEMOSAIC, s.rawDemosaic.name)
+            .putBoolean(KEY_RAW_HIGHLIGHTS, s.rawHighlights)
             .apply()
     }
 
@@ -110,6 +124,8 @@ class SettingsStore private constructor(context: Context) {
         private const val KEY_EXPORT_JSON = "export_options"
         private const val KEY_SUBJECT_QUALITY = "subject_quality"
         private const val KEY_SELECTION_QUALITY = "selection_quality"
+        private const val KEY_RAW_DEMOSAIC = "raw_demosaic"
+        private const val KEY_RAW_HIGHLIGHTS = "raw_highlights"
 
         @Volatile private var instance: SettingsStore? = null
 

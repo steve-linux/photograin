@@ -63,12 +63,13 @@ Java_io_github_steve_1linux_photograin_data_RawImage_nativeProbe(
     const std::string values[] = {
         std::to_string(info.width), std::to_string(info.height), std::to_string(info.flip),
         info.make, info.model, info.lens, std::to_string(info.focal), std::to_string(info.aperture),
+        info.correctsLens ? "1" : "0",
     };
     auto cls = env->FindClass("java/lang/String");
     if (cls == nullptr) return nullptr;
-    auto result = env->NewObjectArray(8, cls, nullptr);
+    auto result = env->NewObjectArray(9, cls, nullptr);
     if (result == nullptr) return nullptr;
-    for (int i = 0; i < 8; ++i) {
+    for (int i = 0; i < 9; ++i) {
         auto value = env->NewStringUTF(values[i].c_str());
         if (value == nullptr) return nullptr;
         env->SetObjectArrayElement(result, i, value);
@@ -79,13 +80,19 @@ Java_io_github_steve_1linux_photograin_data_RawImage_nativeProbe(
 
 JNIEXPORT jlong JNICALL
 Java_io_github_steve_1linux_photograin_data_RawImage_nativeDevelop(
-        JNIEnv* env, jobject, jstring path, jboolean halfSize, jboolean autoBright) {
+        JNIEnv* env, jobject, jstring path, jboolean halfSize, jboolean autoBright, jint demosaic,
+        jboolean reconstructHighlights, jboolean linear) {
     auto* decoder = new RawDecoder();
     if (!open(env, decoder, path)) {
         delete decoder;
         return 0;
     }
-    int ret = decoder->develop(halfSize == JNI_TRUE, autoBright == JNI_TRUE);
+    photograin::DevelopOptions options;
+    options.demosaic = demosaic == 0 ? photograin::Demosaic::AHD
+                     : demosaic == 2 ? photograin::Demosaic::AMAZE : photograin::Demosaic::RCD;
+    options.reconstructHighlights = reconstructHighlights == JNI_TRUE;
+    options.linear = linear == JNI_TRUE;
+    int ret = decoder->develop(halfSize == JNI_TRUE, autoBright == JNI_TRUE, options);
     if (ret != 0) {
         delete decoder;
         throwIo(env, RawDecoder::errorMessage(ret));

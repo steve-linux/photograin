@@ -20,6 +20,8 @@ object RawImage {
         val make: String, val model: String, val lens: String, val focal: Double, val aperture: Double,
         /** White balance data, or null for sensors that are not plain RGB. */
         val color: RawColor? = null,
+        /** A DNG that corrects its own lens distortion (as phones' do), so no Lensfun profile applies. */
+        val correctsLens: Boolean = false,
     )
 
     private val EXTENSIONS = setOf(
@@ -48,7 +50,8 @@ object RawImage {
         val v = nativeProbe(path, color) ?: throw IOException("Cannot read $uri")
         Info(
             v[0].toInt(), v[1].toInt(), flipToExif(v[2].toInt()), v[3], v[4], v[5],
-            v[6].toDoubleOrNull() ?: 0.0, v[7].toDoubleOrNull() ?: 0.0, RawColor.unpack(color),
+            v[6].toDoubleOrNull() ?: 0.0, v[7].toDoubleOrNull() ?: 0.0, RawColor.unpack(color)?.withCamera("${v[3]} ${v[4]}"),
+            correctsLens = v.getOrNull(8) == "1",
         )
     }
 
@@ -56,9 +59,14 @@ object RawImage {
      * Develops the whole file into a half-float bitmap, so pushing exposure or shadows does not
      * band like 8-bit data would. [halfSize] halves each side and is several times faster.
      * [autoBright] off keeps the exposure the camera recorded, so bracketed shots stay apart.
+     * [linear] skips the tone curve and the gamma, keeping values proportional to the light (for HDR DNGs).
      */
-    fun develop(context: Context, uri: Uri, halfSize: Boolean, autoBright: Boolean = true): Bitmap = withPath(context, uri) { path ->
-        val handle = nativeDevelop(path, halfSize, autoBright)
+    fun develop(
+        context: Context, uri: Uri, halfSize: Boolean, autoBright: Boolean = true, linear: Boolean = false,
+    ): Bitmap = withPath(context, uri) { path ->
+        // Demosaicing and highlight reconstruction as chosen in Settings.
+        val settings = SettingsStore.get(context).value
+        val handle = nativeDevelop(path, halfSize, autoBright, settings.rawDemosaic.ordinal, settings.rawHighlights, linear)
         try {
             val bitmap = Bitmap.createBitmap(nativeWidth(handle), nativeHeight(handle), Bitmap.Config.RGBA_F16)
             nativeCopyTo(handle, bitmap)
@@ -122,7 +130,10 @@ object RawImage {
         runCatching { OsConstants.S_ISREG(Os.fstat(pfd.fileDescriptor).st_mode) }.getOrDefault(false)
 
     @JvmStatic private external fun nativeProbe(path: String, color: FloatArray): Array<String>?
-    @JvmStatic private external fun nativeDevelop(path: String, halfSize: Boolean, autoBright: Boolean): Long
+    @JvmStatic private external fun nativeDevelop(
+        path: String, halfSize: Boolean, autoBright: Boolean, demosaic: Int, reconstructHighlights: Boolean,
+        linear: Boolean,
+    ): Long
     @JvmStatic private external fun nativeWidth(handle: Long): Int
     @JvmStatic private external fun nativeHeight(handle: Long): Int
     @JvmStatic private external fun nativeCopyTo(handle: Long, bitmap: Bitmap)

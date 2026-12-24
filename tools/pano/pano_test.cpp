@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Host test of the portable panorama stitcher (app/src/main/cpp/pano_stitch.cpp): synthetic shots
 // of a textured world taken by turning a camera, checked against the world they came from.
-//   g++ -O2 -std=c++17 -pthread -I../../app/src/main/cpp pano_test.cpp ../../app/src/main/cpp/pano_stitch.cpp -o pano_test && ./pano_test
+//   g++ -O2 -std=c++17 -pthread -I../../app/src/main/cpp pano_test.cpp ../../app/src/main/cpp/pano_stitch.cpp
+//       ../../app/src/main/cpp/pano_dng.cpp ../../app/src/main/cpp/dng_writer.cpp -o pano_test && ./pano_test
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <vector>
 
+#include "pano_dng.h"
 #include "pano_stitch.h"
 
 using namespace photograin;
@@ -183,6 +185,28 @@ std::vector<uint8_t> blendAll(const std::vector<Shot>& shots, const PanoAlignmen
     return out;
 }
 
+/** The panorama as a 16-bit DNG: the pixels the file ends with, RGB. */
+std::vector<uint16_t> blendDng(const std::vector<Shot>& shots, const PanoAlignment& a, const PanoLayout& layout) {
+    PanoBlender blender(a, layout);
+    for (size_t i = 0; i < shots.size(); ++i) blender.add(static_cast<int>(i), shots[i].source(), nullptr);
+    const char* path = "/tmp/photograin_pano_test.dng";
+    FILE* f = std::fopen(path, "wb");
+    const bool ok = writePanoramaDng(f, blender, "Test", "Camera", nullptr);
+    std::fclose(f);
+    if (!ok) return {};
+    f = std::fopen(path, "rb");
+    std::fseek(f, 0, SEEK_END);
+    const long size = std::ftell(f);
+    std::vector<uint16_t> pixels(static_cast<size_t>(layout.width) * layout.height * 3);
+    const long bytes = static_cast<long>(pixels.size() * 2);
+    if (size <= bytes || std::fseek(f, size - bytes, SEEK_SET) != 0 ||
+        std::fread(pixels.data(), 2, pixels.size(), f) != pixels.size()) {
+        pixels.clear();
+    }
+    std::fclose(f);
+    return pixels;
+}
+
 void writePpm(const char* path, const std::vector<uint8_t>& rgba, int w, int h) {
     if (!std::getenv("PANO_DUMP")) return;
     FILE* f = std::fopen(path, "wb");
@@ -231,6 +255,14 @@ int main() {
     double err = stitchError(world, row, a, sph, out, &samples);
     std::printf("     spherical mean error %.4f\n", err);
     check(err < 0.035, "the spherical panorama matches the world");
+
+    std::vector<uint16_t> dng = blendDng(row, a, sph);
+    check(!dng.empty(), "writes the panorama as a 16-bit DNG");
+    int worst = 0;
+    for (size_t i = 0, p = 0; i < dng.size() && p < out.size(); i += 3, p += 4)
+        for (int c = 0; c < 3; ++c) worst = std::max(worst, std::abs(dng[i + c] / 257 - out[p + c]));
+    std::printf("     DNG against the 8-bit panorama: worst %d levels\n", worst);
+    check(worst <= 1, "the DNG holds the same panorama at 16 bits");
 
     PanoLayout full;
     layoutPanorama(a, FW, FH, PanoProjection::SPHERICAL, false, &full);

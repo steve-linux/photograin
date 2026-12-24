@@ -3,10 +3,14 @@
 // The alignment travels as doubles and the layout as ints, in the order PanoramaPlan reads them.
 #include <android/bitmap.h>
 #include <jni.h>
+#include <unistd.h>
 
+#include <cstdio>
 #include <string>
 #include <vector>
 
+#include "lens_undistort.h"
+#include "pano_dng.h"
 #include "pano_stitch.h"
 
 using photograin::PanoAlignment;
@@ -223,9 +227,89 @@ Java_io_github_steve_1linux_photograin_data_PanoramaStitcher_nativeBlenderFinish
     return done ? JNI_TRUE : JNI_FALSE;
 }
 
+/**
+ * Finishes the panorama of linear shots straight into a 16-bit linear DNG on file descriptor
+ * [fd], which stays the caller's to close. False if cancelled or a write failed.
+ */
+JNIEXPORT jboolean JNICALL
+Java_io_github_steve_1linux_photograin_data_PanoramaStitcher_nativeBlenderFinishDng(
+        JNIEnv* env, jobject, jlong handle, jint fd, jstring make, jstring model, jobject listener) {
+    auto* blender = reinterpret_cast<PanoBlender*>(handle);
+    if (blender == nullptr) return JNI_FALSE;
+    const int own = dup(fd);
+    std::FILE* file = own >= 0 ? fdopen(own, "wb") : nullptr;
+    if (file == nullptr) {
+        if (own >= 0) close(own);
+        throwIo(env, "Cannot write the DNG");
+        return JNI_FALSE;
+    }
+    auto text = [env](jstring s) {
+        std::string out;
+        if (s == nullptr) return out;
+        const char* chars = env->GetStringUTFChars(s, nullptr);
+        if (chars != nullptr) {
+            out = chars;
+            env->ReleaseStringUTFChars(s, chars);
+        }
+        return out;
+    };
+    const std::string makeText = text(make), modelText = text(model);
+    bool done;
+    try {
+        done = photograin::writePanoramaDng(file, *blender, makeText.c_str(), modelText.c_str(),
+                                            progressOf(env, listener));
+    } catch (const std::bad_alloc&) {
+        std::fclose(file);
+        jclass cls = env->FindClass("java/lang/OutOfMemoryError");
+        if (cls != nullptr) env->ThrowNew(cls, "Not enough memory for the panorama");
+        return JNI_FALSE;
+    }
+    if (std::fclose(file) != 0) done = false;
+    return done ? JNI_TRUE : JNI_FALSE;
+}
+
 JNIEXPORT void JNICALL
 Java_io_github_steve_1linux_photograin_data_PanoramaStitcher_nativeBlenderRelease(JNIEnv*, jobject, jlong handle) {
     delete reinterpret_cast<PanoBlender*>(handle);
+}
+
+/**
+ * Corrects one shot's lens before stitching. [params]: axisX, axisY, scale, five distortion
+ * terms, projection, focal, red (3), blue (3), vignetting (3), vignetting scale; see LensUndistort.
+ */
+JNIEXPORT jboolean JNICALL
+Java_io_github_steve_1linux_photograin_data_PanoramaStitcher_nativeUndistort(
+        JNIEnv* env, jobject, jobject bitmap, jdoubleArray params) {
+    if (params == nullptr || env->GetArrayLength(params) < 20) {
+        throwIo(env, "Bad lens parameters");
+        return JNI_FALSE;
+    }
+    double v[20];
+    env->GetDoubleArrayRegion(params, 0, 20, v);
+    photograin::LensUndistort lens;
+    lens.axisX = v[0];
+    lens.axisY = v[1];
+    lens.scale = v[2];
+    for (int i = 0; i < 5; ++i) lens.distortion[i] = v[3 + i];
+    lens.projection = static_cast<int>(v[8]);
+    lens.focal = v[9];
+    for (int i = 0; i < 3; ++i) {
+        lens.red[i] = v[10 + i];
+        lens.blue[i] = v[13 + i];
+        lens.vignette[i] = v[16 + i];
+    }
+    lens.vignetteScale = v[19];
+    lens.linear = env->GetArrayLength(params) > 20 && [&] {
+        double flag = 0;
+        env->GetDoubleArrayRegion(params, 20, 1, &flag);
+        return flag != 0;
+    }();
+    PanoSource source;
+    if (!lock(env, bitmap, &source)) return JNI_FALSE;
+    // lock() hands out the bitmap's own, writable pixels; PanoSource only keeps them const for stitching.
+    const bool ok = photograin::undistort(lens, const_cast<void*>(source.pixels), source.width, source.height, source.stride, source.half);
+    AndroidBitmap_unlockPixels(env, bitmap);
+    return ok ? JNI_TRUE : JNI_FALSE;
 }
 
 }  // extern "C"

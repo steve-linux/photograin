@@ -3,9 +3,12 @@ package io.github.steve_linux.photograin.model
 
 import io.github.steve_linux.photograin.math.Vec2
 import kotlin.math.abs
+import kotlin.math.atan
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sin
+import kotlin.math.tan
 
 /** Lensfun coefficients evaluated at the photo's focal length and aperture. */
 data class LensCorrection(
@@ -16,8 +19,48 @@ data class LensCorrection(
     val red: List<Double>,
     val blue: List<Double>,
     val vignette: List<Double>,
+    /** How the lens projects the scene: fisheyes get straightened to a rectilinear picture. */
+    val projection: LensProjection = LensProjection.RECTILINEAR,
+    /** Focal length in the profile's units (half the calibration frame's shorter side); fisheyes only. */
+    val focal: Double = 0.0,
 ) {
     fun mapping(width: Int, height: Int) = LensMapping(this, width, height)
+
+    /**
+     * The radius on the lens's own ideal image for corrected (rectilinear) radius [r], in the
+     * profile's units: [r] itself for a rectilinear lens, the fisheye's projection otherwise.
+     * Distortion is then measured on that radius, as Lensfun does.
+     */
+    internal fun projected(r: Double): Double {
+        if (projection == LensProjection.RECTILINEAR || focal <= 0) return r
+        val theta = atan(r / focal)
+        return when (projection) {
+            LensProjection.RECTILINEAR -> r
+            LensProjection.EQUIDISTANT -> focal * theta
+            LensProjection.EQUISOLID -> 2 * focal * sin(theta / 2)
+            LensProjection.STEREOGRAPHIC -> 2 * focal * tan(theta / 2)
+            LensProjection.ORTHOGRAPHIC -> focal * sin(theta)
+            LensProjection.THOBY -> 1.47 * focal * sin(0.713 * theta)
+        }
+    }
+}
+
+/**
+ * Lens projections Lensfun describes, numbered as the shaders read them (uLensFish.x).
+ * Fisheyes are mapped to rectilinear, so straight lines come out straight.
+ */
+enum class LensProjection(val lensfunType: String) {
+    RECTILINEAR("rectilinear"),
+    EQUIDISTANT("fisheye"),
+    EQUISOLID("equisolid"),
+    STEREOGRAPHIC("stereographic"),
+    ORTHOGRAPHIC("orthographic"),
+    THOBY("fisheye_thoby");
+
+    companion object {
+        fun fromLensfun(type: String?): LensProjection? =
+            if (type.isNullOrEmpty()) RECTILINEAR else entries.firstOrNull { it.lensfunType == type }
+    }
 }
 
 /** No correction at all: the base for manual distortion and vignetting when the lens has no profile. */
@@ -62,12 +105,21 @@ class LensMapping internal constructor(val profile: LensCorrection, width: Int, 
     val axisX = 2 * width / diagonal * profile.calibrationScale
     val axisY = 2 * height / diagonal * profile.calibrationScale
     private val channels = listOf(listOf(1.0), profile.red, profile.blue)
+    // Before scale: fitScale() reads it.
+    private val fisheye = profile.projection != LensProjection.RECTILINEAR && profile.focal > 0
     val scale: Double = fitScale()
+
+    /** Source radius over corrected radius: the distortion, and for a fisheye its projection too. */
+    private fun factor(r: Double): Double {
+        if (!fisheye) return radial(profile.distortion, r)
+        val p = profile.projected(r)
+        return (if (r > 1e-9) p / r else 1.0) * radial(profile.distortion, p)
+    }
 
     fun toOriginal(point: Vec2): Vec2 {
         val x = (point.x - 0.5) * scale
         val y = (point.y - 0.5) * scale
-        val factor = radial(profile.distortion, hypot(x * axisX, y * axisY))
+        val factor = factor(hypot(x * axisX, y * axisY))
         return Vec2(0.5 + x * factor, 0.5 + y * factor)
     }
 
@@ -77,10 +129,11 @@ class LensMapping internal constructor(val profile: LensCorrection, width: Int, 
         val distorted = hypot(x * axisX, y * axisY)
         if (distorted == 0.0) return point
         var lo = 0.0
-        var hi = profile.calibrationScale
-        repeat(24) {
+        // Straightening a fisheye spreads the picture far beyond the frame it came from.
+        var hi = profile.calibrationScale * (if (fisheye) 16 else 1)
+        repeat(if (fisheye) 40 else 24) {
             val r = (lo + hi) / 2
-            if (r * radial(profile.distortion, r) < distorted) lo = r else hi = r
+            if (r * factor(r) < distorted) lo = r else hi = r
         }
         val factor = (lo + hi) / (2 * distorted * scale)
         return Vec2(0.5 + x * factor, 0.5 + y * factor)
@@ -118,7 +171,7 @@ class LensMapping internal constructor(val profile: LensCorrection, width: Int, 
         val nearY = 0.0.coerceIn(y0, y1)
         val minR = hypot(nearX * axisX, nearY * axisY)
         val maxR = hypot(max(abs(x0), abs(x1)) * axisX, max(abs(y0), abs(y1)) * axisY)
-        val d = polynomialBounds(profile.distortion, minR, maxR)
+        val d = factorBounds(minR, maxR)
         val minDistorted = minR * d.first.coerceAtLeast(0.0)
         val maxDistorted = maxR * d.second.coerceAtLeast(0.0)
         val ca = channels.map { polynomialBounds(it, minDistorted, maxDistorted) }
@@ -128,6 +181,22 @@ class LensMapping internal constructor(val profile: LensCorrection, width: Int, 
             0.5 + minOf(x0 * low, x0 * high), 0.5 + minOf(y0 * low, y0 * high),
             0.5 + maxOf(x1 * low, x1 * high), 0.5 + maxOf(y1 * low, y1 * high),
         )
+    }
+
+    /** Bounds of [factor] over radii [near]..[far]. */
+    private fun factorBounds(near: Double, far: Double): Pair<Double, Double> {
+        if (!fisheye) return polynomialBounds(profile.distortion, near, far)
+        // No closed form through the projection: sample densely, with a little slack.
+        var lo = Double.POSITIVE_INFINITY
+        var hi = Double.NEGATIVE_INFINITY
+        val steps = 32
+        for (i in 0..steps) {
+            val f = factor(near + (far - near) * i / steps)
+            lo = min(lo, f)
+            hi = max(hi, f)
+        }
+        val slack = (hi - lo) * 0.02 + 1e-6
+        return (lo - slack) to (hi + slack)
     }
 
     private fun fitScale(): Double {
@@ -143,7 +212,22 @@ class LensMapping internal constructor(val profile: LensCorrection, width: Int, 
             }
             return true
         }
-        if (fits(1.0)) return 1.0
+        if (fits(1.0)) {
+            if (!fisheye) return 1.0
+            // Straightened at the center's scale, a fisheye fills the frame with only its middle:
+            // widen until the corners reach the edge of what it saw.
+            var lo = 1.0
+            var hi = 2.0
+            while (fits(hi) && hi < 64) {
+                lo = hi
+                hi *= 2
+            }
+            repeat(18) {
+                val mid = (lo + hi) / 2
+                if (fits(mid)) lo = mid else hi = mid
+            }
+            return lo
+        }
         var lo = 0.0
         var hi = 1.0
         repeat(18) {

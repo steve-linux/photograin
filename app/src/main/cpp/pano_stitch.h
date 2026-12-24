@@ -109,6 +109,13 @@ public:
      */
     bool finish(uint8_t* out, int stride, const PanoProgress& progress);
 
+    /**
+     * Instead of [finish], for full precision without a second copy: [collapse] blends the
+     * finished panorama, then [row] reads any row of it as width x 3 floats (RGB, unclamped).
+     */
+    bool collapse(const PanoProgress& progress);
+    void row(int y, float* rgb) const;
+
 private:
     struct Impl;
     std::unique_ptr<Impl> impl_;

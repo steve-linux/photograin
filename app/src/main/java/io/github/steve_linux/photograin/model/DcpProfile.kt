@@ -16,10 +16,11 @@ import kotlin.math.pow
  * place of 42, holding a hue/saturation/value map and a look table (both in linear ProPhoto
  * RGB) and a tone curve.
  *
- * The color matrices are not used: Photograin's RAW development already maps the camera's
- * colors with the standard matrix for each camera (the same one these profiles start from).
- * What a profile adds on top, its hue twists, saturation, look and tone, is baked into a 3D
- * table like the other imported profiles, see [toCube].
+ * Its color and forward matrices ([camera]) replace the standard matrix LibRaw develops the
+ * camera's colors with, blended between the two calibration lights by each photo's white
+ * balance (see [DcpCamera] and RawColor.correction). What a profile adds on top, its hue
+ * twists, saturation, look and tone, is baked into a 3D table like the other imported
+ * profiles, see [toCube].
  */
 class DcpProfile(
     val name: String?,
@@ -28,6 +29,8 @@ class DcpProfile(
     val lookTable: HsvMap?,
     /** (x, y) pairs from 0 to 1, or null. */
     val toneCurve: FloatArray?,
+    /** The sensor's color matrices, or null when the profile has none. */
+    val camera: DcpCamera? = null,
 ) {
     /**
      * A table of hue shifts (degrees), saturation and value scales over [hues] x [sats] x [vals]
@@ -83,7 +86,7 @@ class DcpProfile(
     }
 
     /** True when there is nothing to bake: the profile would leave every color as it is. */
-    val isEmpty: Boolean get() = hueSatMap == null && lookTable == null && toneCurve == null
+    val isEmpty: Boolean get() = hueSatMap == null && lookTable == null && toneCurve == null && camera == null
 
     /**
      * The profile as .cube text: a [size]³ table from sRGB-encoded colors to their rendering,
@@ -183,6 +186,10 @@ class DcpProfile(
 
     companion object {
         private const val TAG_UNIQUE_CAMERA_MODEL = 50708
+        private const val TAG_COLOR_MATRIX_1 = 50721
+        private const val TAG_COLOR_MATRIX_2 = 50722
+        private const val TAG_FORWARD_MATRIX_1 = 50964
+        private const val TAG_FORWARD_MATRIX_2 = 50965
         private const val TAG_ILLUMINANT_1 = 50778
         private const val TAG_ILLUMINANT_2 = 50779
         private const val TAG_PROFILE_NAME = 50936
@@ -240,6 +247,17 @@ class DcpProfile(
             fun floats(tag: Int): FloatArray? = entries[tag]?.takeIf { it.type == 11 }?.let { e ->
                 FloatArray(e.count) { k -> buf.getFloat(e.offset + 4 * k) }
             }
+            fun matrix(tag: Int): DoubleArray? = entries[tag]?.takeIf { (it.type == 10 || it.type == 5) && it.count == 9 }?.let { e ->
+                DoubleArray(9) { k ->
+                    val num = buf.getInt(e.offset + 8 * k)
+                    val den = buf.getInt(e.offset + 8 * k + 4)
+                    if (e.type == 5) {
+                        val n = num.toLong() and 0xFFFFFFFFL
+                        val dd = den.toLong() and 0xFFFFFFFFL
+                        if (dd == 0L) Double.NaN else n.toDouble() / dd
+                    } else if (den == 0) Double.NaN else num.toDouble() / den
+                }
+            }?.takeIf { m -> m.all { it.isFinite() } }
             fun map(dimsTag: Int, data: FloatArray?, encodingTag: Int): HsvMap? {
                 val dims = ints(dimsTag) ?: return null
                 if (data == null || dims.size < 3) return null
@@ -261,6 +279,20 @@ class DcpProfile(
                 hueSatMap = map(TAG_HUE_SAT_DIMS, hueSatData, TAG_HUE_SAT_ENCODING),
                 lookTable = map(TAG_LOOK_DIMS, floats(TAG_LOOK_DATA), TAG_LOOK_ENCODING),
                 toneCurve = floats(TAG_TONE_CURVE)?.takeIf { it.size >= 4 && it.size % 2 == 0 },
+                camera = matrix(TAG_COLOR_MATRIX_1)?.let { cm1 ->
+                    val cm2 = matrix(TAG_COLOR_MATRIX_2)
+                    runCatching {
+                        DcpCamera(
+                            cameraModel = text(TAG_UNIQUE_CAMERA_MODEL),
+                            colorMatrix1 = cm1,
+                            colorMatrix2 = cm2,
+                            forwardMatrix1 = matrix(TAG_FORWARD_MATRIX_1),
+                            forwardMatrix2 = matrix(TAG_FORWARD_MATRIX_2).takeIf { cm2 != null },
+                            illuminant1 = light1,
+                            illuminant2 = if (cm2 != null) light2 else 0,
+                        )
+                    }.getOrNull()
+                },
             )
         }
 

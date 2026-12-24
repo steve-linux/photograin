@@ -76,6 +76,12 @@ class PanoramaPlanTest {
         assertEquals(listOf(2), a.leftOut)
         assertTrue(a.stitchable)
         assertArrayEquals(packed, a.packed, 0.0)
+        // Gains measured on gamma-encoded pixels become gains on linear light; the rest stays.
+        val brighter = PanoAlignment.fromNative(packed.copyOf().also { it[5 + 10] = 2.0 })
+        val linear = brighter.linearPacked()
+        assertEquals(Math.pow(2.0, 2.2), linear[5 + 10], 1e-9)
+        assertEquals(1.0, linear[5 + 11], 0.0)
+        assertEquals(0.75, linear[0], 0.0)
         val alone = PanoAlignment.fromNative(doubleArrayOf(0.75, 0.0, 0.0, 0.0, 2.0) + camera(false) + camera(true))
         assertFalse(alone.stitchable)
     }
@@ -123,6 +129,7 @@ class PanoramaPlanTest {
     fun namesThePanorama() {
         assertEquals("IMG_1234_Pano.jpg", PanoramaPlan.fileName("IMG_1234.JPG", dated = false))
         assertEquals("photo_Pano.jpg", PanoramaPlan.fileName(null, dated = false))
+        assertEquals("IMG_1234_Pano.dng", PanoramaPlan.dngName("IMG_1234_Pano.jpg"))
         val date = GregorianCalendar(2026, 11, 8, 14, 5, 9).time
         assertEquals("Photograin_Pano_20261208_140509.jpg", PanoramaPlan.fileName("x.jpg", dated = true, now = date))
     }

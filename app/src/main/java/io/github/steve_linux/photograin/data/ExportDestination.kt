@@ -51,16 +51,23 @@ object ExportDestination {
      * [SaveLocation.ASK], the folder is gone, or the system refused the file type.
      * Call [finish] once the file is written, or [discard] if writing failed.
      */
-    fun create(context: Context, settings: AppSettings, name: String, format: ExportFormat): Uri? = when (settings.saveLocation) {
-        SaveLocation.PICTURES -> if (Build.VERSION.SDK_INT >= 29) inPictures(context, name, format) else null
-        SaveLocation.FOLDER -> settings.folder?.let { createInTree(context, it, name, format) }
+    fun create(context: Context, settings: AppSettings, name: String, format: ExportFormat): Uri? =
+        create(context, settings, name, format.mimeType)
+
+    /** As above, for a file type that is not an export format, such as a DNG. */
+    fun create(context: Context, settings: AppSettings, name: String, mimeType: String): Uri? = when (settings.saveLocation) {
+        SaveLocation.PICTURES -> if (Build.VERSION.SDK_INT >= 29) inPictures(context, name, mimeType) else null
+        SaveLocation.FOLDER -> settings.folder?.let { createInTree(context, it, name, mimeType) }
         SaveLocation.ASK -> null
     }
 
     /** A new document in a folder picked with ACTION_OPEN_DOCUMENT_TREE; the provider renames it if taken. */
-    fun createInTree(context: Context, tree: Uri, name: String, format: ExportFormat): Uri? = runCatching {
+    fun createInTree(context: Context, tree: Uri, name: String, format: ExportFormat): Uri? =
+        createInTree(context, tree, name, format.mimeType)
+
+    private fun createInTree(context: Context, tree: Uri, name: String, mimeType: String): Uri? = runCatching {
         val dir = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
-        DocumentsContract.createDocument(context.contentResolver, dir, format.mimeType, name)
+        DocumentsContract.createDocument(context.contentResolver, dir, mimeType, name)
     }.onFailure { Log.w(TAG, "Cannot create $name in $tree", it) }.getOrNull()
 
     /** Makes a photo saved to Pictures/Photograin visible to galleries. */
@@ -91,7 +98,7 @@ object ExportDestination {
      * phones; such files go to Download/Photograin, the one shared folder that takes any type.
      */
     @RequiresApi(29)
-    private fun inPictures(context: Context, name: String, format: ExportFormat): Uri? {
+    private fun inPictures(context: Context, name: String, mimeType: String): Uri? {
         val targets = listOf(
             MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY) to "Pictures/$FOLDER_NAME",
             MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY) to "Download/$FOLDER_NAME",
@@ -99,7 +106,7 @@ object ExportDestination {
         for ((table, path) in targets) {
             val values = ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, name)
-                put(MediaStore.MediaColumns.MIME_TYPE, format.mimeType)
+                put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
                 put(MediaStore.MediaColumns.RELATIVE_PATH, path)
                 put(MediaStore.MediaColumns.IS_PENDING, 1)
             }

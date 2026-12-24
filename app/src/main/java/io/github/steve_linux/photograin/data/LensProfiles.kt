@@ -5,9 +5,11 @@ import android.content.Context
 import android.net.Uri
 import androidx.exifinterface.media.ExifInterface
 import io.github.steve_linux.photograin.model.LensCorrection
+import io.github.steve_linux.photograin.model.LensProjection
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.hypot
+import kotlin.math.ln
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -21,6 +23,8 @@ internal object LensProfiles {
         val info = raw ?: if (RawImage.isRaw(resolver.getType(uri), ImageLoader.queryName(context, uri))) {
             runCatching { RawImage.probe(context, uri) }.getOrNull()
         } else null
+        // The DNG already straightens itself when it is developed; a profile would do it twice.
+        if (info?.correctsLens == true) return null
         fun tag(name: String, fallback: String?) =
             exif?.getAttribute(name)?.takeIf { it.isNotBlank() } ?: fallback.orEmpty()
         fun number(name: String, fallback: Double?) =
@@ -45,13 +49,20 @@ internal object LensProfiles {
     }
 }
 
+/** Half the diagonal of a full-frame (36 x 24 mm) sensor, in mm. */
+private const val FULL_FRAME_HALF_DIAGONAL = 21.6333
+
 @Serializable
 internal class LensDatabase(private val cameras: List<Camera>, private val lenses: List<Lens>) {
     @Serializable
     class Camera(val make: String, val model: String, val mount: String, val crop: Double)
 
     @Serializable
-    class Lens(val names: List<String>, val mounts: List<String>, val crop: Double, val aspect: Double, val rows: List<Row>)
+    class Lens(
+        val names: List<String>, val mounts: List<String>, val crop: Double, val aspect: Double, val rows: List<Row>,
+        /** Lensfun's lens type when it is not rectilinear: a fisheye projection. */
+        val type: String? = null,
+    )
 
     @Serializable
     data class Row(val kind: String, val focal: Double, val aperture: Double, val distance: Double, val coeff: List<Double>)
@@ -65,7 +76,15 @@ internal class LensDatabase(private val cameras: List<Camera>, private val lense
         val lensName = key(lens)
         val candidates = lenses.filter { camera.mount in it.mounts }
         val match = if (lensName.isNotEmpty()) {
-            candidates.filter { item -> item.names.any { key(it) == lensName } }.singleOrNull()
+            // Lensfun renames lenses now and then ("... OSS" became "... OSS I/II"): when no name is
+            // equal, accept one that starts with the camera's name for it. Among several
+            // calibrations of one lens, take the one made on the nearest sensor size.
+            val exact = candidates.filter { item -> item.names.any { key(it) == lensName } }
+            val named = exact.ifEmpty {
+                candidates.filter { item -> item.names.any { key(it).startsWith(lensName) } }
+                    .takeIf { found -> found.map { it.names.first() }.distinct().size == 1 }.orEmpty()
+            }
+            named.minByOrNull { abs(ln(it.crop / camera.crop)) }
         } else {
             // Dedicated fixed-lens mounts have one camera family and one profile.
             candidates.singleOrNull()?.takeIf { cameras.count { it.mount == camera.mount } == 1 }
@@ -85,13 +104,19 @@ internal class LensDatabase(private val cameras: List<Camera>, private val lense
             }
             atFocal(atEachFocal, focal)
         } else null
-        if (distortion == null && tca == null && vignette == null) return null
+        val projection = LensProjection.fromLensfun(match.type) ?: return null
+        if (distortion == null && tca == null && vignette == null && projection == LensProjection.RECTILINEAR) return null
+        // Lensfun measures in units of half the calibration frame's shorter side; a full frame's
+        // half diagonal is 21.633 mm.
+        val focalUnits = focal * match.crop * hypot(match.aspect, 1.0) / FULL_FRAME_HALF_DIAGONAL
         return LensCorrection(
             match.names.first(), calibrationScale, match.crop / camera.crop,
             distortion ?: listOf(1.0, 0.0, 0.0, 0.0, 0.0),
             tca?.take(3) ?: listOf(1.0, 0.0, 0.0),
             tca?.drop(3) ?: listOf(1.0, 0.0, 0.0),
             vignette ?: listOf(0.0, 0.0, 0.0),
+            projection = projection,
+            focal = if (projection == LensProjection.RECTILINEAR) 0.0 else focalUnits,
         )
     }
 
