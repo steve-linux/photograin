@@ -38,6 +38,10 @@ data class HdrAlignment(
     /** The largest move, in pixels of the merged frames. */
     val largestShift: Int get() = dx.indices.maxOfOrNull { max(abs(dx[it]), abs(dy[it])) } ?: 0
 
+    /** Back to the native form [fromNative] reads, to merge the same frames again. */
+    fun toNative(): IntArray =
+        (listOf(reference, x, y, width, height) + dx.indices.flatMap { listOf(dx[it], dy[it]) }).toIntArray()
+
     companion object {
         /** Reads [reference, x, y, width, height, dx0, dy0, dx1, dy1, ...]. */
         fun fromNative(v: IntArray): HdrAlignment {
@@ -116,4 +120,7 @@ object HdrPlan {
         }
         return "$base.jpg"
     }
+
+    /** The HDR DNG saved beside the merge named [jpegName]. */
+    fun dngName(jpegName: String): String = jpegName.substringBeforeLast('.') + ".dng"
 }

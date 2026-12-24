@@ -57,4 +57,7 @@ ridurla, la schermata lo dice.
 - I RAW vengono corretti con il profilo Lensfun dell'obiettivo (distorsione, aberrazione cromatica e
   vignettatura) prima dell'allineamento; i DNG dei telefoni si correggono da soli e i JPEG escono già
   corretti dalla fotocamera. I fisheye non vengono raddrizzati per il panorama.
-- Il risultato è un JPEG a 8 bit, non un DNG panoramico.
+- Il risultato è un JPEG a 8 bit; se tutti gli scatti sono RAW, «Salva anche un DNG» unisce gli
+  scatti una seconda volta senza curva tonale (guadagni di esposizione riportati in luce lineare)
+  e scrive accanto al JPEG un DNG lineare a 16 bit in Display P3, da sviluppare come un solo RAW.
+  Richiede circa il doppio del tempo; i JPEG non possono dare un DNG.

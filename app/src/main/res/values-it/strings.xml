@@ -774,6 +774,10 @@
     <string name="hdr_stage_decode">Lettura delle foto…</string>
     <string name="hdr_stage_align">Allineamento…</string>
     <string name="hdr_stage_fuse">Unione…</string>
+    <string name="hdr_stage_dng">Salvataggio del DNG HDR…</string>
+    <string name="hdr_dng">Salva anche un DNG HDR</string>
+    <string name="hdr_dng_body">Un file RAW in virgola mobile accanto al JPEG che conserva tutti gli stop degli scatti, da sviluppare di nuovo qui o in altri programmi RAW. Pesante: circa 6 byte per pixel.</string>
+    <string name="hdr_dng_failed">Il JPEG è salvato, ma non è stato possibile scrivere il DNG HDR</string>
     <string name="hdr_too_few">Scegli almeno %1$d scatti della stessa scena.</string>
     <string name="hdr_too_many">Scegli al massimo %1$d scatti.</string>
     <string name="hdr_different_shapes">Queste foto hanno forme diverse (verticale e orizzontale, o ritagliate): scegli scatti fatti uno dopo l\'altro.</string>
@@ -807,6 +811,10 @@
     <string name="pano_left_out">%1$d scatti non si sovrappongono agli altri e restano fuori.</string>
     <string name="pano_stage_align">Cerco dove si sovrappongono gli scatti…</string>
     <string name="pano_stage_blend">Unione…</string>
+    <string name="pano_stage_dng">Unione del DNG…</string>
+    <string name="pano_dng">Salva anche un DNG</string>
+    <string name="pano_dng_body">Gli scatti vengono uniti una seconda volta senza curva tonale in un file RAW lineare a 16 bit accanto al JPEG, da sviluppare come una sola foto RAW. Richiede circa il doppio del tempo.</string>
+    <string name="pano_dng_failed">Il JPEG è salvato, ma non è stato possibile scrivere il DNG</string>
     <string name="pano_too_few">Scegli almeno %1$d scatti sovrapposti.</string>
     <string name="pano_too_many">Scegli al massimo %1$d scatti.</string>
     <string name="pano_different_shapes">Queste foto hanno forme diverse (verticali e orizzontali, o ritagliate): scegli scatti fatti uno dopo l\'altro con la stessa fotocamera.</string>

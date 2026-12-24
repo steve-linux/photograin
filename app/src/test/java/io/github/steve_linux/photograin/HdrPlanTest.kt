@@ -64,6 +64,8 @@ class HdrPlanTest {
         assertEquals(listOf(-4, 0, 6), a.dy)
         assertTrue(a.shifted)
         assertEquals(7, a.largestShift)
+        val packed = intArrayOf(1, 5, 4, 628, 470, 7, -4, 0, 0, -5, 6)
+        assertEquals(packed.toList(), HdrAlignment.fromNative(packed).toNative().toList())
         val still = HdrAlignment.fromNative(intArrayOf(0, 0, 0, 100, 80, 0, 0, 0, 0))
         assertFalse(still.shifted)
         assertEquals(0, still.largestShift)
@@ -80,5 +82,6 @@ class HdrPlanTest {
         assertEquals("photo_HDR.jpg", HdrPlan.fileName(null, dated = false))
         val date = GregorianCalendar(2026, 10, 25, 21, 30, 5).time
         assertEquals("Photograin_HDR_20261125_213005.jpg", HdrPlan.fileName("IMG_1.jpg", dated = true, now = date))
+        assertEquals("IMG_1_HDR.dng", HdrPlan.dngName("IMG_1_HDR.jpg"))
     }
 }

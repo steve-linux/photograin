@@ -31,7 +31,10 @@ class HdrInput(
     val frames: List<HdrFrame>,
     /** Every frame is decoded into this space; RAW frames come in Display P3. */
     val profile: ColorProfile,
-)
+) {
+    /** Only RAW brackets hold the scene's light linearly enough for an HDR DNG. */
+    val allRaw: Boolean get() = frames.all { it.raw }
+}
 
 class HdrOutput(
     val bitmap: Bitmap,
@@ -53,7 +56,7 @@ object HdrMerger {
 
     val available: Boolean get() = loaded
 
-    enum class Stage { DECODE, ALIGN, FUSE }
+    enum class Stage { DECODE, ALIGN, FUSE, DNG }
 
     /** Reads sizes, orientation and kinds without decoding pixels. */
     fun probe(context: Context, uris: List<Uri>): HdrInput {
@@ -145,10 +148,52 @@ object HdrMerger {
     }
 
     /**
+     * Merges RAW [input] once more into a floating point DNG at [target], keeping every stop the
+     * brackets caught instead of a finished picture: the frames are developed again without a tone
+     * curve, the same size as [output] was and lined up the same way. [onProgress] works as in
+     * [merge]; cancelling throws [CancellationException].
+     */
+    fun mergeDng(
+        context: Context,
+        input: HdrInput,
+        output: HdrOutput,
+        deghost: Boolean,
+        target: Uri,
+        onProgress: (Float) -> Boolean,
+    ) {
+        if (!loaded) throw IOException("HDR merge is not available on this device")
+        require(input.allRaw) { "An HDR DNG needs RAW brackets" }
+        val width = max(1, (input.frames[0].width * output.scale).roundToInt())
+        val height = max(1, (input.frames[0].height * output.scale).roundToInt())
+        val bitmaps = ArrayList<Bitmap>(input.uris.size)
+        try {
+            for ((i, uri) in input.uris.withIndex()) {
+                if (!onProgress(0.5f * i / input.uris.size)) throw CancellationException()
+                bitmaps += decode(context, uri, input.frames[i], input.profile, width, height, linear = true)
+            }
+            val info = RawImage.probe(context, output.reference)
+            val done = context.contentResolver.openFileDescriptor(target, "w")?.use { pfd ->
+                nativeMergeDng(bitmaps.toTypedArray(), output.alignment.toNative(), deghost, pfd.fd, info.make, info.model) {
+                    onProgress(0.5f + 0.5f * it)
+                }
+            } ?: throw IOException("Cannot write $target")
+            if (!done) {
+                if (!onProgress(1f)) throw CancellationException()
+                throw IOException("Cannot write the HDR DNG")
+            }
+        } finally {
+            bitmaps.forEach { it.recycle() }
+        }
+    }
+
+    /**
      * One frame, upright, exactly [width] x [height]: RAW as half floats, everything else at 8 bits.
      * The panorama stitcher decodes its shots the same way.
      */
-    internal fun decode(context: Context, uri: Uri, frame: HdrFrame, profile: ColorProfile, width: Int, height: Int): Bitmap {
+    internal fun decode(
+        context: Context, uri: Uri, frame: HdrFrame, profile: ColorProfile, width: Int, height: Int,
+        linear: Boolean = false,
+    ): Bitmap {
         val mime = context.contentResolver.getType(uri)
         val name = ImageLoader.queryName(context, uri)
         val longEdge = max(width, height)
@@ -160,7 +205,7 @@ object HdrMerger {
                 // Half size skips demosaicing: plenty when the merge is that small anyway.
                 val half = max(frame.width, frame.height) >= 2 * longEdge
                 // The camera's exposure is kept: auto brightness would undo the bracketing.
-                decoded = RawImage.develop(context, uri, halfSize = half, autoBright = false)
+                decoded = RawImage.develop(context, uri, halfSize = half, autoBright = false, linear = linear)
                 base = BaseOrientation.fromExif(info.exifOrientation)
             }
             ImageCodecs.isJxl(mime, name) -> {
@@ -199,5 +244,9 @@ object HdrMerger {
     @JvmStatic private external fun nativeAlign(frames: Array<Bitmap>, align: Boolean, progress: HdrProgress): IntArray?
     @JvmStatic private external fun nativeFuse(
         frames: Array<Bitmap>, alignment: IntArray, deghost: Boolean, output: Bitmap, progress: HdrProgress,
+    ): Boolean
+    @JvmStatic private external fun nativeMergeDng(
+        frames: Array<Bitmap>, alignment: IntArray, deghost: Boolean, fd: Int, make: String, model: String,
+        progress: HdrProgress,
     ): Boolean
 }

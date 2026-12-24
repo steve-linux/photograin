@@ -35,7 +35,10 @@ class PanoInput(
     val profile: ColorProfile,
     /** Each RAW shot's lens profile, applied before aligning: stitching assumes straight lines stay straight. */
     val lenses: List<LensCorrection?> = emptyList(),
-)
+) {
+    /** Only RAW shots can be stitched again into a linear DNG. */
+    val allRaw: Boolean get() = frames.all { it.raw }
+}
 
 /** The shots at alignment size, aligned: enough for quick previews of every projection. */
 class PanoAligned(
@@ -66,7 +69,7 @@ object PanoramaStitcher {
 
     val available: Boolean get() = loaded
 
-    enum class Stage { DECODE, ALIGN, BLEND }
+    enum class Stage { DECODE, ALIGN, BLEND, DNG }
 
     /** Reads sizes, orientation, kinds and focal lengths without decoding pixels. */
     fun probe(context: Context, uris: List<Uri>): PanoInput {
@@ -171,6 +174,54 @@ object PanoramaStitcher {
         return PanoOutput(bitmap, input.profile, reference, scale)
     }
 
+    /**
+     * Stitches RAW shots once more, the same way as [stitch] but developed without a tone curve,
+     * into a 16-bit linear DNG at [target] that can be developed like a single RAW file.
+     * [onProgress] gets 0..1 and returns false to cancel, which throws [CancellationException].
+     */
+    fun stitchDng(
+        context: Context,
+        aligned: PanoAligned,
+        projection: PanoProjection,
+        crop: Boolean,
+        scale: Float,
+        target: Uri,
+        onProgress: (Float) -> Boolean,
+    ) {
+        val input = aligned.input
+        require(input.allRaw) { "A panorama DNG needs RAW shots" }
+        val w = max(1, (input.frames[0].width * scale).roundToInt())
+        val h = max(1, (input.frames[0].height * scale).roundToInt())
+        val layout = layout(aligned, w, h, projection, crop)?.takeIf { !it.tooWide }
+            ?: throw IOException("Nothing to stitch")
+        val used = aligned.alignment.used.indices.filter { aligned.alignment.used[it] }
+        val handle = nativeBlenderCreate(aligned.alignment.linearPacked(), layout.toNative())
+        if (handle == 0L) throw IOException("Cannot start the panorama")
+        try {
+            val steps = used.size + 1f
+            for ((k, i) in used.withIndex()) {
+                if (!onProgress(k / steps)) throw CancellationException()
+                val bitmap = decodeShot(context, input, i, w, h, linear = true)
+                try {
+                    if (!nativeBlenderAdd(handle, i, bitmap) { f -> onProgress((k + f) / steps) }) throw CancellationException()
+                } finally {
+                    bitmap.recycle()
+                }
+            }
+            val reference = input.uris[aligned.alignment.reference.coerceIn(0, input.uris.size - 1)]
+            val info = RawImage.probe(context, reference)
+            val done = context.contentResolver.openFileDescriptor(target, "w")?.use { pfd ->
+                nativeBlenderFinishDng(handle, pfd.fd, info.make, info.model) { f -> onProgress((used.size + f) / steps) }
+            } ?: throw IOException("Cannot write $target")
+            if (!done) {
+                if (!onProgress(1f)) throw CancellationException()
+                throw IOException("Cannot write the panorama DNG")
+            }
+        } finally {
+            nativeBlenderRelease(handle)
+        }
+    }
+
     private fun blend(
         aligned: PanoAligned,
         layout: PanoLayout,
@@ -213,12 +264,12 @@ object PanoramaStitcher {
     private fun hdrFrame(f: PanoFrame) = HdrFrame(f.width, f.height, f.raw)
 
     /** Decodes shot [i] at [w] x [h], with its lens corrected when it has a profile. */
-    private fun decodeShot(context: Context, input: PanoInput, i: Int, w: Int, h: Int): Bitmap {
-        val bitmap = HdrMerger.decode(context, input.uris[i], hdrFrame(input.frames[i]), input.profile, w, h)
+    private fun decodeShot(context: Context, input: PanoInput, i: Int, w: Int, h: Int, linear: Boolean = false): Bitmap {
+        val bitmap = HdrMerger.decode(context, input.uris[i], hdrFrame(input.frames[i]), input.profile, w, h, linear)
         val lens = input.lenses.getOrNull(i) ?: return bitmap
         // The profile is radial about the center, so the shot's orientation does not matter.
         val mapping = lens.mapping(bitmap.width, bitmap.height)
-        val params = DoubleArray(20)
+        val params = DoubleArray(21)
         params[0] = mapping.axisX
         params[1] = mapping.axisY
         params[2] = mapping.scale
@@ -231,6 +282,7 @@ object PanoramaStitcher {
             params[16 + k] = lens.vignette.getOrElse(k) { 0.0 }
         }
         params[19] = lens.vignetteScale / lens.calibrationScale
+        params[20] = if (linear) 1.0 else 0.0
         if (!nativeUndistort(bitmap, params)) {
             bitmap.recycle()
             throw IOException("Not enough memory to correct the lens")
@@ -245,6 +297,9 @@ object PanoramaStitcher {
     @JvmStatic private external fun nativeBlenderCreate(alignment: DoubleArray, layout: IntArray): Long
     @JvmStatic private external fun nativeBlenderAdd(handle: Long, index: Int, frame: Bitmap, progress: PanoProgress): Boolean
     @JvmStatic private external fun nativeBlenderFinish(handle: Long, output: Bitmap, progress: PanoProgress): Boolean
+    @JvmStatic private external fun nativeBlenderFinishDng(
+        handle: Long, fd: Int, make: String, model: String, progress: PanoProgress,
+    ): Boolean
     @JvmStatic private external fun nativeBlenderRelease(handle: Long)
     @JvmStatic private external fun nativeUndistort(frame: Bitmap, params: DoubleArray): Boolean
 }

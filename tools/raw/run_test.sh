@@ -19,5 +19,6 @@ for src in demosaic/rcd demosaic/amaze demosaic/border postprocess/hilite_recon;
 done | xargs -r -P "$jobs" -n 2 sh -c 'g++ -O3 -w -std=c++17 -DLIBRTPROCESS_STATIC -I'"$rtp"'/include -c "$0" -o "$1"'
 g++ -O2 -Wall -std=c++17 -pthread -DLIBRTPROCESS_STATIC -I"$cpp" -I"$cpp/LibRaw" -I"$rtp/include" tools/raw/raw_test.cpp \
     "$cpp/raw_decoder.cpp" "$cpp/raw_develop.cpp" "$cpp/dng_opcodes.cpp" "$cpp/dng_writer.cpp" "$cpp/lens_undistort.cpp" \
+    "$cpp/hdr_radiance.cpp" "$cpp/hdr_merge.cpp" \
     "$out"/libraw/*.o "$out"/rtprocess/*.o -o "$out/raw_test"
 "$out/raw_test"

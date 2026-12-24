@@ -22,6 +22,11 @@ struct DevelopOptions {
      * instead of blending them toward white.
      */
     bool reconstructHighlights = true;
+    /**
+     * Linear output (no sRGB curve) with every channel clipped at the sensor's white, for a true
+     * HDR merge: clipped values must read as clipped there, and nothing is rebuilt.
+     */
+    bool linear = false;
 };
 
 /**

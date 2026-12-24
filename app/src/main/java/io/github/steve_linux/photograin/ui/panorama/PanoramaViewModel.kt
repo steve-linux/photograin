@@ -27,11 +27,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-enum class PanoError { UNREADABLE, NO_OVERLAP, OUT_OF_MEMORY, FAILED, SAVE_FAILED }
+enum class PanoError { UNREADABLE, NO_OVERLAP, OUT_OF_MEMORY, FAILED, SAVE_FAILED, DNG_FAILED }
 
 data class PanoUiState(
     val uris: List<Uri> = emptyList(),
@@ -45,6 +46,9 @@ data class PanoUiState(
     /** Perspective cannot show views past about 150 degrees. */
     val perspectiveFits: Boolean = true,
     val crop: Boolean = true,
+    /** Every shot is RAW, so the panorama can also be saved as a linear DNG. */
+    val allRaw: Boolean = false,
+    val saveDng: Boolean = false,
     val preview: Bitmap? = null,
     val previewing: Boolean = false,
     /** Full panorama size in megapixels, and whether memory forced it below full size. */
@@ -55,12 +59,15 @@ data class PanoUiState(
     val error: PanoError? = null,
     /** Set when the settings say to ask where to save: the file name to suggest. */
     val askDestination: String? = null,
+    /** The same for the DNG, once the JPEG is saved. */
+    val askDngDestination: String? = null,
     /** The saved panorama, to open in the editor. */
     val saved: Uri? = null,
 ) {
     val running: Boolean get() = stage != null
     val canStitch: Boolean
-        get() = aligned && usedCount >= 2 && !running && askDestination == null && error != PanoError.NO_OVERLAP
+        get() = aligned && usedCount >= 2 && !running && askDestination == null &&
+            askDngDestination == null && error != PanoError.NO_OVERLAP
 }
 
 /**
@@ -75,6 +82,11 @@ class PanoramaViewModel(app: Application) : AndroidViewModel(app) {
     private var job: Job? = null
     private var previewJob: Job? = null
     private var pending: PanoOutput? = null
+    /** A saved JPEG whose DNG waits for the user to pick where to save it. */
+    private var pendingDng: Pair<DngJob, Uri>? = null
+
+    /** What the DNG of a saved panorama needs: the same projection, crop and size as the JPEG. */
+    private class DngJob(val aligned: PanoAligned, val projection: PanoProjection, val crop: Boolean, val scale: Float)
 
     private val _state = MutableStateFlow(PanoUiState())
     val state: StateFlow<PanoUiState> = _state.asStateFlow()
@@ -95,7 +107,7 @@ class PanoramaViewModel(app: Application) : AndroidViewModel(app) {
                 return@launch
             }
             val problem = PanoramaPlan.problem(input.frames)
-            _state.update { it.copy(probing = false, problem = problem) }
+            _state.update { it.copy(probing = false, problem = problem, allRaw = input.allRaw) }
             if (problem != null) return@launch
 
             _state.update { it.copy(stage = PanoramaStitcher.Stage.DECODE, progress = 0f) }
@@ -145,6 +157,8 @@ class PanoramaViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(projection = projection) }
         refresh()
     }
+
+    fun setSaveDng(on: Boolean) = _state.update { it.copy(saveDng = on) }
 
     fun setCrop(on: Boolean) {
         if (on == _state.value.crop || _state.value.running) return
@@ -214,6 +228,8 @@ class PanoramaViewModel(app: Application) : AndroidViewModel(app) {
                 dated = settings.value.naming == FileNaming.DATE,
             )
             val target = ExportDestination.create(app, settings.value, name, ExportFormat.JPEG)
+            val dng = if (s.saveDng && current.input.allRaw) DngJob(current, s.projection, s.crop, output.scale) else null
+            pendingJob = dng
             if (target == null) {
                 pending = output
                 _state.update { it.copy(stage = null, askDestination = name) }
@@ -222,6 +238,9 @@ class PanoramaViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
     }
+
+    /** The DNG to save after the JPEG of the stitch in progress, if asked for. */
+    private var pendingJob: DngJob? = null
 
     /** The user picked where to save, or cancelled ([target] null). */
     fun saveTo(target: Uri?) {
@@ -235,7 +254,7 @@ class PanoramaViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.Default) { save(output, target) }
     }
 
-    private fun save(output: PanoOutput, target: Uri) {
+    private suspend fun save(output: PanoOutput, target: Uri) {
         val app = getApplication<Application>()
         _state.update { it.copy(stage = PanoramaStitcher.Stage.BLEND, progress = 1f) }
         try {
@@ -249,13 +268,62 @@ class PanoramaViewModel(app: Application) : AndroidViewModel(app) {
             ExportWriter.write(app, output.bitmap, output.reference, target, options)
             ExportDestination.finish(app, target)
             prefs.addRecent(target)
-            _state.update { it.copy(stage = null, saved = target) }
         } catch (e: Exception) {
             Log.w(TAG, "Cannot save the panorama", e)
             ExportDestination.discard(app, target)
             _state.update { it.copy(stage = null, error = PanoError.SAVE_FAILED) }
+            return
         } finally {
             output.bitmap.recycle()
+        }
+        val dngJob = pendingJob
+        pendingJob = null
+        if (dngJob == null) {
+            _state.update { it.copy(stage = null, saved = target) }
+            return
+        }
+        val name = PanoramaPlan.dngName(ImageLoader.queryName(app, target) ?: "photo_Pano.jpg")
+        val dng = ExportDestination.create(app, settings.value, name, DNG_MIME)
+        if (dng == null) {
+            pendingDng = dngJob to target
+            _state.update { it.copy(stage = null, askDngDestination = name) }
+        } else {
+            saveDng(dngJob, target, dng)
+        }
+    }
+
+    /** The user picked where to save the DNG, or skipped it ([target] null). */
+    fun saveDngTo(target: Uri?) {
+        val (dngJob, jpeg) = pendingDng ?: return
+        pendingDng = null
+        _state.update { it.copy(askDngDestination = null) }
+        if (target == null) {
+            _state.update { it.copy(saved = jpeg) }
+            return
+        }
+        job = viewModelScope.launch(Dispatchers.Default) { saveDng(dngJob, jpeg, target) }
+    }
+
+    private suspend fun saveDng(dngJob: DngJob, jpeg: Uri, target: Uri) {
+        val app = getApplication<Application>()
+        _state.update { it.copy(stage = PanoramaStitcher.Stage.DNG, progress = 0f) }
+        try {
+            val active = currentCoroutineContext()
+            PanoramaStitcher.stitchDng(app, dngJob.aligned, dngJob.projection, dngJob.crop, dngJob.scale, target) { f ->
+                _state.update { it.copy(progress = f) }
+                active.isActive
+            }
+            ExportDestination.finish(app, target)
+            _state.update { it.copy(stage = null, saved = jpeg) }
+        } catch (e: CancellationException) {
+            ExportDestination.discard(app, target)
+            _state.update { it.copy(stage = null) }
+            throw e
+        } catch (e: Throwable) {
+            // The JPEG is saved already: say the DNG is missing rather than open the editor.
+            Log.w(TAG, "Cannot save the panorama DNG", e)
+            ExportDestination.discard(app, target)
+            _state.update { it.copy(stage = null, error = PanoError.DNG_FAILED) }
         }
     }
 
@@ -272,6 +340,8 @@ class PanoramaViewModel(app: Application) : AndroidViewModel(app) {
         running.forEach { it.cancel() }
         pending?.bitmap?.recycle()
         pending = null
+        pendingDng = null
+        pendingJob = null
         // Native code may still be reading the small shots: free them once it has stopped.
         aligned?.let { old ->
             viewModelScope.launch {
@@ -292,5 +362,6 @@ class PanoramaViewModel(app: Application) : AndroidViewModel(app) {
 
     private companion object {
         const val TAG = "PanoramaViewModel"
+        const val DNG_MIME = "image/x-adobe-dng"
     }
 }

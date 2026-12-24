@@ -48,7 +48,7 @@ if(ANDROID)
 endif()
 
 # HDR merge of bracketed exposures and focus stacking: own code only, so they build in seconds.
-add_library(hdr_core STATIC hdr_merge.cpp focus_stack.cpp)
+add_library(hdr_core STATIC hdr_merge.cpp focus_stack.cpp hdr_radiance.cpp dng_writer.cpp)
 target_compile_options(hdr_core PRIVATE -Wall -O3 -fexceptions)
 
 if(ANDROID)
@@ -59,7 +59,7 @@ if(ANDROID)
 endif()
 
 # Panorama stitching: own code only, like the HDR merge.
-add_library(pano_core STATIC pano_stitch.cpp lens_undistort.cpp)
+add_library(pano_core STATIC pano_stitch.cpp lens_undistort.cpp pano_dng.cpp dng_writer.cpp)
 target_compile_options(pano_core PRIVATE -Wall -O3 -fexceptions)
 
 if(ANDROID)

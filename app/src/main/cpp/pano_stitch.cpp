@@ -1470,6 +1470,9 @@ struct PanoBlender::Impl {
     /** Per level: blended band of red, green, blue and the weights summed into it. */
     std::vector<std::array<Plane, 4>> bands;
 
+    /** Collapses the bands into bands[0], the finished panorama; false if cancelled. */
+    bool collapse(const PanoProgress& progress);
+
     void makeLabels() {
         int w = layout.width, h = layout.height;
         label.assign(static_cast<size_t>(w) * h, 255);
@@ -1496,6 +1499,41 @@ struct PanoBlender::Impl {
         labelled = true;
     }
 };
+
+bool PanoBlender::Impl::collapse(const PanoProgress& progress) {
+    Impl& d = *this;
+    if (!d.labelled) d.makeLabels();
+    // Normalize every band by its weights, then add them up from the coarsest.
+    for (int l = d.levels - 1; l >= 0; --l) {
+        if (progress && !progress(0.6f * (d.levels - 1 - l) / d.levels)) return false;
+        auto& band = d.bands[l];
+        size_t count = band[3].v.size();
+        for (size_t i = 0; i < count; ++i) {
+            float w = band[3].v[i];
+            for (int c = 0; c < 3; ++c) band[c].v[i] = w > 1e-8f ? band[c].v[i] / w : 0.0f;
+        }
+        if (l < d.levels - 1) {
+            const auto& coarse = d.bands[l + 1];
+            parallelFor(band[0].h, [&](int y0, int y1) {
+                for (int y = y0; y < y1; ++y)
+                    for (int x = 0; x < band[0].w; ++x)
+                        for (int c = 0; c < 3; ++c) band[c].v[static_cast<size_t>(y) * band[0].w + x] += expandAt(coarse[c], x, y);
+            });
+            d.bands[l + 1] = {};  // done with it: free the memory
+        }
+    }
+    if (progress && !progress(0.7f)) return false;
+    auto& image = d.bands[0];
+    // Where no shot reaches (edges left uncropped), carry the nearby colors in smoothly.
+    Plane& covered = image[3];
+    bool gaps = false;
+    for (size_t i = 0; i < d.label.size(); ++i) {
+        covered.v[i] = d.label[i] != 255 ? 1.0f : 0.0f;
+        gaps |= d.label[i] == 255;
+    }
+    if (gaps) pushPullFill({&image[0], &image[1], &image[2]}, covered);
+    return !progress || progress(0.9f);
+}
 
 PanoBlender::PanoBlender(const PanoAlignment& alignment, const PanoLayout& layout) : impl_(new Impl) {
     impl_->alignment = alignment;
@@ -1623,38 +1661,9 @@ bool PanoBlender::add(int index, const PanoSource& source, const PanoProgress& p
 }
 
 bool PanoBlender::finish(uint8_t* out, int stride, const PanoProgress& progress) {
+    if (!impl_->collapse(progress)) return false;
     Impl& d = *impl_;
-    if (!d.labelled) d.makeLabels();
-    // Normalize every band by its weights, then add them up from the coarsest.
-    for (int l = d.levels - 1; l >= 0; --l) {
-        if (progress && !progress(0.6f * (d.levels - 1 - l) / d.levels)) return false;
-        auto& band = d.bands[l];
-        size_t count = band[3].v.size();
-        for (size_t i = 0; i < count; ++i) {
-            float w = band[3].v[i];
-            for (int c = 0; c < 3; ++c) band[c].v[i] = w > 1e-8f ? band[c].v[i] / w : 0.0f;
-        }
-        if (l < d.levels - 1) {
-            const auto& coarse = d.bands[l + 1];
-            parallelFor(band[0].h, [&](int y0, int y1) {
-                for (int y = y0; y < y1; ++y)
-                    for (int x = 0; x < band[0].w; ++x)
-                        for (int c = 0; c < 3; ++c) band[c].v[static_cast<size_t>(y) * band[0].w + x] += expandAt(coarse[c], x, y);
-            });
-            d.bands[l + 1] = {};  // done with it: free the memory
-        }
-    }
-    if (progress && !progress(0.7f)) return false;
     auto& image = d.bands[0];
-    // Where no shot reaches (edges left uncropped), carry the nearby colors in smoothly.
-    Plane& covered = image[3];
-    bool gaps = false;
-    for (size_t i = 0; i < d.label.size(); ++i) {
-        covered.v[i] = d.label[i] != 255 ? 1.0f : 0.0f;
-        gaps |= d.label[i] == 255;
-    }
-    if (gaps) pushPullFill({&image[0], &image[1], &image[2]}, covered);
-    if (progress && !progress(0.9f)) return false;
     int W = d.layout.width, H = d.layout.height;
     parallelFor(H, [&](int y0, int y1) {
         for (int y = y0; y < y1; ++y) {
@@ -1671,6 +1680,17 @@ bool PanoBlender::finish(uint8_t* out, int stride, const PanoProgress& progress)
     });
     if (progress) progress(1.0f);
     return true;
+}
+
+bool PanoBlender::collapse(const PanoProgress& progress) { return impl_->collapse(progress); }
+
+void PanoBlender::row(int y, float* rgb) const {
+    const Impl& d = *impl_;
+    const auto& image = d.bands[0];
+    const int W = d.layout.width;
+    const size_t base = static_cast<size_t>(y) * W;
+    for (int x = 0; x < W; ++x)
+        for (int c = 0; c < 3; ++c) rgb[3 * x + c] = image[c].v[base + x];
 }
 
 }  // namespace photograin

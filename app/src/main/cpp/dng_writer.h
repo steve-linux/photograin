@@ -2,6 +2,8 @@
 #pragma once
 
 #include <cstdint>
+#include <cstdio>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -21,6 +23,8 @@ struct DngImage {
     /** Exactly one of these holds width x height x samples values. Floats are scene-linear, 1 = white. */
     std::vector<uint16_t> data16;
     std::vector<float> dataFloat;
+    /** data16 holds IEEE half floats instead of integers (DNG 1.4 floating point, 16 bits). */
+    bool halfFloat = false;
     /** 2x2 Bayer pattern, row by row: 0 red, 1 green, 2 blue. */
     uint8_t cfa[4] = {0, 1, 1, 2};
     float black = 0;
@@ -41,6 +45,21 @@ struct DngImage {
     std::vector<uint8_t> opcodeList2;
     std::vector<uint8_t> opcodeList3;
 };
+
+/** XYZ (D65) to linear Display P3, the primaries Photograin develops RAW files into. */
+constexpr double kXyzToDisplayP3[9] = {2.4934969, -0.9313836, -0.4027108, -0.8294890, 1.7626641,
+                                       0.0236247, 0.0358458,  -0.0761724, 0.9568845};
+
+/** How the samples are stored. */
+enum class DngSample { UINT16, HALF, FLOAT };
+
+/**
+ * Writes a DNG whose pixels come row by row from [row], for images too large to hold twice:
+ * [image] gives the size, layout and metadata (its data vectors stay empty); [row] fills one
+ * row of width x samples values, 2 or 4 bytes each, little-endian. False on a write error.
+ */
+bool writeDngRows(std::FILE* file, const DngImage& image, DngSample sample,
+                  const std::function<void(int y, uint8_t* bytes)>& row);
 
 /** Encodes [image] as a DNG file; empty on bad input. */
 std::vector<uint8_t> encodeDng(const DngImage& image);

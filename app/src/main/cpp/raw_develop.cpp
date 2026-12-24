@@ -53,10 +53,14 @@ void RawProcessor::prepare(const DevelopOptions& options, bool halfSize) {
     options_ = options;
     // 1 keeps every channel unclipped after white balance, for the reconstruction to work on;
     // 2 is LibRaw's blend toward white.
-    imgdata.params.highlight = options.reconstructHighlights ? 1 : 2;
+    imgdata.params.highlight = options.linear ? 0 : options.reconstructHighlights ? 1 : 2;
     imgdata.params.four_color_rgb = 0;
+    if (options.linear) {
+        imgdata.params.gamm[0] = 1;
+        imgdata.params.gamm[1] = 1;
+    }
     callbacks.interpolate_bayer_cb = (!halfSize && options.demosaic != Demosaic::AHD) ? &interpolateBayer : nullptr;
-    callbacks.post_interpolate_cb = options.reconstructHighlights ? &afterInterpolate : nullptr;
+    callbacks.post_interpolate_cb = (options.reconstructHighlights && !options.linear) ? &afterInterpolate : nullptr;
 }
 
 void RawProcessor::interpolateBayer(void* self) { static_cast<RawProcessor*>(self)->demosaicStrips(); }

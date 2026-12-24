@@ -68,6 +68,12 @@ fun PanoramaScreen(viewModel: PanoramaViewModel, onClose: () -> Unit, onStitched
     LaunchedEffect(state.askDestination) {
         state.askDestination?.let { saveAs.launch(it) }
     }
+    val saveDngAs = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/x-adobe-dng")) { uri ->
+        viewModel.saveDngTo(uri)
+    }
+    LaunchedEffect(state.askDngDestination) {
+        state.askDngDestination?.let { saveDngAs.launch(it) }
+    }
     LaunchedEffect(state.saved) {
         state.saved?.let(onStitched)
     }
@@ -150,6 +156,19 @@ fun PanoramaScreen(viewModel: PanoramaViewModel, onClose: () -> Unit, onStitched
                         }
                         Switch(checked = state.crop, onCheckedChange = viewModel::setCrop, enabled = !state.running)
                     }
+                    if (state.allRaw) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                                Text(stringResource(R.string.pano_dng), style = MaterialTheme.typography.bodyLarge)
+                                Text(
+                                    stringResource(R.string.pano_dng_body),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Switch(checked = state.saveDng, onCheckedChange = viewModel::setSaveDng, enabled = !state.running)
+                        }
+                    }
                 }
 
                 val message: String? = when {
@@ -161,6 +180,7 @@ fun PanoramaScreen(viewModel: PanoramaViewModel, onClose: () -> Unit, onStitched
                     state.error == PanoError.OUT_OF_MEMORY -> stringResource(R.string.pano_out_of_memory)
                     state.error == PanoError.FAILED -> stringResource(R.string.pano_failed)
                     state.error == PanoError.SAVE_FAILED -> stringResource(R.string.msg_export_failed)
+                    state.error == PanoError.DNG_FAILED -> stringResource(R.string.pano_dng_failed)
                     else -> null
                 }
                 if (message != null) {
@@ -190,6 +210,7 @@ fun PanoramaScreen(viewModel: PanoramaViewModel, onClose: () -> Unit, onStitched
                     val stage = when (state.stage) {
                         PanoramaStitcher.Stage.DECODE -> R.string.hdr_stage_decode
                         PanoramaStitcher.Stage.ALIGN -> R.string.pano_stage_align
+                        PanoramaStitcher.Stage.DNG -> R.string.pano_stage_dng
                         else -> R.string.pano_stage_blend
                     }
                     LinearProgressIndicator(

@@ -28,7 +28,7 @@ jobs:
           ./focus_test
       - name: Panorama host test
         run: |
-          g++ -O2 -Wall -std=c++17 -pthread -Iapp/src/main/cpp tools/pano/pano_test.cpp app/src/main/cpp/pano_stitch.cpp -o pano_test
+          g++ -O2 -Wall -std=c++17 -pthread -Iapp/src/main/cpp tools/pano/pano_test.cpp app/src/main/cpp/pano_stitch.cpp app/src/main/cpp/pano_dng.cpp app/src/main/cpp/dng_writer.cpp -o pano_test
           ./pano_test
       - name: RAW development host test
         run: sh tools/raw/run_test.sh

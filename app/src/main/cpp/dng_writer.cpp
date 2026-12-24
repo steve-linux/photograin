@@ -104,18 +104,10 @@ private:
     std::vector<Entry> entries_;
 };
 
-}  // namespace
-
-std::vector<uint8_t> encodeDng(const DngImage& im) {
-    const bool isFloat = !im.dataFloat.empty();
-    const size_t count = size_t(im.width) * im.height * im.samples;
-    if (im.width <= 0 || im.height <= 0 || (im.samples != 1 && im.samples != 3) ||
-        (isFloat ? im.dataFloat.size() != count : im.data16.size() != count) ||
-        (!isFloat && im.data16.empty()) || count > (size_t(1) << 31) / 4) {
-        return {};
-    }
-    const uint16_t bits = isFloat ? 32 : 16;
-    const size_t imageBytes = count * (bits / 8);
+/** The TIFF header and IFD for [im]; the pixels follow at the returned size. */
+std::vector<uint8_t> dngHeader(const DngImage& im, DngSample sample, size_t imageBytes) {
+    const bool isFloat = sample != DngSample::UINT16;
+    const uint16_t bits = sample == DngSample::FLOAT ? 32 : 16;
 
     Ifd ifd;
     ifd.longs(254, {0});  // NewSubfileType: the main image
@@ -151,12 +143,8 @@ std::vector<uint8_t> encodeDng(const DngImage& im) {
     ifd.ascii(50708, im.make + " " + im.model);
     const double black = im.black;
     ifd.rationals(50714, false, &black, 1);
-    if (isFloat) {
-        const double white = im.white;
-        ifd.rationals(50717, false, &white, 1);
-    } else {
-        ifd.longs(50717, {static_cast<uint32_t>(std::clamp(im.white, 1.0f, 65535.0f))});
-    }
+    // WhiteLevel is an integer even for floating point samples, which are therefore kept in 0..1.
+    ifd.longs(50717, {static_cast<uint32_t>(std::clamp(std::lround(im.white), 1L, 65535L))});
     ifd.rationals(50721, true, im.colorMatrix, 9);
     ifd.rationals(50728, false, im.asShotNeutral, 3);
     ifd.rationals(50730, true, &im.baselineExposure, 1);
@@ -169,6 +157,41 @@ std::vector<uint8_t> encodeDng(const DngImage& im) {
     ifd.write(file, &stripOffset);
     while (file.size() % 4) file.push_back(0);
     set32(file, stripOffset, static_cast<uint32_t>(file.size()));
+    return file;
+}
+
+bool validSize(const DngImage& im, DngSample sample, size_t* imageBytes) {
+    if (im.width <= 0 || im.height <= 0 || (im.samples != 1 && im.samples != 3)) return false;
+    const size_t count = size_t(im.width) * im.height * im.samples;
+    *imageBytes = count * (sample == DngSample::FLOAT ? 4 : 2);
+    // TIFF offsets are 32 bits.
+    return *imageBytes < (size_t(1) << 32) - (size_t(1) << 20);
+}
+
+}  // namespace
+
+bool writeDngRows(std::FILE* file, const DngImage& im, DngSample sample,
+                  const std::function<void(int y, uint8_t* bytes)>& row) {
+    size_t imageBytes;
+    if (file == nullptr || !validSize(im, sample, &imageBytes)) return false;
+    const std::vector<uint8_t> header = dngHeader(im, sample, imageBytes);
+    if (std::fwrite(header.data(), 1, header.size(), file) != header.size()) return false;
+    std::vector<uint8_t> bytes(imageBytes / im.height);
+    for (int y = 0; y < im.height; ++y) {
+        row(y, bytes.data());
+        if (std::fwrite(bytes.data(), 1, bytes.size(), file) != bytes.size()) return false;
+    }
+    return std::fflush(file) == 0;
+}
+
+std::vector<uint8_t> encodeDng(const DngImage& im) {
+    const bool isFloat = !im.dataFloat.empty();
+    const DngSample sample = isFloat ? DngSample::FLOAT : im.halfFloat ? DngSample::HALF : DngSample::UINT16;
+    size_t imageBytes;
+    if (!validSize(im, sample, &imageBytes)) return {};
+    const size_t count = size_t(im.width) * im.height * im.samples;
+    if (isFloat ? im.dataFloat.size() != count : im.data16.size() != count) return {};
+    std::vector<uint8_t> file = dngHeader(im, sample, imageBytes);
     const size_t at = file.size();
     file.resize(at + imageBytes);
     // Little-endian hosts (every Android ABI) store the samples as the file wants them.

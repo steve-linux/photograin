@@ -22,11 +22,14 @@ struct LensUndistort {
     /** PA vignetting model, in linear light, at the distorted radius times vignetteScale. */
     double vignette[3] = {0, 0, 0};
     double vignetteScale = 1;
+    /** The pixels are linear light already (a RAW developed without a curve), not sRGB-encoded. */
+    bool linear = false;
 };
 
 /**
- * Corrects an RGBA image in place: 8 bits per channel or half floats, sRGB-encoded (the
- * vignetting is undone in linear light), rows [stride] bytes apart. False if out of memory.
+ * Corrects an RGBA image in place: 8 bits per channel or half floats, sRGB-encoded unless
+ * [LensUndistort.linear] (the vignetting is undone in linear light), rows [stride] bytes apart.
+ * False if out of memory.
  */
 bool undistort(const LensUndistort& lens, void* pixels, int width, int height, int stride, bool half);
 

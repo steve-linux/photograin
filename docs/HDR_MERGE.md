@@ -37,6 +37,21 @@ I file RAW vengono sviluppati senza luminosità automatica, altrimenti LibRaw sc
 scatti scuri e scurirebbe quelli chiari, annullando il bracketing. Gli scatti JPEG vengono letti
 in Display P3 se uno di loro ha un profilo ad ampia gamma o se c'è un RAW, altrimenti in sRGB.
 
+## DNG HDR dai RAW
+
+Se tutti gli scatti sono RAW, l'opzione «Salva anche un DNG HDR» scrive accanto al JPEG un vero
+file HDR (`hdr_radiance.cpp`): gli scatti vengono sviluppati di nuovo senza curva tonale (luce
+lineare), allineati come per la fusione, e per ogni pixel si fa la media pesata di tutti gli scatti
+non bruciati, divisi per quanto ciascuno è più chiaro del riferimento. Il rapporto tra gli scatti
+si misura sui pixel ben esposti in entrambi, non dai dati EXIF (spesso arrotondati). Gli scatti
+chiari puliscono le ombre, quelli scuri tengono le luci; con la rimozione dei fantasmi, dove uno
+scatto non concorda con il riferimento ben esposto, conta solo il riferimento.
+
+Il file è un DNG 1.4 *LinearRaw* in virgola mobile a 16 bit (half float, circa 6 byte per pixel),
+primarie Display P3 lineari, con il picco come bianco e una *BaselineExposure* che mostra la
+luminosità del riferimento: Lightroom, darktable, RawTherapee e Photograin stesso lo sviluppano
+come un RAW con molti stop in più nelle luci.
+
 ## Memoria e velocità
 
 Il lavoro nativo richiede circa 44 byte per pixel del risultato, più gli scatti decodificati
@@ -57,6 +72,10 @@ annullamento. Gira sul PC e nella CI:
 g++ -O2 -std=c++17 -pthread -Iapp/src/main/cpp tools/hdr/hdr_test.cpp app/src/main/cpp/hdr_merge.cpp -o hdr_test && ./hdr_test
 ```
 
+`tools/raw/run_test.sh` (vedi sotto, con LibRaw) crea tre RAW a tre stop di distanza di una scena di
+dieci stop, li unisce in DNG e verifica che LibRaw lo sviluppi mantenendo le proporzioni su tutta
+la gamma (errore sotto 0,02 stop), mentre il solo riferimento brucia.
+
 `HdrPlanTest` verifica sulla JVM i controlli sugli scatti, la stima della memoria, la riduzione
 e il nome del file.
 
@@ -64,6 +83,7 @@ e il nome del file.
 
 - Niente rotazioni o prospettiva tra gli scatti: a mano libera conviene tenere il telefono fermo
   e usare la raffica di bracketing della fotocamera.
-- Il risultato è una foto a 8 bit (JPEG), non un file HDR a 32 bit: è la fusione di esposizioni,
-  pensata per essere poi rifinita nell'editor.
-- Panorami: non ancora.
+- Il JPEG è una foto a 8 bit, la fusione di esposizioni pensata per essere rifinita nell'editor;
+  il DNG HDR si può salvare solo da scatti tutti RAW, perché i JPEG non conservano la luce in modo
+  lineare.
+- Panorami HDR (bracketing per ogni posizione): non ancora.

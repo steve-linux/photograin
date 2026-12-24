@@ -2,11 +2,15 @@
 // JNI glue between hdr_merge and io.github.steve_linux.photograin.data.HdrMerger.
 #include <android/bitmap.h>
 #include <jni.h>
+#include <unistd.h>
+
+#include <cstdio>
 
 #include <string>
 #include <vector>
 
 #include "hdr_merge.h"
+#include "hdr_radiance.h"
 
 using photograin::HdrOptions;
 using photograin::HdrProgress;
@@ -66,6 +70,35 @@ HdrProgress progressOf(JNIEnv* env, jobject listener) {
     };
 }
 
+/** Reads what nativeAlign returned; throws and returns false if it does not fit [count] frames. */
+bool readAlignment(JNIEnv* env, jintArray alignment, size_t count, HdrResult* result) {
+    jsize length = env->GetArrayLength(alignment);
+    if (length != static_cast<jsize>(5 + 2 * count)) {
+        throwIo(env, "Alignment does not match the photos");
+        return false;
+    }
+    std::vector<jint> a(length);
+    env->GetIntArrayRegion(alignment, 0, length, a.data());
+    result->reference = a[0];
+    result->x = a[1];
+    result->y = a[2];
+    result->width = a[3];
+    result->height = a[4];
+    for (size_t k = 0; k < count; ++k) {
+        result->dx.push_back(a[5 + 2 * k]);
+        result->dy.push_back(a[6 + 2 * k]);
+    }
+    return true;
+}
+
+std::string utf(JNIEnv* env, jstring s) {
+    if (s == nullptr) return {};
+    const char* chars = env->GetStringUTFChars(s, nullptr);
+    std::string out = chars != nullptr ? chars : "";
+    if (chars != nullptr) env->ReleaseStringUTFChars(s, chars);
+    return out;
+}
+
 }  // namespace
 
 extern "C" {
@@ -104,23 +137,10 @@ Java_io_github_steve_1linux_photograin_data_HdrMerger_nativeFuse(
     std::vector<HdrSource> sources;
     if (!lockAll(env, frames, &bitmaps, &sources)) return JNI_FALSE;
 
-    jsize length = env->GetArrayLength(alignment);
-    if (length != static_cast<jsize>(5 + 2 * sources.size())) {
-        unlockAll(env, bitmaps);
-        throwIo(env, "Alignment does not match the photos");
-        return JNI_FALSE;
-    }
-    std::vector<jint> a(length);
-    env->GetIntArrayRegion(alignment, 0, length, a.data());
     HdrResult result;
-    result.reference = a[0];
-    result.x = a[1];
-    result.y = a[2];
-    result.width = a[3];
-    result.height = a[4];
-    for (size_t k = 0; k < sources.size(); ++k) {
-        result.dx.push_back(a[5 + 2 * k]);
-        result.dy.push_back(a[6 + 2 * k]);
+    if (!readAlignment(env, alignment, sources.size(), &result)) {
+        unlockAll(env, bitmaps);
+        return JNI_FALSE;
     }
 
     AndroidBitmapInfo info;
@@ -139,6 +159,48 @@ Java_io_github_steve_1linux_photograin_data_HdrMerger_nativeFuse(
                                           static_cast<int>(info.stride), progressOf(env, listener));
     AndroidBitmap_unlockPixels(env, output);
     unlockAll(env, bitmaps);
+    return done ? JNI_TRUE : JNI_FALSE;
+}
+
+/**
+ * Merges linear RAW frames (RGBA_F16, as developed with a linear curve) into a floating point
+ * DNG written to file descriptor [fd], which stays the caller's to close; false if cancelled.
+ */
+JNIEXPORT jboolean JNICALL
+Java_io_github_steve_1linux_photograin_data_HdrMerger_nativeMergeDng(
+        JNIEnv* env, jobject, jobjectArray frames, jintArray alignment, jboolean deghost, jint fd, jstring make,
+        jstring model, jobject listener) {
+    std::vector<jobject> bitmaps;
+    std::vector<HdrSource> sources;
+    if (!lockAll(env, frames, &bitmaps, &sources)) return JNI_FALSE;
+    for (const HdrSource& s : sources) {
+        if (!s.half) {
+            unlockAll(env, bitmaps);
+            throwIo(env, "An HDR DNG needs linear RAW frames");
+            return JNI_FALSE;
+        }
+    }
+    HdrResult result;
+    if (!readAlignment(env, alignment, sources.size(), &result)) {
+        unlockAll(env, bitmaps);
+        return JNI_FALSE;
+    }
+    std::FILE* file = nullptr;
+    const int own = dup(fd);
+    if (own >= 0) file = fdopen(own, "wb");
+    if (file == nullptr) {
+        if (own >= 0) close(own);
+        unlockAll(env, bitmaps);
+        throwIo(env, "Cannot write the DNG");
+        return JNI_FALSE;
+    }
+    const std::string makeText = utf(env, make), modelText = utf(env, model);
+    // The frames are developed upright already.
+    bool done = photograin::writeRadianceDng(file, sources, result, deghost == JNI_TRUE, makeText.c_str(),
+                                             modelText.c_str(), 1, progressOf(env, listener));
+    if (std::fclose(file) != 0) done = false;
+    unlockAll(env, bitmaps);
+    // False when cancelled or when a write failed: the caller knows whether it cancelled.
     return done ? JNI_TRUE : JNI_FALSE;
 }
 

@@ -11,6 +11,7 @@
 
 #include "dng_opcodes.h"
 #include "dng_writer.h"
+#include "hdr_radiance.h"
 #include "lens_undistort.h"
 #include "raw_decoder.h"
 
@@ -295,6 +296,26 @@ void testFloatDng() {
     check(decoder.openFile(temp("float").c_str()) == 0, "LibRaw opens the floating point DNG");
 }
 
+void testLinearDng() {
+    // 16-bit linear Display P3, as a panorama of RAW shots is saved: a dark and a bright half.
+    DngImage im;
+    im.width = 64;
+    im.height = 48;
+    im.samples = 3;
+    im.data16.resize(size_t(im.width) * im.height * 3);
+    for (int y = 0; y < im.height; ++y)
+        for (int x = 0; x < im.width; ++x)
+            for (int c = 0; c < 3; ++c) im.data16[(size_t(y) * im.width + x) * 3 + c] = x < im.width / 2 ? 8192 : 32768;
+    std::copy(kXyzToDisplayP3, kXyzToDisplayP3 + 9, im.colorMatrix);
+    check(writeDng(temp("linear16").c_str(), im), "writes a 16-bit linear RGB DNG");
+    Developed d;
+    DevelopOptions o;
+    o.linear = true;
+    check(develop(temp("linear16"), &d, o) && d.width == im.width, "LibRaw develops the linear RGB DNG");
+    const double ratio = patch(d, 48, 24) / patch(d, 14, 24);
+    check(std::fabs(ratio - 4) < 0.2, "and keeps it linear (bright half four times the dark)", ratio);
+}
+
 /** A sharp, colorful test scene: rings of rising frequency plus colored stripes, linear 0..1. */
 void scene(int w, int h, std::vector<float>* rgb) {
     rgb->resize(size_t(w) * h * 3);
@@ -451,6 +472,67 @@ void testUndistort() {
     check(halfImg[(size_t(40) * w + 60) * 4] == 0x3800, "half float shots stay exact");
 }
 
+void testRadiance() {
+    // A neutral gradient over nine stops, bracketed at -3, 0 and +3 EV; the sensor clips at 1.
+    const int w = 360, h = 120;
+    auto radiance = [&](int x) { return 0.02 * std::pow(2.0, 10.0 * x / w); };  // 0.02 .. 20
+    const double exposures[3] = {0.125, 1, 8};
+    std::vector<Developed> frames(3);
+    for (int k = 0; k < 3; ++k) {
+        DngImage im;
+        im.width = w;
+        im.height = h;
+        im.samples = 1;
+        im.white = 16383;
+        im.data16.resize(size_t(w) * h);
+        for (int y = 0; y < h; ++y) {
+            for (int x = 0; x < w; ++x) {
+                im.data16[size_t(y) * w + x] = static_cast<uint16_t>(std::min(radiance(x) * exposures[k], 1.0) * 16383);
+            }
+        }
+        const std::string path = temp(("bracket" + std::to_string(k)).c_str());
+        writeDng(path.c_str(), im);
+        DevelopOptions o;
+        o.linear = true;
+        check(develop(path, &frames[k], o), "develops a bracket linearly");
+    }
+    std::vector<HdrSource> sources;
+    for (auto& f : frames) sources.push_back(HdrSource{f.rgba.data(), f.width, f.height, f.width * 8, true});
+    HdrOptions options;
+    options.align = false;
+    HdrResult alignment;
+    check(alignExposures(sources, options, &alignment, nullptr), "aligns the brackets");
+    check(alignment.reference == 1, "the middle exposure is the reference");
+    RadianceMerge plan;
+    check(planRadiance(sources, alignment, true, &plan, nullptr), "plans the radiance merge");
+    std::printf("     brightness against the reference: %.3f, %.3f, %.3f; peak %.2f\n", plan.ratio[0], plan.ratio[1],
+                plan.ratio[2], plan.peak);
+    check(std::fabs(std::log2(plan.ratio[0]) + 3) < 0.15 && std::fabs(std::log2(plan.ratio[2]) - 3) < 0.15,
+          "finds the brackets three stops apart");
+    const std::string out = temp("radiance");
+    std::FILE* f = std::fopen(out.c_str(), "wb");
+    const bool written = writeRadianceDng(f, sources, alignment, true, "Test", "Camera", 1, nullptr);
+    std::fclose(f);
+    check(written, "writes the HDR DNG");
+    Developed merged;
+    DevelopOptions o;
+    o.linear = true;
+    check(develop(out, &merged, o), "LibRaw develops the half float HDR DNG");
+    // Across the range the merge must follow the scene: compare against x where the radiance is 1.
+    auto at = [&](const Developed& d, int x) { return half(d.rgba[(size_t(h / 2) * d.width + x) * 4 + 1]); };
+    const int x1 = static_cast<int>(std::lround(w * std::log2(1 / 0.02) / 10));
+    double worst = 0;
+    for (int x = 20; x < w - 5; x += 17) {
+        if (std::getenv("RAW_TEST_VERBOSE")) std::printf("     x=%d merged %.5f ref %.5f\n", x, at(merged, x), at(frames[1], x));
+        // The darkest frame clips at 8 times the reference's white: nothing is known above.
+        const double expected = std::min(radiance(x), 8.0) / radiance(x1);
+        const double got = at(merged, x) / at(merged, x1);
+        worst = std::max(worst, std::fabs(std::log2(got / expected)));
+    }
+    check(worst < 0.2, "the merged DNG keeps nine stops in proportion (worst error in stops)", worst);
+    check(at(frames[1], w - 10) / at(frames[1], x1) < 1.2, "while the reference alone clips above its white");
+}
+
 }  // namespace
 
 int main() {
@@ -458,9 +540,11 @@ int main() {
     testWarp();
     testMalformed();
     testFloatDng();
+    testLinearDng();
     testDemosaic();
     testHighlights();
     testUndistort();
+    testRadiance();
     std::printf(failures == 0 ? "\nall passed\n" : "\n%d failed\n", failures);
     return failures == 0 ? 0 : 1;
 }

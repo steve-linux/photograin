@@ -788,6 +788,10 @@
     <string name="hdr_stage_decode">Reading the photos…</string>
     <string name="hdr_stage_align">Aligning…</string>
     <string name="hdr_stage_fuse">Merging…</string>
+    <string name="hdr_stage_dng">Saving the HDR DNG…</string>
+    <string name="hdr_dng">Also save an HDR DNG</string>
+    <string name="hdr_dng_body">A floating point RAW file beside the JPEG that keeps every stop of the brackets, to develop again here or in other RAW editors. Large: about 6 bytes per pixel.</string>
+    <string name="hdr_dng_failed">The JPEG is saved, but the HDR DNG could not be written</string>
     <string name="hdr_too_few">Pick at least %1$d shots of the same scene.</string>
     <string name="hdr_too_many">Pick at most %1$d shots.</string>
     <string name="hdr_different_shapes">These photos have different shapes (portrait and landscape, or cropped): pick shots taken one after another.</string>
@@ -821,6 +825,10 @@
     <string name="pano_left_out">%1$d shots overlap none of the others and are left out.</string>
     <string name="pano_stage_align">Finding where the shots overlap…</string>
     <string name="pano_stage_blend">Blending…</string>
+    <string name="pano_stage_dng">Stitching the DNG…</string>
+    <string name="pano_dng">Also save a DNG</string>
+    <string name="pano_dng_body">The shots are stitched a second time without a tone curve into a 16-bit linear RAW file beside the JPEG, to develop like a single RAW photo. Takes about twice as long.</string>
+    <string name="pano_dng_failed">The JPEG is saved, but the DNG could not be written</string>
     <string name="pano_too_few">Pick at least %1$d overlapping shots.</string>
     <string name="pano_too_many">Pick at most %1$d shots.</string>
     <string name="pano_different_shapes">These photos have different shapes (portrait and landscape, or cropped): pick shots taken one after another with the same camera.</string>

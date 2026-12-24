@@ -59,11 +59,14 @@ object RawImage {
      * Develops the whole file into a half-float bitmap, so pushing exposure or shadows does not
      * band like 8-bit data would. [halfSize] halves each side and is several times faster.
      * [autoBright] off keeps the exposure the camera recorded, so bracketed shots stay apart.
+     * [linear] skips the tone curve and the gamma, keeping values proportional to the light (for HDR DNGs).
      */
-    fun develop(context: Context, uri: Uri, halfSize: Boolean, autoBright: Boolean = true): Bitmap = withPath(context, uri) { path ->
+    fun develop(
+        context: Context, uri: Uri, halfSize: Boolean, autoBright: Boolean = true, linear: Boolean = false,
+    ): Bitmap = withPath(context, uri) { path ->
         // Demosaicing and highlight reconstruction as chosen in Settings.
         val settings = SettingsStore.get(context).value
-        val handle = nativeDevelop(path, halfSize, autoBright, settings.rawDemosaic.ordinal, settings.rawHighlights)
+        val handle = nativeDevelop(path, halfSize, autoBright, settings.rawDemosaic.ordinal, settings.rawHighlights, linear)
         try {
             val bitmap = Bitmap.createBitmap(nativeWidth(handle), nativeHeight(handle), Bitmap.Config.RGBA_F16)
             nativeCopyTo(handle, bitmap)
@@ -129,6 +132,7 @@ object RawImage {
     @JvmStatic private external fun nativeProbe(path: String, color: FloatArray): Array<String>?
     @JvmStatic private external fun nativeDevelop(
         path: String, halfSize: Boolean, autoBright: Boolean, demosaic: Int, reconstructHighlights: Boolean,
+        linear: Boolean,
     ): Long
     @JvmStatic private external fun nativeWidth(handle: Long): Int
     @JvmStatic private external fun nativeHeight(handle: Long): Int

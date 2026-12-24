@@ -128,7 +128,8 @@ bool undistort(const LensUndistort& lens, void* pixels, int width, int height, i
                 const double falloff = 1 + v2 * (lens.vignette[0] + v2 * (lens.vignette[1] + v2 * lens.vignette[2]));
                 const float divide = static_cast<float>(std::max(falloff, 0.25));
                 for (int c = 0; c < 3; ++c) {
-                    rgba[c] = toSrgb(std::clamp(toLinear(std::max(rgba[c], 0.f)) / divide, 0.f, 1.f));
+                    rgba[c] = lens.linear ? std::clamp(rgba[c] / divide, 0.f, 1.f)
+                                          : toSrgb(std::clamp(toLinear(std::max(rgba[c], 0.f)) / divide, 0.f, 1.f));
                 }
             }
             for (int c = 0; c < 4; ++c) {

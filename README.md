@@ -145,11 +145,11 @@ Editor fotografico non distruttivo per Android, libero (GPL-3.0-or-later) e pens
 - **Unione HDR**: dalla schermata iniziale scegli 2-9 scatti della stessa scena fatti a esposizioni
   diverse (bracketing, anche RAW); vengono allineati se fatti a mano libera, uniti con la fusione
   di esposizioni di Mertens e ripuliti dai "fantasmi" di ciò che si è mosso. Il risultato si
-  apre nell'editor. Algoritmo classico, nessuna IA. Dettagli in [docs/HDR_MERGE.md](docs/HDR_MERGE.md).
+  apre nell'editor; dai RAW si può salvare anche un vero DNG HDR in virgola mobile. Algoritmo classico, nessuna IA. Dettagli in [docs/HDR_MERGE.md](docs/HDR_MERGE.md).
 - **Unione panorama**: dal menu della schermata iniziale scegli 2-30 scatti fatti ruotando sul
   posto (una o più file, fino a 360°); vengono allineati da soli, uniformati nell'esposizione e
   fusi senza giunture visibili, in proiezione sferica, cilindrica o prospettica, con ritaglio
-  automatico o bordi riempiti. Algoritmo classico, nessuna IA, nessuna connessione. Dettagli in
+  automatico o bordi riempiti; dai RAW anche un DNG lineare a 16 bit. Algoritmo classico, nessuna IA, nessuna connessione. Dettagli in
   [docs/PANORAMA.md](docs/PANORAMA.md).
 - **Impostazioni**: le foto si salvano in `Immagini/Photograin` (o in una cartella a scelta, o chiedendo
   ogni volta), con nome originale o data e ora; formato, qualità, dimensione, profilo colore e dati
@@ -213,6 +213,8 @@ app/src/main/cpp/
 ├── raw_develop.*    RCD/AMaZE a strisce e ricostruzione delle alte luci, agganciati a LibRaw
 ├── dng_opcodes.*    correzioni dei DNG (mappe di guadagno, vignettatura, distorsione)
 ├── dng_writer.*     salvataggio DNG (Bayer o RGB lineare, 16 bit o virgola mobile)
+├── hdr_radiance.*   unione HDR dei RAW in luce lineare, salvata come DNG in virgola mobile
+├── pano_dng.*       panorama dei RAW salvato come DNG lineare
 ├── image_codec.*    C++ portabile: codifica JPEG XL/AVIF, decodifica JPEG XL
 └── *_jni.cpp        collegamento JNI con l'app
 ```
