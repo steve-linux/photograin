@@ -30,7 +30,9 @@ class FaceIndexTest {
     private fun shot(who: FloatArray, noise: Float = 0.06f): FloatArray =
         FaceIndex.normalized(FloatArray(128) { who[it] + noise * random.nextGaussian().toFloat() })
 
-    private fun found(features: FloatArray) = FaceIndex.Found(floatArrayOf(0.1f, 0.1f, 0.3f, 0.4f), features)
+    /** A face as SFace gives it: its numbers [length] long, about 12 for a clear face. */
+    private fun found(features: FloatArray, length: Float = 12f) =
+        FaceIndex.Found(floatArrayOf(0.1f, 0.1f, 0.3f, 0.4f), FloatArray(features.size) { features[it] * length })
 
     @Test
     fun facesOfOnePersonGoTogether() {
@@ -169,7 +171,90 @@ class FaceIndexTest {
             assertEquals(x.refused, y.refused)
             assertArrayEquals(x.box, y.box, 0f)
             assertArrayEquals(x.features, y.features, 0f)
+            assertEquals(x.quality, y.quality, 0f)
         }
+        assertEquals(12f, back.faces.first().quality, 1e-4f)
+    }
+
+    @Test
+    fun blurredFacesDoNotShowSomeoneTwice() {
+        val anna = identity()
+        var index = FaceIndex()
+        for (i in 0 until 4) index = index.withPhoto("a$i", "u$i", listOf(found(shot(anna))))
+        // A blurred, tiny shot of Anna that SFace barely recognizes: a person of its own, not listed.
+        val blurred = FaceIndex.normalized(FloatArray(128) { 0.25f * anna[it] + random.nextGaussian().toFloat() / 11f })
+        index = index.withPhoto("x", "ux", listOf(found(blurred, 9f)))
+        assertEquals(2, index.people.size)
+        assertEquals(1, index.summaries().size)
+        assertEquals(4, index.summaries().single().photos.size)
+        // Named, it is listed all the same.
+        val alone = index.faces.single { it.photo == "x" }.person
+        assertEquals(2, index.rename(alone, "Anna?").summaries().size)
+        // A clear face of a new person is listed even alone.
+        assertEquals(2, index.withPhoto("y", "uy", listOf(found(identity()))).summaries().size)
+    }
+
+    @Test
+    fun blurredFacesCountLessInTheAverageFace() {
+        val anna = identity()
+        val bruno = identity()
+        var index = FaceIndex()
+        for (i in 0 until 3) index = index.withPhoto("a$i", "u$i", listOf(found(shot(anna, 0.03f))))
+        // Put by hand with Anna: a blurred face that is in fact Bruno's.
+        val annaId = index.faces.first().person
+        index = FaceIndex(
+            index.faces + io.github.steve_linux.photograin.model.FaceEntry(
+                99, "b", "ub", floatArrayOf(0f, 0f, 0.1f, 0.1f), shot(bruno, 0.03f), annaId, quality = 9f,
+            ),
+            index.people, index.scanned + "b", 100,
+        )
+        val cover = index.summaries().single().cover
+        assertTrue(cover.photo != "b")
+        assertTrue(FaceIndex.dot(FaceIndex.weightedMean(index.faces), anna) > 0.9f)
+    }
+
+    @Test
+    fun anOldIndexHasItsUnnamedPhotosAnalyzedAgain() {
+        val anna = identity()
+        val bruno = identity()
+        var index = FaceIndex()
+            .withPhoto("a", "ua", listOf(found(shot(anna))))
+            .withPhoto("ab", "uab", listOf(found(shot(anna)), found(shot(bruno))))
+            .withPhoto("b", "ub", listOf(found(shot(bruno))))
+            .withPhoto("none", "un", emptyList())
+        index = index.rename(index.faces.first { it.photo == "a" }.person, "Anna")
+        // Written as version 1 did: no quality after the features.
+        val bytes = ByteArrayOutputStream().also { buffer ->
+            val out = DataOutputStream(buffer)
+            out.writeInt(0x50474643)
+            out.writeInt(1)
+            out.writeLong(index.nextId)
+            out.writeInt(index.people.size)
+            for (p in index.people.values) {
+                out.writeLong(p.id)
+                out.writeBoolean(p.name != null)
+                p.name?.let(out::writeUTF)
+            }
+            out.writeInt(index.scanned.size)
+            for (s in index.scanned) out.writeUTF(s)
+            out.writeInt(index.faces.size)
+            for (f in index.faces) {
+                out.writeLong(f.id)
+                out.writeUTF(f.photo)
+                out.writeUTF(f.uri)
+                for (v in f.box) out.writeFloat(v)
+                out.writeLong(f.person)
+                out.writeInt(0)
+                out.writeInt(f.features.size)
+                for (v in f.features) out.writeFloat(v)
+            }
+        }.toByteArray()
+        val back = FaceIndex.read(DataInputStream(ByteArrayInputStream(bytes)))
+        // Anna's photos stay; the one with only Bruno is to be analyzed again.
+        assertEquals(setOf("a", "ab", "none"), back.scanned)
+        assertEquals(setOf("a", "ab"), back.faces.map { it.photo }.toSet())
+        assertTrue(back.faces.all { it.quality.isNaN() && it.isClear })
+        assertEquals("Anna", back.summaries().first().person.name)
     }
 
     @Test

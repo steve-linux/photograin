@@ -21,9 +21,20 @@ class FaceEntry(
     val person: Long,
     /** The people the user said this face is not: it never goes back to them. */
     val refused: Set<Long> = emptySet(),
+    /**
+     * How clearly SFace saw the face: the length of its 128 numbers before they were scaled to
+     * 1 (see [FaceIndex.CLEAR_FACE]). NaN when unknown, for faces found by older versions.
+     */
+    val quality: Float = Float.NaN,
 ) {
     fun copy(person: Long = this.person, refused: Set<Long> = this.refused) =
-        FaceEntry(id, photo, uri, box, features, person, refused)
+        FaceEntry(id, photo, uri, box, features, person, refused, quality)
+
+    /** Whether the face is clear enough to tell who it is (unknown counts as clear). */
+    val isClear: Boolean get() = quality.isNaN() || quality >= FaceIndex.CLEAR_FACE
+
+    /** How much the face counts in its person's average face: blurred or tiny ones count less. */
+    val weight: Float get() = if (quality.isNaN()) 4f else (quality - 8f).coerceAtLeast(0.5f)
 }
 
 /** A group of faces of one person; [name] is null until the user names them. */
@@ -50,11 +61,15 @@ class FaceIndex(
     val scanned: Set<String> = emptySet(),
     val nextId: Long = 1,
 ) {
-    /** A face found by the models, before it joins the index. */
+    /**
+     * A face found by the models, before it joins the index, with SFace's [features] as the
+     * model gives them (their length says how clearly it saw the face).
+     */
     class Found(val box: FloatArray, val features: FloatArray)
 
+    /** Each person's average face, the clearer faces counting more. */
     private val centroids: Map<Long, FloatArray> by lazy {
-        faces.groupBy { it.person }.mapValues { (_, list) -> mean(list.map { it.features }) }
+        faces.groupBy { it.person }.mapValues { (_, list) -> weightedMean(list) }
     }
 
     fun isScanned(photo: String) = photo in scanned
@@ -89,7 +104,7 @@ class FaceIndex(
         val newPeople = base.people.toMutableMap()
         val added = found.indices.map { i ->
             val person = assigned[i] ?: next++.also { newPeople[it] = Person(it) }
-            FaceEntry(next++, photo, uri, found[i].box.copyOf(), features[i], person)
+            FaceEntry(next++, photo, uri, found[i].box.copyOf(), features[i], person, quality = length(found[i].features))
         }
         return FaceIndex(kept + added, newPeople, base.scanned, next)
     }
@@ -192,16 +207,19 @@ class FaceIndex(
 
     /**
      * The people to list, named ones first by name, then the others by how many photos they are
-     * in; those seen in fewer than [minPhotos] photos are left out unless named.
+     * in; those seen in fewer than [minPhotos] photos are left out unless named, and so are
+     * those with no clear face ([FaceEntry.isClear]): a blurred, dark or tiny face does not look
+     * like its owner to SFace and would show them a second time as someone else.
      */
     fun summaries(minPhotos: Int = 1): List<PersonSummary> {
         val byPerson = faces.groupBy { it.person }
         return byPerson.mapNotNull { (id, list) ->
             val person = people[id] ?: return@mapNotNull null
             val photos = list.map { it.uri }.distinct()
-            if (person.name == null && photos.size < minPhotos) return@mapNotNull null
+            if (person.name == null && (photos.size < minPhotos || list.none { it.isClear })) return@mapNotNull null
             val centroid = centroids.getValue(id)
-            PersonSummary(person, list.maxBy { dot(it.features, centroid) }, photos)
+            val cover = list.filter { it.isClear }.ifEmpty { list }.maxBy { dot(it.features, centroid) }
+            PersonSummary(person, cover, photos)
         }.sortedWith(
             compareBy<PersonSummary> { it.person.name == null }
                 .thenBy { it.person.name?.lowercase() }
@@ -221,6 +239,17 @@ class FaceIndex(
             out.getOrPut(face.photo) { LinkedHashSet() }.add(name)
         }
         out.mapValues { (_, names) -> names.joinToString(" ") }
+    }
+
+    /**
+     * For an index of version 1, which did not keep how clear each face is: forgets the photos
+     * where only unnamed people appear, so they are analyzed again and their blurred faces no
+     * longer show someone twice. The photos of named people stay as they are.
+     */
+    private fun reanalyzeUnnamed(): FaceIndex {
+        val keep = faces.filter { people[it.person]?.name != null }.mapTo(HashSet()) { it.photo }
+        val again = faces.mapTo(HashSet()) { it.photo } - keep
+        return forgetPhotos(again)
     }
 
     /** Drops the people no face belongs to any more. */
@@ -254,6 +283,7 @@ class FaceIndex(
             for (r in f.refused) out.writeLong(r)
             out.writeInt(f.features.size)
             for (v in f.features) out.writeFloat(v)
+            out.writeFloat(f.quality)
         }
     }
 
@@ -267,13 +297,22 @@ class FaceIndex(
         /** The cosine between two people's average faces from which [consolidate] joins them. */
         const val MERGE_PEOPLE = 0.45f
 
+        /**
+         * The length of SFace's numbers, before scaling, from which a face counts as clear. It
+         * grows with how well the model sees the face: on Labeled Faces in the Wild, made small,
+         * blurred, dark and compressed as phone photos are, it is about 12 for most faces, and
+         * every face that looked like no other photo of its owner was below 10.1.
+         */
+        const val CLEAR_FACE = 10.5f
+
         private const val MAGIC = 0x50474643 // "PGFC"
-        private const val VERSION = 1
+        private const val VERSION = 2
 
         /** Reads an index written by [write]; throws [IOException] if it is not one. */
         fun read(input: DataInputStream): FaceIndex {
             if (input.readInt() != MAGIC) throw IOException("Not a faces index")
-            if (input.readInt() != VERSION) throw IOException("Unknown faces index version")
+            val version = input.readInt()
+            if (version != 1 && version != VERSION) throw IOException("Unknown faces index version")
             val nextId = input.readLong()
             val people = (0 until input.readInt()).associate {
                 val id = input.readLong()
@@ -290,9 +329,12 @@ class FaceIndex(
                 val refused = (0 until input.readInt()).mapTo(HashSet()) { input.readLong() }
                 val n = input.readInt()
                 if (n !in 1..4096) throw IOException("Bad faces index")
-                FaceEntry(id, photo, uri, box, FloatArray(n) { input.readFloat() }, person, refused)
+                val features = FloatArray(n) { input.readFloat() }
+                val quality = if (version >= 2) input.readFloat() else Float.NaN
+                FaceEntry(id, photo, uri, box, features, person, refused, quality)
             }
-            return FaceIndex(faces, people, scanned, nextId)
+            val index = FaceIndex(faces, people, scanned, nextId)
+            return if (version == 1) index.reanalyzeUnnamed() else index
         }
 
         /** [v] scaled to length 1 (unchanged if it is all zeros). */
@@ -310,10 +352,16 @@ class FaceIndex(
             return s
         }
 
-        /** The direction of the average of [vectors], of length 1. */
-        fun mean(vectors: List<FloatArray>): FloatArray {
-            val sum = FloatArray(vectors.first().size)
-            for (v in vectors) for (i in sum.indices) sum[i] += v[i]
+        /** The length of [v]. */
+        fun length(v: FloatArray): Float = sqrt(dot(v, v))
+
+        /** The direction of the average of [faces]' features, each counting as its [FaceEntry.weight]. */
+        fun weightedMean(faces: List<FaceEntry>): FloatArray {
+            val sum = FloatArray(faces.first().features.size)
+            for (f in faces) {
+                val w = f.weight
+                for (i in sum.indices) sum[i] += w * f.features[i]
+            }
             return normalized(sum)
         }
     }
