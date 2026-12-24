@@ -23,9 +23,21 @@ target_include_directories(raw PUBLIC ${LIBRAW_DIR})
 target_compile_definitions(raw PRIVATE LIBRAW_NODLL)
 target_compile_options(raw PRIVATE -w -O2 -fexceptions)
 
+# librtprocess (GPL-3.0-or-later; RawTherapee's demosaicing and highlight reconstruction),
+# pinned as a git submodule. Only the parts Photograin calls; no OpenMP, Photograin threads strips itself.
+set(RTPROCESS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/librtprocess/src)
+add_library(rtprocess STATIC
+    ${RTPROCESS_DIR}/demosaic/rcd.cc
+    ${RTPROCESS_DIR}/demosaic/amaze.cc
+    ${RTPROCESS_DIR}/demosaic/border.cc
+    ${RTPROCESS_DIR}/postprocess/hilite_recon.cc)
+target_include_directories(rtprocess PUBLIC ${RTPROCESS_DIR}/include)
+target_compile_definitions(rtprocess PUBLIC LIBRTPROCESS_STATIC)
+target_compile_options(rtprocess PRIVATE -w -O3)
+
 # Portable core: plain C++ with no Android or NDK dependency, so it can be reused elsewhere.
-add_library(raw_core STATIC raw_decoder.cpp dng_opcodes.cpp dng_writer.cpp)
-target_link_libraries(raw_core PUBLIC raw)
+add_library(raw_core STATIC raw_decoder.cpp raw_develop.cpp dng_opcodes.cpp dng_writer.cpp)
+target_link_libraries(raw_core PUBLIC raw rtprocess)
 target_compile_options(raw_core PRIVATE -Wall -O2 -fexceptions)
 
 if(ANDROID)

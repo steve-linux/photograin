@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "libraw/libraw.h"
+#include "raw_develop.h"
 
 namespace photograin {
 
@@ -71,7 +72,7 @@ public:
      * Decodes and demosaics. halfSize skips demosaicing and halves each side, for previews.
      * Without autoBright every file keeps its exposure, as an HDR merge of brackets needs.
      */
-    int develop(bool halfSize, bool autoBright = true);
+    int develop(bool halfSize, bool autoBright = true, const DevelopOptions& options = DevelopOptions());
     int developedWidth() const;
     int developedHeight() const;
     /**
@@ -90,7 +91,7 @@ private:
     /** Applies a DNG's gain maps and radial vignetting to the CFA data, before demosaicing. */
     void applyLensShading(const DngOpcodes& opcodes);
 
-    std::unique_ptr<LibRaw> raw_;
+    std::unique_ptr<RawProcessor> raw_;
     libraw_processed_image_t* image_ = nullptr;
 };
 

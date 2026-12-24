@@ -65,6 +65,7 @@ import io.github.steve_linux.photograin.data.FaceRecognizer
 import io.github.steve_linux.photograin.data.FaceStore
 import io.github.steve_linux.photograin.data.ModelPacks
 import io.github.steve_linux.photograin.data.SaveLocation
+import io.github.steve_linux.photograin.data.RawDemosaic
 import io.github.steve_linux.photograin.data.SettingsStore
 import io.github.steve_linux.photograin.data.ThemeMode
 import io.github.steve_linux.photograin.model.MaskQuality
@@ -81,6 +82,7 @@ private const val LICENSE_URL = "https://www.gnu.org/licenses/gpl-3.0.html"
 /** Open source code bundled in the app, with its license. */
 private val LIBRARIES = listOf(
     "LibRaw" to "LGPL-2.1",
+    "librtprocess (RawTherapee: RCD, AMaZE, highlight reconstruction)" to "GPL-3.0-or-later",
     "libjxl" to "BSD-3-Clause",
     "Highway" to "Apache-2.0 / BSD-3-Clause",
     "Brotli" to "MIT",
@@ -239,6 +241,13 @@ fun SettingsScreen(onClose: () -> Unit, onShowTips: () -> Unit) {
                 settings.selectionQuality,
                 onSubject = { q -> store.update { it.copy(subjectQuality = q) } },
                 onSelection = { q -> store.update { it.copy(selectionQuality = q) } },
+            )
+
+            RawSection(
+                settings.rawDemosaic,
+                settings.rawHighlights,
+                onDemosaic = { d -> store.update { it.copy(rawDemosaic = d) } },
+                onHighlights = { on -> store.update { it.copy(rawHighlights = on) } },
             )
 
             PeopleSection()
@@ -450,6 +459,55 @@ private fun MaskQualitySection(
                 onClick = { onChoose(quality) },
             )
         }
+    }
+}
+
+/**
+ * How RAW files are developed at full resolution: the demosaicing algorithm and highlight
+ * reconstruction (see raw_develop.h). Applies to photos opened afterwards.
+ */
+@Composable
+private fun RawSection(
+    demosaic: RawDemosaic,
+    highlights: Boolean,
+    onDemosaic: (RawDemosaic) -> Unit,
+    onHighlights: (Boolean) -> Unit,
+) {
+    Section(R.string.settings_raw)
+    Text(
+        stringResource(R.string.settings_raw_hint),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 16.dp),
+    )
+    val choices = listOf(
+        Triple(RawDemosaic.RCD, R.string.settings_raw_rcd, R.string.settings_raw_rcd_desc),
+        Triple(RawDemosaic.AMAZE, R.string.settings_raw_amaze, R.string.settings_raw_amaze_desc),
+        Triple(RawDemosaic.AHD, R.string.settings_raw_ahd, R.string.settings_raw_ahd_desc),
+    )
+    for ((value, title, desc) in choices) {
+        Choice(
+            title = stringResource(title),
+            subtitle = stringResource(desc),
+            selected = demosaic == value,
+            onClick = { onDemosaic(value) },
+        )
+    }
+    Row(
+        Modifier.fillMaxWidth()
+            .toggleable(value = highlights, role = Role.Switch, onValueChange = onHighlights)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.settings_raw_highlights), style = MaterialTheme.typography.bodyLarge)
+            Text(
+                stringResource(R.string.settings_raw_highlights_desc),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(checked = highlights, onCheckedChange = null, modifier = Modifier.padding(start = 16.dp))
     }
 }
 

@@ -71,7 +71,9 @@ Editor fotografico non distruttivo per Android, libero (GPL-3.0-or-later) e pens
   modificano in Display P3 senza perdere i colori più saturi; si esporta in sRGB, Display P3 o
   Adobe RGB con il profilo ICC incorporato.
 - **File RAW** (DNG, CR2, CR3, NEF, ARW, RAF, ORF, RW2 e altri) sviluppati con LibRaw:
-  anteprima rapida a metà risoluzione, esportazione a piena risoluzione con demosaicizzazione AHD;
+  anteprima rapida a metà risoluzione, esportazione a piena risoluzione con demosaicizzazione RCD
+  o AMaZE (da [librtprocess](https://github.com/CarVac/librtprocess), gli algoritmi di RawTherapee;
+  AHD resta tra le Impostazioni) e ricostruzione delle alte luci bruciate dai colori vicini;
   i dati restano a 16 bit per canale fino alla GPU, così ombre e luci si recuperano senza scalini.
   Dei DNG dei telefoni si applicano le correzioni che contengono (mappe di guadagno per angoli scuri e
   dominanti di colore, vignettatura radiale, distorsione e aberrazione cromatica), scritte dalla
@@ -201,9 +203,13 @@ app/src/main/java/io/github/steve_linux/photograin/
 └── ui/        Jetpack Compose: home, editor, pannelli strumenti, overlay di ritaglio
 app/src/main/cpp/
 ├── LibRaw/          sottomodulo git, versione 0.22.3
+├── librtprocess/    sottomodulo git, demosaicizzazione e alte luci di RawTherapee
 ├── libjxl/          sottomodulo git, JPEG XL 0.12.0
 ├── libavif/, aom/   sottomoduli git, AVIF 1.4.2 con l'encoder AV1 libaom 3.15.2
 ├── raw_decoder.*    C++ portabile, senza dipendenze Android
+├── raw_develop.*    RCD/AMaZE a strisce e ricostruzione delle alte luci, agganciati a LibRaw
+├── dng_opcodes.*    correzioni dei DNG (mappe di guadagno, vignettatura, distorsione)
+├── dng_writer.*     salvataggio DNG (Bayer o RGB lineare, 16 bit o virgola mobile)
 ├── image_codec.*    C++ portabile: codifica JPEG XL/AVIF, decodifica JPEG XL
 └── *_jni.cpp        collegamento JNI con l'app
 ```
@@ -219,7 +225,7 @@ così il risultato esportato corrisponde a quello visto a schermo.
 ## Compilare
 
 Serve JDK 17 o successivo, l'Android SDK (API 36) e l'NDK 27.0.12077973 con CMake 3.22.1
-(Gradle li scarica da solo se mancano). LibRaw, libjxl, libavif e libaom sono sottomoduli git:
+(Gradle li scarica da solo se mancano). LibRaw, librtprocess, libjxl, libavif e libaom sono sottomoduli git:
 
 ```
 git submodule update --init    # dopo il clone, una volta
@@ -239,6 +245,8 @@ GNU General Public License, versione 3 o (a tua scelta) qualsiasi versione succe
 Tutte le dipendenze (AndroidX, Jetpack Compose, Kotlin, kotlinx) sono Apache-2.0, compatibili con la GPL-3.0.
 LibRaw è distribuita con doppia licenza LGPL-2.1 o CDDL-1.0; Photograin la usa secondo la LGPL-2.1,
 compatibile con la GPL-3.0.
+librtprocess (demosaicizzazione RCD e AMaZE e ricostruzione delle alte luci di RawTherapee) è
+GPL-3.0-or-later.
 libjxl (con highway, brotli e skcms), libavif e libaom sono BSD, compatibili con la GPL-3.0.
 ncnn (BSD-3-Clause) con glslang (licenze BSD/MIT/Apache-2.0), il modello Real-ESRGAN (BSD-3-Clause)
 il modello U²-Net (Apache-2.0), il modello MI-GAN (MIT) e il modello MobileSAM (Apache-2.0) sono

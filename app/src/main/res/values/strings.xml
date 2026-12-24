@@ -309,6 +309,16 @@
     <string name="settings_model_sam2_tiny_desc">Selects the object under a tap more precisely than the included model, at medium quality. %1$s</string>
     <string name="settings_model_sam2_small">Object selection, high (SAM 2.1 small)</string>
     <string name="settings_model_sam2_small_desc">Like SAM 2.1 tiny, a little more precise and slower, at high quality. %1$s</string>
+    <string name="settings_raw">RAW development</string>
+    <string name="settings_raw_hint">How RAW files are turned into full color at full resolution, for zooming in and exporting. The quick preview is not affected. Applies to photos opened afterwards.</string>
+    <string name="settings_raw_rcd">RCD</string>
+    <string name="settings_raw_rcd_desc">Sharp, with few artifacts and fast. Recommended.</string>
+    <string name="settings_raw_amaze">AMaZE</string>
+    <string name="settings_raw_amaze_desc">The finest detail on low ISO photos, slower.</string>
+    <string name="settings_raw_ahd">AHD</string>
+    <string name="settings_raw_ahd_desc">The method used before, for comparison.</string>
+    <string name="settings_raw_highlights">Rebuild clipped highlights</string>
+    <string name="settings_raw_highlights_desc">Where only some colors are clipped, rebuild them from the colors around instead of fading to white: more detail in skies and bright skin.</string>
     <string name="settings_mask_quality">AI mask quality</string>
     <string name="settings_mask_quality_hint">A larger model is more precise but slower and needs more memory. Without its pack, or when memory is short, the next smaller model is used.</string>
     <string name="settings_quality_subject">Subject and Remove background</string>

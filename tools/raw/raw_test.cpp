@@ -155,14 +155,14 @@ float half(uint16_t h) {
     return std::ldexp(float(m + 1024), e - 25);
 }
 
-bool develop(const std::string& path, Developed* out) {
+bool develop(const std::string& path, Developed* out, const DevelopOptions& options = DevelopOptions()) {
     RawDecoder decoder;
     if (decoder.openFile(path.c_str()) != 0) return false;
     RawInfo info;
     if (decoder.probe(&info) != 0) return false;
     out->correctsLens = info.correctsLens;
     RawDecoder dev;
-    if (dev.openFile(path.c_str()) != 0 || dev.develop(false, false) != 0) return false;
+    if (dev.openFile(path.c_str()) != 0 || dev.develop(false, false, options) != 0) return false;
     out->width = dev.developedWidth();
     out->height = dev.developedHeight();
     out->rgba.resize(size_t(out->width) * out->height * 4);
@@ -293,6 +293,132 @@ void testFloatDng() {
     check(decoder.openFile(temp("float").c_str()) == 0, "LibRaw opens the floating point DNG");
 }
 
+/** A sharp, colorful test scene: rings of rising frequency plus colored stripes, linear 0..1. */
+void scene(int w, int h, std::vector<float>* rgb) {
+    rgb->resize(size_t(w) * h * 3);
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            const double dx = x - w / 2.0, dy = y - h / 2.0;
+            const double rings = 0.5 + 0.5 * std::cos((dx * dx + dy * dy) / 900.0);
+            const int band = (x / 7 + y / 11) % 3;
+            float* p = &(*rgb)[(size_t(y) * w + x) * 3];
+            for (int c = 0; c < 3; ++c) p[c] = static_cast<float>(0.1 + 0.6 * rings * (c == band ? 1.0 : 0.45));
+        }
+    }
+}
+
+double psnr(const Developed& a, const Developed& b) {
+    double sum = 0;
+    size_t n = 0;
+    // Leave out a border, where every method guesses.
+    for (int y = 8; y < a.height - 8; ++y) {
+        for (int x = 8; x < a.width - 8; ++x) {
+            for (int c = 0; c < 3; ++c) {
+                const double d = half(a.rgba[(size_t(y) * a.width + x) * 4 + c]) - half(b.rgba[(size_t(y) * b.width + x) * 4 + c]);
+                sum += d * d;
+                ++n;
+            }
+        }
+    }
+    return 10 * std::log10(1.0 / (sum / n));
+}
+
+void testDemosaic() {
+    const int w = 320, h = 600;  // several strips
+    std::vector<float> rgb;
+    scene(w, h, &rgb);
+    // The truth, as linear RGB that LibRaw develops without demosaicing.
+    DngImage truth;
+    truth.width = w;
+    truth.height = h;
+    truth.samples = 3;
+    truth.data16.resize(rgb.size());
+    for (size_t i = 0; i < rgb.size(); ++i) truth.data16[i] = static_cast<uint16_t>(rgb[i] * 60000);
+    writeDng(temp("truth").c_str(), truth);
+    DngImage mosaic = truth;
+    mosaic.samples = 1;
+    mosaic.data16.assign(size_t(w) * h, 0);
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            const int c = mosaic.cfa[(y & 1) * 2 + (x & 1)];
+            mosaic.data16[size_t(y) * w + x] = truth.data16[(size_t(y) * w + x) * 3 + c];
+        }
+    }
+    writeDng(temp("mosaic").c_str(), mosaic);
+    Developed reference, ahd, rcd, amaze;
+    DevelopOptions o;
+    o.reconstructHighlights = false;
+    check(develop(temp("truth"), &reference, o), "develops the linear reference");
+    o.demosaic = Demosaic::AHD;
+    check(develop(temp("mosaic"), &ahd, o), "develops with AHD");
+    o.demosaic = Demosaic::RCD;
+    check(develop(temp("mosaic"), &rcd, o), "develops with RCD");
+    o.demosaic = Demosaic::AMAZE;
+    check(develop(temp("mosaic"), &amaze, o), "develops with AMaZE");
+    const double pAhd = psnr(reference, ahd), pRcd = psnr(reference, rcd), pAmaze = psnr(reference, amaze);
+    std::printf("     PSNR against the truth: AHD %.2f dB, RCD %.2f dB, AMaZE %.2f dB\n", pAhd, pRcd, pAmaze);
+    check(pRcd > pAhd, "RCD is closer to the truth than AHD", pRcd - pAhd);
+    check(pAmaze > pAhd, "AMaZE is closer to the truth than AHD", pAmaze - pAhd);
+    // Strips: a tall image goes through several, and must show no seams.
+    check(pRcd > 30, "RCD result is sound", pRcd);
+}
+
+void testHighlights() {
+    // A neutral gradient overexposed on the right, under a white balance where green clips first.
+    const int w = 400, h = 200;
+    DngImage im;
+    im.width = w;
+    im.height = h;
+    im.samples = 1;
+    im.white = 16383;
+    im.asShotNeutral[0] = 0.5;
+    im.asShotNeutral[1] = 1;
+    im.asShotNeutral[2] = 0.7;
+    im.data16.resize(size_t(w) * h);
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            const double level = 3.0 * x / w;  // up to 3x the clip level
+            const int c = im.cfa[(y & 1) * 2 + (x & 1)];
+            const double v = level * im.asShotNeutral[c] * 16383;
+            im.data16[size_t(y) * w + x] = static_cast<uint16_t>(std::min(v, 16383.0));
+        }
+    }
+    writeDng(temp("highlights").c_str(), im);
+    auto tint = [](const Developed& d) {
+        // Largest channel spread in the overexposed band, relative to its brightness.
+        double worst = 0;
+        for (int x = d.width / 3 + 4; x < d.width * 2 / 3; x += 3) {
+            const size_t i = (size_t(d.height / 2) * d.width + x) * 4;
+            const double r = half(d.rgba[i]), g = half(d.rgba[i + 1]), b = half(d.rgba[i + 2]);
+            const double m = std::max({r, g, b, 1e-6});
+            worst = std::max(worst, (m - std::min({r, g, b})) / m);
+        }
+        return worst;
+    };
+    Developed rebuilt, blended;
+    DevelopOptions o;
+    check(develop(temp("highlights"), &rebuilt, o), "develops with highlight reconstruction");
+    o.reconstructHighlights = false;
+    check(develop(temp("highlights"), &blended, o), "develops with highlight blending");
+    if (std::getenv("RAW_TEST_VERBOSE")) {
+        for (int x = 0; x < w; x += 25) {
+            const size_t i = (size_t(h / 2) * w + x) * 4;
+            std::printf("     x=%d rebuilt %.3f %.3f %.3f blended %.3f %.3f %.3f\n", x, half(rebuilt.rgba[i]),
+                        half(rebuilt.rgba[i + 1]), half(rebuilt.rgba[i + 2]), half(blended.rgba[i]),
+                        half(blended.rgba[i + 1]), half(blended.rgba[i + 2]));
+        }
+    }
+    const double tr = tint(rebuilt), tb = tint(blended);
+    std::printf("     tint in the clipped band: reconstruction %.3f, blend %.3f\n", tr, tb);
+    check(tr < 0.1, "reconstructed highlights stay neutral", tr);
+    auto at = [&](const Developed& d, int x) { return half(d.rgba[(size_t(h / 2) * w + x) * 4 + 1]); };
+    // Past x = 133 green is clipped; red and blue still carry the gradient.
+    check(at(rebuilt, 250) - at(rebuilt, 150) > 0.1, "reconstruction keeps the gradient where green clipped",
+          at(rebuilt, 250) - at(rebuilt, 150));
+    check(at(rebuilt, 300) > at(blended, 300) + 0.05, "reconstruction keeps more highlight range than blending",
+          at(rebuilt, 300) - at(blended, 300));
+}
+
 }  // namespace
 
 int main() {
@@ -300,6 +426,8 @@ int main() {
     testWarp();
     testMalformed();
     testFloatDng();
+    testDemosaic();
+    testHighlights();
     std::printf(failures == 0 ? "\nall passed\n" : "\n%d failed\n", failures);
     return failures == 0 ? 0 : 1;
 }

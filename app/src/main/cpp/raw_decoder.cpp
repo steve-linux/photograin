@@ -60,7 +60,7 @@ DngOpcodes readOpcodes(const LibRaw& raw) {
 
 }  // namespace
 
-RawDecoder::RawDecoder() : raw_(new LibRaw(LIBRAW_OPTIONS_NONE)) {}
+RawDecoder::RawDecoder() : raw_(new RawProcessor()) {}
 
 RawDecoder::~RawDecoder() { releaseImage(); }
 
@@ -120,7 +120,7 @@ void RawDecoder::colorInfo(RawColorInfo* info) const {
     }
 }
 
-int RawDecoder::develop(bool halfSize, bool autoBright) {
+int RawDecoder::develop(bool halfSize, bool autoBright, const DevelopOptions& options) {
     releaseImage();
     libraw_output_params_t& p = raw_->imgdata.params;
     p.user_flip = 0;        // orientation is applied later, on the GPU
@@ -130,8 +130,8 @@ int RawDecoder::develop(bool halfSize, bool autoBright) {
     p.gamm[1] = 12.92;
     p.use_camera_wb = 1;
     p.half_size = halfSize ? 1 : 0;
-    p.user_qual = 3;        // AHD demosaicing
-    p.highlight = 2;        // blend clipped channels instead of tinting them magenta
+    p.user_qual = 3;        // AHD where RCD and AMaZE do not apply (X-Trans, unusual sensors)
+    p.highlight = 2;        // blend clipped channels instead of tinting them magenta, unless prepare() reconstructs them
     // Auto brightness clips the brightest 0.2% instead of 1%, keeping more highlight detail.
     p.auto_bright_thr = 0.002f;
     p.no_auto_bright = autoBright ? 0 : 1;
@@ -140,6 +140,7 @@ int RawDecoder::develop(bool halfSize, bool autoBright) {
     if (ret != LIBRAW_SUCCESS) return ret;
     const DngOpcodes opcodes = readOpcodes(*raw_);
     applyLensShading(opcodes);
+    raw_->prepare(options, halfSize);
     ret = raw_->dcraw_process();
     if (ret != LIBRAW_SUCCESS) return ret;
     image_ = raw_->dcraw_make_mem_image(&ret);

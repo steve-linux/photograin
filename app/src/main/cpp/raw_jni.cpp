@@ -80,13 +80,18 @@ Java_io_github_steve_1linux_photograin_data_RawImage_nativeProbe(
 
 JNIEXPORT jlong JNICALL
 Java_io_github_steve_1linux_photograin_data_RawImage_nativeDevelop(
-        JNIEnv* env, jobject, jstring path, jboolean halfSize, jboolean autoBright) {
+        JNIEnv* env, jobject, jstring path, jboolean halfSize, jboolean autoBright, jint demosaic,
+        jboolean reconstructHighlights) {
     auto* decoder = new RawDecoder();
     if (!open(env, decoder, path)) {
         delete decoder;
         return 0;
     }
-    int ret = decoder->develop(halfSize == JNI_TRUE, autoBright == JNI_TRUE);
+    photograin::DevelopOptions options;
+    options.demosaic = demosaic == 0 ? photograin::Demosaic::AHD
+                     : demosaic == 2 ? photograin::Demosaic::AMAZE : photograin::Demosaic::RCD;
+    options.reconstructHighlights = reconstructHighlights == JNI_TRUE;
+    int ret = decoder->develop(halfSize == JNI_TRUE, autoBright == JNI_TRUE, options);
     if (ret != 0) {
         delete decoder;
         throwIo(env, RawDecoder::errorMessage(ret));

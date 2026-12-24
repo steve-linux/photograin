@@ -61,7 +61,9 @@ object RawImage {
      * [autoBright] off keeps the exposure the camera recorded, so bracketed shots stay apart.
      */
     fun develop(context: Context, uri: Uri, halfSize: Boolean, autoBright: Boolean = true): Bitmap = withPath(context, uri) { path ->
-        val handle = nativeDevelop(path, halfSize, autoBright)
+        // Demosaicing and highlight reconstruction as chosen in Settings.
+        val settings = SettingsStore.get(context).value
+        val handle = nativeDevelop(path, halfSize, autoBright, settings.rawDemosaic.ordinal, settings.rawHighlights)
         try {
             val bitmap = Bitmap.createBitmap(nativeWidth(handle), nativeHeight(handle), Bitmap.Config.RGBA_F16)
             nativeCopyTo(handle, bitmap)
@@ -125,7 +127,9 @@ object RawImage {
         runCatching { OsConstants.S_ISREG(Os.fstat(pfd.fileDescriptor).st_mode) }.getOrDefault(false)
 
     @JvmStatic private external fun nativeProbe(path: String, color: FloatArray): Array<String>?
-    @JvmStatic private external fun nativeDevelop(path: String, halfSize: Boolean, autoBright: Boolean): Long
+    @JvmStatic private external fun nativeDevelop(
+        path: String, halfSize: Boolean, autoBright: Boolean, demosaic: Int, reconstructHighlights: Boolean,
+    ): Long
     @JvmStatic private external fun nativeWidth(handle: Long): Int
     @JvmStatic private external fun nativeHeight(handle: Long): Int
     @JvmStatic private external fun nativeCopyTo(handle: Long, bitmap: Bitmap)
