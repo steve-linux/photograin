@@ -4,6 +4,7 @@ package io.github.steve_linux.photograin.data
 import android.content.Context
 import android.net.Uri
 import io.github.steve_linux.photograin.model.CubeLut
+import io.github.steve_linux.photograin.model.DcpCamera
 import io.github.steve_linux.photograin.model.DcpProfile
 import io.github.steve_linux.photograin.model.LightroomImport
 import io.github.steve_linux.photograin.model.LightroomPreset
@@ -39,8 +40,10 @@ class LookLibrary(private val context: Context) {
      * not usable. A DNG camera profile (.dcp) is baked into a .cube table first (see DcpProfile).
      */
     fun importLut(uri: Uri): LutEntry {
+        var dcp: ByteArray? = null
         val bytes = readLimited(uri, MAX_LUT_BYTES).let { raw ->
             if (!DcpProfile.isDcp(raw)) return@let raw
+            dcp = raw
             val profile = try {
                 DcpProfile.parse(raw)
             } catch (e: IllegalArgumentException) {
@@ -55,19 +58,25 @@ class LookLibrary(private val context: Context) {
             throw IOException(e.message, e)
         }
         val id = sha256(bytes)
+        // The profile itself is kept too: its color matrices apply when developing RAW files.
+        dcp?.let { File(lutDir, "$id.dcp").writeBytes(it) }
+        cache.remove(id)
         luts().firstOrNull { it.id == id }?.let { return it }
         File(lutDir, "$id.cube").writeBytes(bytes)
         val name = lut.title ?: ImageLoader.queryName(context, uri)?.substringBeforeLast('.') ?: "LUT"
         val entry = LutEntry(id, name)
         writeList(lutIndex, LutEntry.serializer(), luts() + entry)
-        cache[id] = lut
+        cache[id] = lut.withCamera(dcp?.let(::cameraOf))
         return entry
     }
 
     /** The parsed LUT, or null if it is missing (deleted, or a recipe from another device). */
     fun loadLut(id: String): CubeLut? = cache[id] ?: runCatching {
-        CubeLut.parse(File(lutDir, "$id.cube").readText())
+        val dcp = File(lutDir, "$id.dcp").takeIf { it.isFile }?.readBytes()
+        CubeLut.parse(File(lutDir, "$id.cube").readText()).withCamera(dcp?.let(::cameraOf))
     }.getOrNull()?.also { cache[id] = it }
+
+    private fun cameraOf(dcp: ByteArray): DcpCamera? = runCatching { DcpProfile.parse(dcp).camera }.getOrNull()
 
     /** The imported table [profile] uses, or null for a built-in profile or a missing table. */
     fun profileLut(profile: Profile): CubeLut? = profile.lutId?.let(::loadLut)
@@ -75,6 +84,7 @@ class LookLibrary(private val context: Context) {
     fun deleteLut(id: String) {
         writeList(lutIndex, LutEntry.serializer(), luts().filter { it.id != id })
         File(lutDir, "$id.cube").delete()
+        File(lutDir, "$id.dcp").delete()
         cache.remove(id)
     }
 

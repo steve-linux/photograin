@@ -18,7 +18,10 @@ Editor fotografico non distruttivo per Android, libero (GPL-3.0-or-later) e pens
 - **Profili**: la resa di partenza su cui lavorano le altre regolazioni, con intensità 0–200%:
   Colore, Neutro, Paesaggio, Ritratto, Vivido, Monocromatico e profili creativi (Vintage,
   Cinematografico, Pellicola calda, Moderno freddo, B&N contrastato, Seppia), scritti da zero per
-  Photograin; anche un LUT `.cube` importato può fare da profilo.
+  Photograin; anche un LUT `.cube` importato può fare da profilo, o un profilo fotocamera DNG
+  (`.dcp`): sui RAW della sua fotocamera le sue matrici colore sostituiscono quelle standard,
+  miscelate tra le due luci di calibrazione secondo il bilanciamento del bianco, e mappe
+  tinta/saturazione, look e curva tonale diventano una tabella 3D.
 - **Stili**: preset pronti (Vivace, Caldo, Freddo, Morbido, Pellicola, B/N…) e preset personali
   salvabili; importazione di LUT `.cube` (3D e 1D) applicati sulla GPU con intensità regolabile.
 - **Preset di Lightroom**: «Importa preset Lightroom» in Stili legge i file `.xmp` (Lightroom Classic

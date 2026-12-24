@@ -50,7 +50,7 @@ object RawImage {
         val v = nativeProbe(path, color) ?: throw IOException("Cannot read $uri")
         Info(
             v[0].toInt(), v[1].toInt(), flipToExif(v[2].toInt()), v[3], v[4], v[5],
-            v[6].toDoubleOrNull() ?: 0.0, v[7].toDoubleOrNull() ?: 0.0, RawColor.unpack(color),
+            v[6].toDoubleOrNull() ?: 0.0, v[7].toDoubleOrNull() ?: 0.0, RawColor.unpack(color)?.withCamera("${v[3]} ${v[4]}"),
             correctsLens = v.getOrNull(8) == "1",
         )
     }
