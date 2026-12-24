@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "lens_undistort.h"
 #include "pano_stitch.h"
 
 using photograin::PanoAlignment;
@@ -226,6 +227,39 @@ Java_io_github_steve_1linux_photograin_data_PanoramaStitcher_nativeBlenderFinish
 JNIEXPORT void JNICALL
 Java_io_github_steve_1linux_photograin_data_PanoramaStitcher_nativeBlenderRelease(JNIEnv*, jobject, jlong handle) {
     delete reinterpret_cast<PanoBlender*>(handle);
+}
+
+/**
+ * Corrects one shot's lens before stitching. [params]: axisX, axisY, scale, five distortion
+ * terms, projection, focal, red (3), blue (3), vignetting (3), vignetting scale; see LensUndistort.
+ */
+JNIEXPORT jboolean JNICALL
+Java_io_github_steve_1linux_photograin_data_PanoramaStitcher_nativeUndistort(
+        JNIEnv* env, jobject, jobject bitmap, jdoubleArray params) {
+    if (params == nullptr || env->GetArrayLength(params) < 20) {
+        throwIo(env, "Bad lens parameters");
+        return JNI_FALSE;
+    }
+    double v[20];
+    env->GetDoubleArrayRegion(params, 0, 20, v);
+    photograin::LensUndistort lens;
+    lens.axisX = v[0];
+    lens.axisY = v[1];
+    lens.scale = v[2];
+    for (int i = 0; i < 5; ++i) lens.distortion[i] = v[3 + i];
+    lens.projection = static_cast<int>(v[8]);
+    lens.focal = v[9];
+    for (int i = 0; i < 3; ++i) {
+        lens.red[i] = v[10 + i];
+        lens.blue[i] = v[13 + i];
+        lens.vignette[i] = v[16 + i];
+    }
+    lens.vignetteScale = v[19];
+    PanoSource source;
+    if (!lock(env, bitmap, &source)) return JNI_FALSE;
+    const bool ok = photograin::undistort(lens, source.pixels, source.width, source.height, source.stride, source.half);
+    AndroidBitmap_unlockPixels(env, bitmap);
+    return ok ? JNI_TRUE : JNI_FALSE;
 }
 
 }  // extern "C"

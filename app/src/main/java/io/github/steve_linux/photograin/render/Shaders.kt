@@ -25,11 +25,25 @@ uniform bool uLensOn;
 uniform vec3 uLensAxes;
 uniform vec4 uLensDist;
 uniform float uLensDist4;
+// Fisheye straightening: x is the projection (0 rectilinear, see LensProjection), y the focal length.
+uniform vec2 uLensFish;
 
 vec2 lensPoint(vec2 uv) {
     vec2 d = (uv - 0.5) * uLensAxes.z;
     float r = length(d * uLensAxes.xy);
-    float gain = (((uLensDist4 * r + uLensDist.w) * r + uLensDist.z) * r + uLensDist.y) * r + uLensDist.x;
+    float p = r;
+    if (uLensFish.x > 0.5 && r > 1e-6) {
+        float f = uLensFish.y;
+        float t = atan(r / f);
+        int kind = int(uLensFish.x + 0.5);
+        if (kind == 1) p = f * t;
+        else if (kind == 2) p = 2.0 * f * sin(0.5 * t);
+        else if (kind == 3) p = 2.0 * f * tan(0.5 * t);
+        else if (kind == 4) p = f * sin(t);
+        else p = 1.47 * f * sin(0.713 * t);
+    }
+    float gain = (((uLensDist4 * p + uLensDist.w) * p + uLensDist.z) * p + uLensDist.y) * p + uLensDist.x;
+    if (r > 1e-6) gain *= p / r;
     return d * gain + 0.5;
 }
 """

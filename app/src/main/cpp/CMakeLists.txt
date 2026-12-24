@@ -59,7 +59,7 @@ if(ANDROID)
 endif()
 
 # Panorama stitching: own code only, like the HDR merge.
-add_library(pano_core STATIC pano_stitch.cpp)
+add_library(pano_core STATIC pano_stitch.cpp lens_undistort.cpp)
 target_compile_options(pano_core PRIVATE -Wall -O3 -fexceptions)
 
 if(ANDROID)

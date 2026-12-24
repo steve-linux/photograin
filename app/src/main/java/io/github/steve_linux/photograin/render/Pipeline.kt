@@ -577,6 +577,7 @@ internal class Pipeline {
             program.vec3("uLensAxes", lens.axisX.toFloat(), lens.axisY.toFloat(), lens.scale.toFloat())
             program.vec4("uLensDist", lens.profile.distortion.take(4).map(Double::toFloat).toFloatArray())
             program.float("uLensDist4", lens.profile.distortion[4].toFloat())
+            program.vec2("uLensFish", lens.profile.projection.ordinal.toFloat(), lens.profile.focal.toFloat())
         }
     }
 

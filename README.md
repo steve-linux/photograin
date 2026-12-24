@@ -78,6 +78,9 @@ Editor fotografico non distruttivo per Android, libero (GPL-3.0-or-later) e pens
   Dei DNG dei telefoni si applicano le correzioni che contengono (mappe di guadagno per angoli scuri e
   dominanti di colore, vignettatura radiale, distorsione e aberrazione cromatica), scritte dalla
   specifica DNG pubblica senza l'SDK Adobe.
+- **Correzione dell'obiettivo** con i profili [Lensfun](https://lensfun.github.io/) inclusi (1.580 obiettivi,
+  CC BY-SA 3.0): distorsione, aberrazione cromatica e vignettatura; i fisheye vengono raddrizzati in
+  una foto rettilinea. Nei panorami da RAW il profilo si applica prima dell'allineamento.
 - **Ingrandimento** 2× o 4× all'esportazione, con interpolazione bicubica oppure con l'IA
   ([Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) eseguito da ncnn, sulla GPU con Vulkan
   quando c'è): il modello è incluso nell'app, nessuna connessione. Provenienza in [docs/MODELS.md](docs/MODELS.md).

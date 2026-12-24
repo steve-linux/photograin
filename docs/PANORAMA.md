@@ -54,6 +54,7 @@ ridurla, la schermata lo dice.
   ancora gli oggetti in movimento.
 - Non c'è la "deformazione dei bordi" (*boundary warp*) di Lightroom, che stira il panorama per
   riempire il rettangolo; il riempimento con l'IA dei bordi è un possibile passo successivo.
-- I RAW vengono sviluppati senza correzione della distorsione dell'obiettivo; i JPEG dei telefoni
-  sono già corretti.
+- I RAW vengono corretti con il profilo Lensfun dell'obiettivo (distorsione, aberrazione cromatica e
+  vignettatura) prima dell'allineamento; i DNG dei telefoni si correggono da soli e i JPEG escono già
+  corretti dalla fotocamera. I fisheye non vengono raddrizzati per il panorama.
 - Il risultato è un JPEG a 8 bit, non un DNG panoramico.

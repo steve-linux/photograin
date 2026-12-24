@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Read Lensfun v0.3.4 data/db and emit the rectilinear profiles used by Photograin."""
+"""Read Lensfun's data/db and emit the profiles used by Photograin: rectilinear lenses and fisheyes."""
 import json
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+PROJECTIONS = ("rectilinear", "fisheye", "equisolid", "stereographic", "orthographic", "fisheye_thoby")
 cameras = []
 lenses = []
 for path in sorted(Path(sys.argv[1]).glob("*.xml")):
@@ -13,7 +14,10 @@ for path in sorted(Path(sys.argv[1]).glob("*.xml")):
         cameras.append(dict(make=item.findtext("maker"), model=item.findtext("model"),
                             mount=item.findtext("mount"), crop=float(item.findtext("cropfactor"))))
     for item in root.findall("lens"):
-        if item.findtext("type", "rectilinear") != "rectilinear" or item.find("center") is not None:
+        # Fisheyes get straightened in the app; panoramic and equirectangular lenses are left out,
+        # as are off-center calibrations.
+        kind = (item.findtext("type") or "rectilinear").strip()
+        if kind not in PROJECTIONS or item.find("center") is not None:
             continue
         rows = []
         for calib in item.findall("calibration/*"):
@@ -39,11 +43,14 @@ for path in sorted(Path(sys.argv[1]).glob("*.xml")):
         if rows:
             ratio = item.findtext("aspect-ratio", "3:2")
             parts = list(map(float, ratio.split(":")))
-            lenses.append(dict(names=[n.text for n in item.findall("model") if n.text],
-                               mounts=[m.text for m in item.findall("mount") if m.text],
-                               crop=float(item.findtext("cropfactor")),
-                               aspect=parts[0] / parts[1] if len(parts) == 2 else parts[0],
-                               rows=rows))
+            lens = dict(names=[n.text for n in item.findall("model") if n.text],
+                        mounts=[m.text for m in item.findall("mount") if m.text],
+                        crop=float(item.findtext("cropfactor")),
+                        aspect=parts[0] / parts[1] if len(parts) == 2 else parts[0],
+                        rows=rows)
+            if kind != "rectilinear":
+                lens["type"] = kind
+            lenses.append(lens)
 def encode(row):
     return json.dumps(row, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
 

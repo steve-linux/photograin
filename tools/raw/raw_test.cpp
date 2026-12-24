@@ -11,6 +11,7 @@
 
 #include "dng_opcodes.h"
 #include "dng_writer.h"
+#include "lens_undistort.h"
 #include "raw_decoder.h"
 
 using namespace photograin;
@@ -420,6 +421,36 @@ void testHighlights() {
           at(rebuilt, 300) - at(blended, 300));
 }
 
+void testUndistort() {
+    // 8-bit RGBA with a bright dot; identity leaves it alone, barrel correction moves it outward.
+    const int w = 120, h = 80;
+    std::vector<uint8_t> img(size_t(w) * h * 4, 20);
+    auto put = [&](int x, int y) { for (int c = 0; c < 3; ++c) img[(size_t(y) * w + x) * 4 + c] = 250; };
+    put(100, 60);
+    std::vector<uint8_t> same = img;
+    LensUndistort identity;
+    check(undistort(identity, same.data(), w, h, w * 4, false), "lens correction runs");
+    check(same == img, "an empty profile leaves the shot as it was");
+    LensUndistort barrel;
+    const double diag = std::hypot(double(w), double(h));
+    barrel.axisX = 2 * w / diag;
+    barrel.axisY = 2 * h / diag;
+    barrel.distortion[2] = -0.1;  // reads nearer the center: what was at the dot shows farther out
+    barrel.distortion[0] = 1;
+    std::vector<uint8_t> out = img;
+    undistort(barrel, out.data(), w, h, w * 4, false);
+    int bx = 0, by = 0, best = 0;
+    for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) {
+        const int v = out[(size_t(y) * w + x) * 4 + 1];
+        if (v > best) { best = v; bx = x; by = y; }
+    }
+    check(bx > 100 && by > 60, "barrel correction pushes an off-center point outward", std::hypot(bx - 100.0, by - 60.0));
+    // Half floats keep their values through an identity pass.
+    std::vector<uint16_t> halfImg(size_t(w) * h * 4, 0x3800);  // 0.5
+    undistort(identity, halfImg.data(), w, h, w * 8, true);
+    check(halfImg[(size_t(40) * w + 60) * 4] == 0x3800, "half float shots stay exact");
+}
+
 }  // namespace
 
 int main() {
@@ -429,6 +460,7 @@ int main() {
     testFloatDng();
     testDemosaic();
     testHighlights();
+    testUndistort();
     std::printf(failures == 0 ? "\nall passed\n" : "\n%d failed\n", failures);
     return failures == 0 ? 0 : 1;
 }
