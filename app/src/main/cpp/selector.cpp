@@ -171,6 +171,9 @@ bool Selector::encode(const uint8_t* rgba, int w, int h, int stride, std::string
     }
     // Clones: the run's memory goes when it ends (extract gives fp32 whatever the storage).
     embedding_ = out.clone();
+    // MobileSAM's masks cover the padded square, the image only its top left.
+    maskW_ = sam2_ ? kMaskSize : std::max(1, w * kMaskSize / kSize);
+    maskH_ = sam2_ ? kMaskSize : std::max(1, h * kMaskSize / kSize);
     if (sam2_) {
         features0_ = f0.clone();
         features1_ = f1.clone();
@@ -218,15 +221,50 @@ bool Selector::select(const float* coords, const int* labels, int n, float* out,
         *error = "Inference failed";
         return false;
     }
-    // One tap is ambiguous (a shirt or the whole person): the three answers for it are scored,
-    // and the best one wins. With more taps the single answer for them is better.
-    int best = 0;
-    if (n == 1) {
-        best = 1;
-        for (int i = 2; i < 4; i++) if (scores[i] > scores[best]) best = i;
-    }
+    // With more taps the single answer for them is better; one tap is ambiguous.
+    int best = n == 1 ? pickWhole(masks, scores) : 0;
     std::copy_n(static_cast<const float*>(masks.channel(best)), kMaskSize * kMaskSize, out);
     return true;
+}
+
+int Selector::pickWhole(const ncnn::Mat& masks, const ncnn::Mat& scores) const {
+    // One tap gives three answers, from a part (a jacket) to the whole object (the person
+    // wearing it), each with a score. The part often scores a little higher, and picking it
+    // made a tap on a dark jacket select only the jacket. The largest answer scoring nearly as
+    // well wins instead, as long as it is a clean shape: steady when the threshold moves
+    // (SAM's stability score), rather than a speckled area spilling over several things, and
+    // not most of the photo.
+    constexpr float kScoreMargin = 0.15f;
+    constexpr float kMinScore = 0.5f;
+    constexpr float kMinStability = 0.7f;
+    constexpr float kMaxArea = 0.7f;
+    int best = 1;
+    for (int i = 2; i < 4; i++) if (scores[i] > scores[best]) best = i;
+    long areas[4] = {0, 0, 0, 0};
+    float stability[4] = {0.f, 0.f, 0.f, 0.f};
+    for (int i = 1; i < 4; i++) {
+        const float* m = masks.channel(i);
+        long inside = 0, firm = 0, loose = 0;
+        for (int y = 0; y < maskH_; y++) {
+            const float* row = m + y * kMaskSize;
+            for (int x = 0; x < maskW_; x++) {
+                float v = row[x];
+                if (v > 0.f) inside++;
+                if (v > 1.f) firm++;
+                if (v > -1.f) loose++;
+            }
+        }
+        areas[i] = inside;
+        stability[i] = loose > 0 ? static_cast<float>(firm) / loose : 0.f;
+    }
+    const long total = static_cast<long>(maskW_) * maskH_;
+    int pick = best;
+    for (int i = 1; i < 4; i++) {
+        if (scores[i] < scores[best] - kScoreMargin || scores[i] < kMinScore) continue;
+        if (stability[i] < kMinStability || areas[i] > kMaxArea * total) continue;
+        if (areas[i] > areas[pick]) pick = i;
+    }
+    return pick;
 }
 
 }  // namespace photograin

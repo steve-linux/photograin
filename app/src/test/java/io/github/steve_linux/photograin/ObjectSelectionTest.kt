@@ -112,7 +112,9 @@ class ObjectSelectionTest {
         val subjects = Subjects(main, mapOf(points to cup))
         assertSame(main, subjects.of(Mask(MaskType.SUBJECT)))
         assertSame(cup, subjects.of(Mask(MaskType.SUBJECT, points = points)))
-        assertNull(subjects.of(Mask(MaskType.SUBJECT, points = listOf(0.5f, 0.5f, 1f))))
+        // A tap still being worked out shows what came before it: here the main subject.
+        assertSame(main, subjects.of(Mask(MaskType.SUBJECT, points = listOf(0.5f, 0.5f, 1f))))
+        assertNull(Subjects(objects = mapOf(points to cup)).of(Mask(MaskType.SUBJECT, points = listOf(0.5f, 0.5f, 1f))))
     }
 
     @Test

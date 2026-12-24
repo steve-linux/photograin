@@ -111,7 +111,8 @@ fun LocalPanel(
     onAdd: (MaskType) -> Unit,
     onSelect: (Int?) -> Unit,
     onDelete: (Int) -> Unit,
-    onDuplicate: (Int) -> Unit,
+    /** Duplicates the mask at the index, naming the copy (blank for the automatic name). */
+    onDuplicate: (Int, String) -> Unit,
     onParam: (LocalParamSpec, Float) -> Unit,
     onResetParam: (LocalParamSpec) -> Unit,
     /** Live change of the selected mask's own tone curve; [onChangeFinished] commits it. */
@@ -178,7 +179,7 @@ fun LocalPanel(
                         FilterChip(
                             selected = i == selected,
                             onClick = { onSelect(if (i == selected) null else i) },
-                            label = { Text(local.name.ifBlank { stringResource(maskName(local.mask.type), i + 1) }) },
+                            label = { Text(local.name.ifBlank { stringResource(maskName(local.mask.type), typeNumber(masks.map { it.mask.type }, i)) }) },
                             trailingIcon = if (!local.enabled) ({ Text(stringResource(R.string.mask_off)) }) else null,
                         )
                     }
@@ -267,7 +268,9 @@ fun LocalPanel(
                     IconToggleButton(checked = showMask, onCheckedChange = onShowMask) {
                         Icon(Icons.Outlined.Visibility, contentDescription = stringResource(R.string.local_show_mask))
                     }
-                    IconButton(enabled = masks.size < LocalAdjustment.MAX, onClick = { onDuplicate(index) }) {
+                    // A named mask's copy is "<name> copy"; an unnamed one gets the next number of its type.
+                    val copyName = if (whole.name.isBlank()) "" else stringResource(R.string.mask_copy_name, whole.name)
+                    IconButton(enabled = masks.size < LocalAdjustment.MAX, onClick = { onDuplicate(index, copyName.take(60)) }) {
                         Icon(Icons.Outlined.ContentCopy, contentDescription = stringResource(R.string.mask_duplicate))
                     }
                     IconButton(onClick = { onDelete(index) }) {
@@ -679,6 +682,10 @@ private fun rangeLabel(type: RangeType): Int = when (type) {
     RangeType.COLOR -> R.string.range_color_chip
 }
 
+/** Numbers each mask among those of its own type, so a "Linear 1" is followed by a "Radial 1", not a "Radial 2". */
+internal fun typeNumber(types: List<MaskType>, index: Int): Int =
+    types.take(index + 1).count { it == types[index] }
+
 private fun maskName(type: MaskType): Int = when (type) {
     MaskType.LINEAR -> R.string.local_linear_n
     MaskType.RADIAL -> R.string.local_radial_n
@@ -753,7 +760,7 @@ private fun ComponentControls(
                     MaskOperation.SUBTRACT -> "− "
                     MaskOperation.INTERSECT -> "∩ "
                 }
-                Text(symbol + stringResource(maskName(part.mask.type), i + 1))
+                Text(symbol + stringResource(maskName(part.mask.type), typeNumber(mask.parts.map { it.mask.type }, i)))
             })
         }
     }
@@ -788,7 +795,7 @@ private fun ComponentControls(
     operation?.let { op ->
         Row(Modifier.horizontalScrollWithHint(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (type in MaskType.entries.filter { it != MaskType.FULL }) {
-                AssistChip(onClick = { onAdd(type, op); operation = null }, label = { Text(stringResource(maskName(type), mask.parts.size + 1)) })
+                AssistChip(onClick = { onAdd(type, op); operation = null }, label = { Text(stringResource(addLabel(type))) })
             }
         }
     }
