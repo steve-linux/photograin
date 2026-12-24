@@ -942,6 +942,8 @@
     <string name="content">Content</string>
     <string name="content_not_analyzed">Not analyzed yet</string>
     <string name="content_nothing">Nothing recognized</string>
+    <!-- Which words of the AI search pack name what a photo shows: "it" for its Italian words, "en" for its English ones. -->
+    <string name="content_words_language">en</string>
     <string name="keywords">Keywords</string>
     <string name="keywords_edit">Edit</string>
     <string name="keywords_none">No keywords</string>
@@ -964,7 +966,7 @@
     <string name="album_remove_photo">Remove from album</string>
     <string name="album_empty">This album is empty. Select photos in the Gallery and add them with the album button.</string>
     <string name="gallery_search">Search</string>
-    <string name="gallery_search_hint">Name, person, keyword, album or content (sky, sea…)</string>
+    <string name="gallery_search_hint">Name, person, keyword, album or content (dog, sea…)</string>
     <string name="gallery_searching">Searching… %1$d of %2$d photos</string>
     <string name="gallery_search_none">No photos found</string>
     <plurals name="gallery_search_found">
@@ -974,7 +976,7 @@
     <string name="gallery_analyze">Analyze</string>
     <string name="gallery_analyze_selected">Analyze content</string>
     <string name="gallery_analyzing">Analyzing content: %1$d of %2$d</string>
-    <string name="gallery_analyze_needs_pack">Install the AI masks pack in Settings to search photos by content.</string>
+    <string name="gallery_analyze_needs_pack">Install the AI search pack (or the AI masks pack) in Settings to search photos by content.</string>
     <string name="gallery_analyzed_all">All photos are analyzed: search by content, e.g. “sky” or “people”.</string>
     <string name="settings_sync">Sync</string>
     <string name="settings_sync_hint">Keeps edits, versions, ratings, keywords and albums in a folder you choose: a Syncthing folder or one of a cloud app such as Nextcloud. Another phone with the same photos picks them up. Photos are not copied, and Photograin never goes online.</string>
@@ -1221,6 +1223,8 @@
     </plurals>
     <string name="settings_model_faces">Faces (YuNet and SFace)</string>
     <string name="settings_model_faces_desc">Finds the faces in your photos and groups them by person, for the People view. Used only once you turn People on. %1$s</string>
+    <string name="settings_model_search">AI search (CLIP)</string>
+    <string name="settings_model_search_desc">Finds photos in the Gallery by what they show: a dog, a little girl, the sea, a sunset… in Italian or English. Replaces the content found by the masks pack. %1$s</string>
     <string name="settings_people">People</string>
     <string name="settings_people_enable">Group photos by face</string>
     <string name="settings_people_enable_desc">Finds the faces in your photos on this phone. Needs the faces pack.</string>

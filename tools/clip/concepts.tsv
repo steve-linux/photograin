@@ -1,0 +1,165 @@
+# Photograin content search vocabulary. One concept per line, tab separated:
+# id	what CLIP is shown (English, several separated by |)	Italian words	English words	COCO categories
+# Words are comma separated; a search word finds a concept when it is one of its words, in the
+# singular or the plural. A phrase of several words (bianco e nero) is found as a whole.
+# The COCO categories (0 based, the 80 of COCO 2017) only help calibrate: photos labelled with
+# them are left out when measuring how a concept scores on photos that do not show it.
+people	people|a person|a group of people	persona,persone,gente,umano,umani,folla	people,person,persons,human,humans,crowd	0
+man	a man|a young man|an adult man	uomo,uomini,ragazzo,ragazzi,signore,signori,maschio,maschi	man,men,guy,guys,boy,boys,male	0
+woman	a woman|a young woman|an adult woman	donna,donne,ragazza,ragazze,signora,signore,femmina,femmine	woman,women,lady,ladies,female	0
+child	a child|a little kid|a young child	bambino,bambina,bambini,bambine,bimbo,bimba,bimbi,bimbe,figlio,figlia,figli,figlie,infanzia,bambinetto,ragazzino,ragazzina,ragazzini	child,children,kid,kids,boy,girl,toddler,son,daughter	0
+baby	a baby|a newborn baby|an infant	neonato,neonata,neonati,neonate,neonatale,lattante,bebe	baby,babies,infant,newborn	0
+family	a family|parents with their children|a father with his child|a mother with her child	famiglia,famiglie,genitori,papa,mamma,padre,madre,genitore	family,families,parents,father,mother,dad,mom	0
+couple	a couple|two people in love|a romantic couple	coppia,coppie,fidanzati,innamorati,sposi	couple,couples,lovers	0
+wedding	a wedding ceremony|a bride in a white wedding dress|a bride and groom at their wedding	matrimonio,matrimoni,sposa,sposo,nozze	wedding,weddings,bride,groom,marriage	0
+elderly	an elderly person|an old man|an old woman	anziano,anziana,anziani,anziane,nonno,nonna,nonni,vecchio,vecchia	elderly,grandfather,grandmother,grandparents,grandpa,grandma	0
+portrait	a portrait of a person|a close-up portrait|a headshot	ritratto,ritratti,primo piano,primi piani,volto,volti,viso,visi,faccia,facce	portrait,portraits,face,faces,headshot,close-up	0
+selfie	a selfie|a person taking a selfie	selfie,autoscatto,autoscatti	selfie,selfies	0
+smile	a smiling person|people laughing|a happy face	sorriso,sorrisi,sorridente,sorridenti,risata,risate,ridere,felice,felici,allegria	smile,smiles,smiling,laugh,laughing,happy	0
+beard	a man with a beard|a bearded man	barba,barbe,barbuto	beard,beards,bearded	0
+hat	a person wearing a hat|a cap	cappello,cappelli,berretto,berretti	hat,hats,cap,caps	0
+glasses	a person wearing glasses|eyeglasses|sunglasses	occhiali,occhiali da sole	glasses,sunglasses,eyeglasses	0
+crowd	a crowd of people|many people	folla,folle,pubblico,moltitudine	crowd,crowds,audience	0
+dog	a dog|a puppy	cane,cani,cagnolino,cagnolini,cucciolo,cuccioli,cagnolina	dog,dogs,puppy,puppies	16
+cat	a cat|a kitten	gatto,gatti,gatta,gatte,gattino,gattini,micio	cat,cats,kitten,kittens	15
+bird	a bird|birds	uccello,uccelli,uccellino,volatile,volatili	bird,birds	14
+seagull	a seagull	gabbiano,gabbiani	seagull,seagulls,gull	14
+pigeon	a pigeon	piccione,piccioni,colomba,colombe	pigeon,pigeons,dove,doves	14
+duck	a duck|ducks on water	anatra,anatre,papera,papere,cigno,cigni	duck,ducks,swan,swans	14
+horse	a horse	cavallo,cavalli,cavalla,pony	horse,horses,pony	17
+cow	a cow|cattle	mucca,mucche,vacca,vacche,toro,tori,bovino,bovini	cow,cows,cattle,bull	19
+sheep	a sheep|a flock of sheep	pecora,pecore,agnello,agnelli,gregge	sheep,lamb,lambs,flock	18
+goat	a goat	capra,capre,caprone	goat,goats	18
+pig	a pig	maiale,maiali,maialino	pig,pigs	
+chicken	a chicken|a hen|a rooster	gallina,galline,gallo,galli,pulcino,pulcini	chicken,chickens,hen,hens,rooster	14
+rabbit	a rabbit	coniglio,conigli,coniglietto	rabbit,rabbits,bunny	
+fish	a fish|fish in water	pesce,pesci,pesciolino	fish,fishes	
+insect	an insect|a bug	insetto,insetti	insect,insects,bug,bugs	
+butterfly	a butterfly	farfalla,farfalle	butterfly,butterflies	
+bee	a honey bee on a flower|a bee insect close-up	ape,api,vespa	bee,bees,wasp	
+horse_riding	a person riding a horse	equitazione,cavaliere	horse riding,rider	17
+wild_animal	a wild animal|wildlife	animale selvatico,animali selvatici,fauna	wildlife,wild animal,wild animals	20,21,22,23
+elephant	an elephant	elefante,elefanti	elephant,elephants	20
+bear	a bear	orso,orsi	bear,bears	21
+zebra	a zebra	zebra,zebre	zebra,zebras	22
+giraffe	a giraffe	giraffa,giraffe	giraffe,giraffes	23
+deer	a deer	cervo,cervi,capriolo,caprioli,daino	deer	
+lion	a lion|a tiger	leone,leoni,tigre,tigri	lion,lions,tiger,tigers	
+monkey	a monkey	scimmia,scimmie	monkey,monkeys	
+animal	an animal|animals|a pet	animale,animali,animaletto,cucciolo domestico	animal,animals,pet,pets	14,15,16,17,18,19,20,21,22,23
+sea	the sea|the ocean|sea waves	mare,mari,oceano,oceani,onda,onde,marino,marina	sea,seas,ocean,oceans,wave,waves	
+beach	a beach|sand on the seashore	spiaggia,spiagge,lido,lidi,sabbia,riva,bagnasciuga,arenile	beach,beaches,sand,seashore,shore	
+lake	a lake	lago,laghi,laghetto,laghetti	lake,lakes,pond	
+river	a river|a stream	fiume,fiumi,torrente,torrenti,ruscello,ruscelli	river,rivers,stream,creek	
+waterfall	a waterfall	cascata,cascate	waterfall,waterfalls	
+water	water|a body of water	acqua,acque	water	
+pier	a wooden pier|a dock|a jetty	molo,moli,pontile,pontili,banchina,banchine	pier,piers,dock,docks,jetty,boardwalk	
+harbor	a harbor with boats|a port|a marina	porto,porti,porticciolo	harbor,harbour,port,marina	8
+boat	a boat|a ship|a sailboat	barca,barche,nave,navi,veliero,velieri,barca a vela,gommone,traghetto,yacht	boat,boats,ship,ships,sailboat,yacht,ferry	8
+lighthouse	a lighthouse	faro,fari	lighthouse,lighthouses	
+island	an island	isola,isole,isolotto	island,islands	
+coast	a rocky coast|cliffs by the sea	costa,coste,scogliera,scogliere,scoglio,scogli,litorale	coast,coastline,cliff,cliffs,rocks	
+beach_umbrella	beach umbrellas|parasols on a beach	ombrellone,ombrelloni,sdraio,lettino,lettini	parasol,parasols,beach umbrella,beach umbrellas,deckchair	25
+swimming	people swimming|a swimming pool	nuoto,nuotare,piscina,piscine,bagno,bagnanti	swimming,swim,pool,swimming pool,swimmers	
+surf	a surfer on a wave|a surfboard	surf,surfista,surfisti	surf,surfing,surfer,surfboard	37
+mountain	mountains|a mountain landscape|mountain peaks	montagna,montagne,monte,monti,vetta,vette,cima,cime,alpi,dolomiti,picco,picchi	mountain,mountains,peak,peaks,alps	
+hill	hills|rolling hills	collina,colline,colle,colli	hill,hills	
+valley	a valley	valle,valli,vallata	valley,valleys	
+snow	snow|a snowy landscape	neve,nevicata,innevato,innevata,innevati	snow,snowy	
+winter	winter|a winter landscape	inverno,invernale,gelo,ghiaccio	winter,ice,frost	
+ski	people skiing|skiers on a slope	sci,sciare,sciatore,sciatori,pista da sci	ski,skiing,skier,skiers,snowboard	30,31
+forest	a forest|woods	bosco,boschi,foresta,foreste,selva	forest,forests,woods,woodland	
+tree	trees|a tree	albero,alberi,pino,pini,abete,abeti,quercia,querce,palma,palme	tree,trees,pine,pines,palm,palms	
+desert	a desert|sand dunes	deserto,deserti,duna,dune	desert,deserts,dune,dunes	
+field	a green field|a meadow|grass	prato,prati,campo,campi,erba,campagna,pascolo	field,fields,meadow,meadows,grass,countryside	
+garden	a garden|a park with trees	giardino,giardini,parco,parchi,aiuola	garden,gardens,park,parks	
+flower	flowers|a flower	fiore,fiori,rosa,rose,tulipano,tulipani,girasole,girasoli,margherita,margherite	flower,flowers,rose,roses,tulip,tulips,sunflower	75
+plant	a plant|plants and leaves	pianta,piante,foglia,foglie,vegetazione	plant,plants,leaf,leaves,greenery,vegetation	58
+vineyard	a vineyard	vigna,vigne,vigneto,vigneti,uva	vineyard,vineyards,grapes	
+autumn	autumn leaves|fall foliage	autunno,autunnale,foglie secche	autumn,fall,foliage	
+spring	spring blossoms|cherry blossoms	primavera,fioritura	spring,blossom,blossoms	
+landscape	a landscape|a scenic view|nature	paesaggio,paesaggi,panorama,panorami,natura,veduta	landscape,landscapes,scenery,view,nature,panorama	
+sky	the sky|a blue sky	cielo,cieli	sky,skies	
+clouds	clouds|a cloudy sky	nuvola,nuvole,nube,nubi,nuvoloso,nuvolosa	cloud,clouds,cloudy	
+sunset	a sunset|a sunrise|golden hour	tramonto,tramonti,alba,albe,crepuscolo	sunset,sunsets,sunrise,dusk,dawn,golden hour	
+sun	the sun|sunlight	sole,soleggiato,soleggiata	sun,sunny,sunlight,sunshine	
+night	a photo at night|a night scene|the night sky	notte,notti,notturno,notturna,sera,buio	night,nights,nighttime,evening,dark	
+stars	a starry night sky|the milky way	stelle,stella,stellato,via lattea	stars,starry,milky way	
+moon	the moon	luna	moon	
+rain	rain drops falling|a rainy day with umbrellas|a wet street in the rain	pioggia,piovoso,ombrello,ombrelli	rain,rainy,umbrella,umbrellas	25
+fog	fog|mist	nebbia,foschia	fog,foggy,mist,misty	
+storm	a storm|lightning	temporale,temporali,tempesta,fulmine,fulmini	storm,thunderstorm,lightning	
+rainbow	a rainbow	arcobaleno,arcobaleni	rainbow,rainbows	
+fireworks	fireworks	fuochi d'artificio,fuochi,fuoco d'artificio	fireworks	
+fire	a fire|flames	fuoco,fiamma,fiamme,falo,camino	fire,flames,bonfire,fireplace	
+city	a city|a cityscape|city streets	citta,metropoli,urbano	city,cities,cityscape,town,urban,downtown	
+street	a street|a road	strada,strade,viale,viali,vicolo,vicoli	street,streets,road,roads,alley	9,10,11,12
+square	a town square|a piazza	piazza,piazze	square,piazza	
+building	a building|buildings	edificio,edifici,palazzo,palazzi,casa,case,condominio,condomini	building,buildings,house,houses,apartment	
+skyscraper	a skyscraper|a tall building	grattacielo,grattacieli	skyscraper,skyscrapers,high-rise,tower block	
+tower	a tower|a bell tower	torre,torri,campanile,campanili	tower,towers,bell tower	
+church	a church|a cathedral	chiesa,chiese,cattedrale,cattedrali,duomo,basilica,santuario	church,churches,cathedral,cathedrals,chapel	
+castle	a medieval castle|a fortress with stone walls and battlements	castello,castelli,fortezza,rocca,mura	castle,castles,fortress,fort	
+monument	a monument|a statue	monumento,monumenti,statua,statue,scultura,sculture	monument,monuments,statue,statues,sculpture	
+ruins	ancient ruins|a roman ruin	rovine,rovina,ruderi,rudere,antichita,scavi	ruins,ruin,ancient,archaeology	
+bridge	a bridge	ponte,ponti	bridge,bridges	
+village	a small village|old town houses	paese,paesi,borgo,borghi,villaggio,paesino	village,villages,hamlet	
+window	a window	finestra,finestre	window,windows	
+door	a door	porta,porte,portone	door,doors,gate	
+stairs	stairs|a staircase	scala,scale,scalinata,gradini	stairs,staircase,steps	
+indoor	the inside of a room|an indoor scene	interno,interni,stanza,stanze,camera,camere,salotto,soggiorno	indoor,indoors,inside,room,rooms,interior,living room	56,57,59,60
+kitchen	a kitchen	cucina,cucine	kitchen,kitchens	68,69,71,72
+bedroom	a bedroom with a bed	camera da letto,letto,letti	bedroom,bed,beds	59
+office	an office desk with a computer	ufficio,uffici,scrivania,computer,portatile	office,desk,computer,laptop	63,64,66
+museum	a museum|an art gallery	museo,musei,mostra,galleria d'arte	museum,museums,exhibition,art gallery	
+shop	a shop|a market	negozio,negozi,mercato,mercati,bancarella,bancarelle,vetrina	shop,shops,store,market,markets	
+restaurant	a restaurant|people eating at a table	ristorante,ristoranti,trattoria,pizzeria,bar,caffe	restaurant,restaurants,cafe,bar	60
+car	a car	auto,automobile,automobili,macchina,macchine	car,cars,automobile	2
+motorcycle	a motorcycle|a scooter	moto,motocicletta,motociclette,motorino,scooter,vespa	motorcycle,motorcycles,motorbike,scooter	3
+bicycle	a bicycle	bicicletta,biciclette,bici	bicycle,bicycles,bike,bikes,cycling	1
+bus	a bus	autobus,pullman,corriera,tram	bus,buses,tram	5
+train	a train|a railway	treno,treni,ferrovia,binari,stazione	train,trains,railway,railroad,station	6
+truck	a truck	camion,furgone,furgoni	truck,trucks,van,lorry	7
+airplane	an airplane|a plane in the sky	aereo,aerei,aeroplano,aeroporto	airplane,airplanes,plane,planes,aircraft,airport	4
+vehicle	a vehicle|vehicles on a road	veicoli,veicolo,traffico	vehicle,vehicles,traffic	1,2,3,5,6,7
+food	food|a dish of food|a meal	cibo,cibi,piatto,piatti,pranzo,cena,colazione,mangiare,pasto	food,dish,dishes,meal,meals,lunch,dinner,breakfast	45,46,47,48,49,50,51,52,53,54,55
+pizza	a pizza	pizza,pizze	pizza,pizzas	53
+pasta	a plate of pasta|spaghetti	pasta,spaghetti,lasagne,lasagna,tagliatelle,risotto	pasta,spaghetti,noodles,risotto	
+cake	a cake|a dessert	torta,torte,dolce,dolci,dessert,pasticcini,gelato,gelati	cake,cakes,dessert,desserts,pastry,ice cream	54,55
+fruit	fruit|fresh fruit	frutta,frutto,frutti,mela,mele,arancia,arance,banana,banane,fragola,fragole	fruit,fruits,apple,apples,orange,oranges,banana,bananas,strawberry	46,47,49
+vegetables	vegetables	verdura,verdure,ortaggi,insalata,pomodoro,pomodori	vegetables,vegetable,salad,tomato,tomatoes	50,51
+coffee	a cup of coffee	caffe,cappuccino,tazza,tazze	coffee,cup,cups,tea,espresso	41
+wine	a glass of wine|wine bottles	vino,vini,bicchiere,bicchieri,bottiglia,bottiglie,brindisi	wine,glass,glasses of wine,bottle,bottles,toast	39,40
+bread	bread	pane,panino,panini,focaccia	bread,sandwich,sandwiches	48
+party	a party|a celebration	festa,feste,compleanno,compleanni,festeggiamento,celebrazione	party,parties,birthday,celebration	55
+christmas	christmas decorations|a christmas tree	natale,natalizio,albero di natale,presepe,addobbi	christmas,christmas tree,xmas	
+concert	a concert|a music performance	concerto,concerti,palco,musica,musicista,musicisti	concert,concerts,stage,music,musician,musicians	
+sport	people playing sport	sport,partita,partite,gara,gare,stadio	sport,sports,match,game,stadium	29,32,33,34,35,36,37,38
+football	people playing soccer|a soccer ball	calcio,pallone,calciatore,calciatori	soccer,football,soccer ball	32
+tennis	people playing tennis|a tennis court	tennis,racchetta,campo da tennis	tennis,tennis court,racket	38
+running	a person running|a runner	corsa,correre,maratona,podista	running,runner,run,marathon,jogging	
+hiking	people hiking on a trail|a hiker	escursione,escursioni,trekking,sentiero,sentieri,camminata	hiking,hike,hiker,trail,trekking	
+travel	a tourist traveling|travel	viaggio,viaggi,vacanza,vacanze,turista,turisti	travel,trip,vacation,holiday,tourist,tourists	28
+book	a book|books	libro,libri,lettura,biblioteca	book,books,reading,library	73
+phone	a smartphone|a mobile phone	telefono,telefoni,cellulare,cellulari,smartphone	phone,phones,smartphone,cell phone,mobile	67
+screenshot	a screenshot of a phone screen|a screenshot	schermata,schermate,screenshot	screenshot,screenshots,screen capture	
+document	a document|a page of text|a receipt	documento,documenti,testo,foglio,fogli,scontrino,scontrini,ricevuta	document,documents,text,paper,receipt,receipts	
+toy	toys|a teddy bear	giocattolo,giocattoli,peluche,orsacchiotto,bambola	toy,toys,teddy bear,doll	77
+clock	a clock	orologio,orologi	clock,clocks,watch	74
+chair	a chair|chairs	sedia,sedie,poltrona,poltrone,panchina,panchine	chair,chairs,armchair,bench,benches	13,56
+sofa	a sofa	divano,divani	sofa,couch	57
+car_interior	the inside of a car	abitacolo	car interior	
+bw	a black and white photo|a monochrome photograph	bianco e nero,bianco nero,monocromatico,monocromatica,monocromo,monocromia	black and white,b&w,monochrome	
+vintage	an old vintage photograph|an antique photo	vintage,epoca,d'epoca,foto d'epoca,antica,antico,vecchia foto,seppia,retro	vintage,antique,old photo,sepia,retro	
+macro	a macro photo|an extreme close-up	macro,macrofotografia,ravvicinato	macro,close up	
+aerial	an aerial view|a photo taken from a drone	aerea,dall'alto,drone,veduta aerea	aerial,drone,from above,bird's eye view	
+underwater	an underwater photo	sott'acqua,subacqueo,subacquea,fondale	underwater	
+reflection	a reflection on the water	riflesso,riflessi,specchio	reflection,reflections,mirror	
+colorful	a colorful photo	colorato,colorata,colorati,colorate,colori	colorful,colourful,colors	
+red	something red|the color red	rosso,rossa,rossi,rosse	red	
+blue	something blue|the color blue	blu,azzurro,azzurra,azzurri,azzurre	blue	
+green	something green|the color green	verde,verdi	green	
+yellow	something yellow|the color yellow	giallo,gialla,gialli,gialle	yellow	
+white	something white|the color white	bianco,bianca,bianchi,bianche	white	
+art	a painting|artwork	quadro,quadri,dipinto,dipinti,pittura,arte,disegno,disegni	painting,paintings,art,artwork,drawing	
+graffiti	graffiti on a wall	graffiti,murale,murales	graffiti,mural,murals,street art	

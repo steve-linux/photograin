@@ -19,7 +19,9 @@ data class Album(
 
 /**
  * What Photograin knows about one photo besides its edit: the keywords the person gave it and
- * what the masks pack found in it ([content] is null until the photo is analyzed).
+ * what it shows. [content] is what the masks pack found, [concepts] what the search pack found
+ * (ids of its [ContentVocabulary], the clearest first, as of vocabulary [conceptsVersion]); each
+ * is null until the photo is analyzed by that pack.
  */
 @Serializable
 data class PhotoRecord(
@@ -28,6 +30,8 @@ data class PhotoRecord(
     val content: List<ContentTag>? = null,
     /** When the keywords last changed, for syncing. */
     val modified: Long = 0,
+    val concepts: List<String>? = null,
+    val conceptsVersion: Int = 0,
 )
 
 /**
@@ -46,6 +50,18 @@ data class Catalog(
     fun keywords(key: String): List<String> = photos[key]?.keywords.orEmpty()
 
     fun content(key: String): List<ContentTag>? = photos[key]?.content
+
+    /** What the search pack found in the photo [key], null if it was not analyzed by it. */
+    fun concepts(key: String): List<String>? = photos[key]?.concepts
+
+    /**
+     * Whether the photo [key] is analyzed: by the search pack's vocabulary [searchVersion] when
+     * that pack is installed (not null), otherwise by the masks pack.
+     */
+    fun analyzed(key: String, searchVersion: Int?): Boolean {
+        val record = photos[key] ?: return false
+        return if (searchVersion != null) record.concepts != null && record.conceptsVersion == searchVersion else record.content != null
+    }
 
     /** The albums that hold [uri], in the albums' order. */
     fun albumsOf(uri: String): List<Album> = albums.filter { uri in it.photos }
@@ -97,14 +113,21 @@ data class Catalog(
         return copy(photos = photos + (key to old.copy(uri = uri, content = content.distinct().sorted())))
     }
 
+    fun setConcepts(key: String, uri: String, concepts: List<String>, version: Int): Catalog {
+        val old = photos[key] ?: PhotoRecord(uri)
+        return copy(photos = photos + (key to old.copy(uri = uri, concepts = concepts.distinct(), conceptsVersion = version)))
+    }
+
     /**
      * The words a search can match for the photo [uri] (keyed [key]): its keywords, its
-     * albums' names and, through [contentTerms], the names of what was found in it.
+     * albums' names and, through [contentTerms], the names of what the masks pack found in it.
+     * Those are left out once the search pack analyzed the photo: its concepts are searched
+     * apart (see [SearchQuery]), and the masks pack took a dog for a person.
      */
     fun searchText(key: String, uri: String, contentTerms: (ContentTag) -> String): String = buildString {
         photos[key]?.let { record ->
             record.keywords.forEach { append(it).append(' ') }
-            record.content?.forEach { append(contentTerms(it)).append(' ') }
+            if (record.concepts == null) record.content?.forEach { append(contentTerms(it)).append(' ') }
         }
         albumsOf(uri).forEach { append(it.name).append(' ') }
     }

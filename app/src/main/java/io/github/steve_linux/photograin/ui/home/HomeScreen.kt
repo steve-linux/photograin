@@ -125,9 +125,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material.icons.outlined.PhotoAlbum
 import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import io.github.steve_linux.photograin.data.CatalogStore
+import io.github.steve_linux.photograin.data.ContentEmbedder
 import io.github.steve_linux.photograin.data.ContentIndexer
+import io.github.steve_linux.photograin.data.ModelPacks
 import io.github.steve_linux.photograin.model.Album
 import io.github.steve_linux.photograin.ui.catalog.rememberContentTerms
+import io.github.steve_linux.photograin.model.ContentVocabulary
 import io.github.steve_linux.photograin.model.PhotoLibraryQuery
 import io.github.steve_linux.photograin.model.EditState
 import io.github.steve_linux.photograin.data.FocusStacker
@@ -651,6 +654,10 @@ private fun LibraryTab(
         sources.associateWith(preferences::label)
     }
     val contentTerms = rememberContentTerms()
+    val packs by ModelPacks.state.collectAsStateWithLifecycle()
+    val vocabulary by produceState<ContentVocabulary?>(null, packs) {
+        value = withContext(Dispatchers.IO) { ContentEmbedder.vocabulary(context) }
+    }
     val entries = loadedEntries.orEmpty()
     val versionNames = entries.map { it.version.name ?: stringResource(R.string.version_number, it.version.id) }
     val metadata = remember(entries, ratings, flags, labels, versionNames, catalog) {
@@ -660,12 +667,14 @@ private fun LibraryTab(
                 flags[entry.uri] ?: PhotoLibraryQuery.Flag.NONE,
                 catalog.searchText(CatalogStore.keyOf(entry.uri), entry.uri.toString(), contentTerms),
                 labels[entry.uri] ?: PhotoLibraryQuery.ColorLabel.NONE,
+                catalog.concepts(CatalogStore.keyOf(entry.uri)),
             )
         }
     }
-    val visible = remember(entries, metadata, query, minimumRating, status, sort, flagFilter, labelMask) {
+    val visible = remember(entries, metadata, query, minimumRating, status, sort, flagFilter, labelMask, vocabulary) {
         val byKey = entries.associateBy { it.key }
-        PhotoLibraryQuery.apply(metadata, query, minimumRating, status, sort, flagFilter, labelFilter).map { byKey.getValue(it.key) }
+        PhotoLibraryQuery.apply(metadata, query, minimumRating, status, sort, flagFilter, labelFilter, vocabulary)
+            .map { byKey.getValue(it.key) }
     }
     // Three photos a row to start, like Lightroom; two fingers change it.
     val columns = rememberSaveable { mutableIntStateOf(3) }

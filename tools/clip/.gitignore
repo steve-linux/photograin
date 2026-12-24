@@ -1,0 +1,12 @@
+model/
+*.pt
+*.onnx
+*.ncnn.*
+*.pnnx.*
+*_ncnn.py
+*_pnnx.py
+*.parquet
+coco_features.npz
+concepts.bin
+photograin-search.zip
+__pycache__/
