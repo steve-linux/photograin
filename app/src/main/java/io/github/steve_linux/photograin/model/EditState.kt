@@ -34,11 +34,16 @@ data class EditState(
     val hasOptics: Boolean
         get() = correctLens || lensDistortion != 0f || lensVignetting != 0f || removeChromaticAberration || defringe.isActive
 
-    /** Duplicate independently editable immutable data; keep the original as the only cutout. */
-    fun duplicateMask(index: Int): EditState {
+    /**
+     * Duplicates a mask as an independently editable copy; the original stays the only cutout.
+     * The copy is named [name] (blank for the automatic name, which numbers it among its type)
+     * and starts switched off, so the photo does not suddenly get the same adjustment twice;
+     * changing one of its adjustments in the editor turns it on.
+     */
+    fun duplicateMask(index: Int, name: String = ""): EditState {
         val original = masks.getOrNull(index) ?: return this
         if (masks.size >= LocalAdjustment.MAX) return this
-        return copy(masks = masks + original.copy(background = Background.KEEP))
+        return copy(masks = masks + original.copy(background = Background.KEEP, name = name, enabled = false))
     }
 
     fun toJson(): String = json.encodeToString(Recipe(version = Recipe.CURRENT_VERSION, edit = this))

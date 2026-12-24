@@ -55,7 +55,7 @@ class MaskToolsTest {
         val result = edit.duplicateMask(0)
         assertEquals(2, result.masks.size)
         assertEquals(original, result.masks[0])
-        assertEquals(original.copy(background = Background.KEEP), result.masks[1])
+        assertEquals(original.copy(background = Background.KEEP, enabled = false), result.masks[1])
         assertEquals(0, LocalAdjustment.cutoutIndex(result.masks))
         assertEquals(1, edit.masks.size)
         val changed = result.masks[1].copy(mask = result.masks[1].mask.withSelection(1, Mask(MaskType.RADIAL)))

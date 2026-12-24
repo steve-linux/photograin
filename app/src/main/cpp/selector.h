@@ -61,6 +61,8 @@ public:
 
 private:
     bool setPrompt(const std::vector<unsigned char>& prompt, std::string* error);
+    /** Which of the decoder's answers 1 to 3 a single tap gets: see the definition. */
+    int pickWhole(const ncnn::Mat& masks, const ncnn::Mat& scores) const;
 
     bool sam2_ = false;
     std::unique_ptr<ncnn::Net> encoder_;
@@ -74,6 +76,8 @@ private:
     ncnn::Mat embedding_;             // the encoded image, empty until encode()
     ncnn::Mat features0_;             // SAM 2.1's finer feature maps: 32 x 256 x 256
     ncnn::Mat features1_;             // and 64 x 128 x 128
+    int maskW_ = kMaskSize;           // the part of the mask values the image covers
+    int maskH_ = kMaskSize;
 };
 
 }  // namespace photograin

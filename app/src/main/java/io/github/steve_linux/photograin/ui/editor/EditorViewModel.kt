@@ -1177,11 +1177,11 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         commit()
     }
 
-    fun duplicateMask(index: Int) {
+    fun duplicateMask(index: Int, name: String) {
         val s = _state.value
-        val duplicated = s.edit.duplicateMask(index)
+        val duplicated = s.edit.duplicateMask(index, name)
         if (duplicated === s.edit) return
-        updateLive { it.duplicateMask(index) }
+        updateLive { it.duplicateMask(index, name) }
         _state.update { it.copy(selectedMask = it.edit.masks.lastIndex, selectedMaskPart = 0, picker = Picker.NONE, lassoDraft = null) }
         commit()
     }
@@ -1193,8 +1193,10 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         commit()
     }
 
+    // Changing what a mask does turns it on, so the change shows: a duplicate starts off.
+
     /** Live update of a local slider; [commit] when it is released. */
-    fun setMaskParam(spec: LocalParamSpec, value: Float) = updateMask { spec.set(it, value.coerceIn(spec.min, spec.max)) }
+    fun setMaskParam(spec: LocalParamSpec, value: Float) = updateMask { spec.set(it, value.coerceIn(spec.min, spec.max)).copy(enabled = true) }
 
     fun resetMaskParam(spec: LocalParamSpec) {
         setMaskParam(spec, spec.get(LocalAdjustment()))
@@ -1202,10 +1204,10 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Live update of the selected mask's own tone curve; commit() when the drag ends. */
-    fun setMaskCurves(curves: Curves) = updateMask { it.copy(curves = curves) }
+    fun setMaskCurves(curves: Curves) = updateMask { it.copy(curves = curves, enabled = true) }
 
     /** Live update of the selected mask's own color grading; commit() when the drag ends. */
-    fun setMaskColorGrade(grade: ColorGrade) = updateMask { it.copy(colorGrade = grade) }
+    fun setMaskColorGrade(grade: ColorGrade) = updateMask { it.copy(colorGrade = grade, enabled = true) }
 
     /** Live update of the selected mask's shape, from its handles or the feather slider. */
     fun setMaskShape(mask: Mask) = updateSelection { it.copy(mask = mask) }

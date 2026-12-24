@@ -701,6 +701,7 @@
     <string name="mask_new">Nuova maschera</string>
     <string name="mask_intersect_selection">Interseca selezione</string>
     <string name="mask_duplicate">Duplica maschera</string>
+    <string name="mask_copy_name">%1$s copia</string>
     <string name="mask_off">Off</string>
     <string name="mask_enabled">Maschera attiva</string>
     <string name="mask_disabled">Maschera disattivata</string>

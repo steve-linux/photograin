@@ -715,6 +715,7 @@
     <string name="mask_new">New mask</string>
     <string name="mask_intersect_selection">Intersect selection</string>
     <string name="mask_duplicate">Duplicate mask</string>
+    <string name="mask_copy_name">%1$s copy</string>
     <string name="mask_off">Off</string>
     <string name="mask_enabled">Mask enabled</string>
     <string name="mask_disabled">Mask disabled</string>

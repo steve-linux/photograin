@@ -155,9 +155,32 @@ data class Subjects(
     /** The base of the subject mask [mask], or null until it is known. */
     fun of(mask: Mask): SubjectMask? = when (mask.type) {
         MaskType.SKY -> sky
-        MaskType.SUBJECT -> if (mask.points.isEmpty()) main else objects[mask.points]
+        MaskType.SUBJECT -> objectOrEarlier(mask.points)
         MaskType.PEOPLE, MaskType.LANDSCAPE -> mask.sceneRegion?.let { regions[it] }
         MaskType.DEPTH -> depth?.band(mask.depth)
         else -> null
+    }
+
+    /**
+     * The object selected by [points] or, while a newly tapped point is still being worked out,
+     * what the taps before it selected (the main subject before the first tap): the red overlay
+     * then stays on the photo instead of vanishing for a few seconds after every tap. Taps are
+     * appended to the list, so the earlier selections are its prefixes, one tap (x, y, include)
+     * shorter each time. The export never sees this stand-in: it waits for the exact selection.
+     */
+    private fun objectOrEarlier(points: List<Float>): SubjectMask? {
+        if (points.isEmpty()) return main
+        objects[points]?.let { return it }
+        var n = points.size - TAP_SIZE
+        while (n > 0) {
+            objects[points.subList(0, n)]?.let { return it }
+            n -= TAP_SIZE
+        }
+        return main
+    }
+
+    private companion object {
+        /** Floats per tap in a subject mask's points: x, y and whether it adds or removes. */
+        const val TAP_SIZE = 3
     }
 }

@@ -35,10 +35,18 @@ class MaskManagementTest {
 
     @Test fun namesAndDisabledStateSurviveRecipesAndDuplicate() {
         val m = LocalAdjustment(name = "Cielo al tramonto", enabled = false, exposure = -.7f)
-        val edit = EditState(masks = listOf(m)).duplicateMask(0)
+        val edit = EditState(masks = listOf(m)).duplicateMask(0, "Cielo al tramonto copia")
         assertEquals(edit, EditState.fromJson(edit.toJson()))
-        assertEquals(m.name, edit.masks[1].name)
+        assertEquals("Cielo al tramonto copia", edit.masks[1].name)
         assertFalse(edit.masks[1].enabled)
+    }
+
+    @Test fun duplicateStartsOffSoTheAdjustmentIsNotDoubled() {
+        val m = LocalAdjustment(exposure = .5f)
+        val edit = EditState(masks = listOf(m)).duplicateMask(0)
+        assertTrue(edit.masks[0].enabled)
+        assertFalse(edit.masks[1].enabled)
+        assertEquals("", edit.masks[1].name)
     }
 
     @Test fun legacyRecipeStartsEnabledWithAutomaticName() {
@@ -73,5 +81,27 @@ class MaskManagementTest {
         h.commit(moved)
         assertEquals(mask, h.undo())
         assertEquals(moved, h.redo())
+    }
+}
+
+class MaskNamingAndTapTest {
+    @Test fun automaticNamesAreNumberedWithinTheirType() {
+        val types = listOf(MaskType.LINEAR, MaskType.RADIAL, MaskType.LINEAR, MaskType.SUBJECT, MaskType.RADIAL)
+        val numbers = types.indices.map { io.github.steve_linux.photograin.ui.editor.typeNumber(types, it) }
+        assertEquals(listOf(1, 1, 2, 1, 2), numbers)
+    }
+
+    @Test fun aNewTapKeepsShowingTheEarlierSelectionUntilItIsReady() {
+        val main = SubjectMask(1, 1, byteArrayOf(10))
+        val first = SubjectMask(1, 1, byteArrayOf(20))
+        val one = listOf(.5f, .5f, 1f)
+        val two = one + listOf(.2f, .3f, 0f)
+        val subjects = Subjects(main = main, objects = mapOf(one to first))
+        assertSame(first, subjects.of(Mask(MaskType.SUBJECT, points = two)))
+        assertSame(first, subjects.of(Mask(MaskType.SUBJECT, points = one)))
+        assertSame(main, subjects.of(Mask(MaskType.SUBJECT, points = listOf(.1f, .1f, 1f))))
+        assertSame(main, subjects.of(Mask(MaskType.SUBJECT)))
+        val second = SubjectMask(1, 1, byteArrayOf(30))
+        assertSame(second, subjects.copy(objects = mapOf(one to first, two to second)).of(Mask(MaskType.SUBJECT, points = two)))
     }
 }
