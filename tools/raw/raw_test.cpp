@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Host test of the RAW development additions: DNG opcodes (lens shading, vignetting, distortion)
 // and the DNG writer, end to end through LibRaw. Build and run with tools/raw/run_test.sh.
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>

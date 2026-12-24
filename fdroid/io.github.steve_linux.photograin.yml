@@ -96,8 +96,7 @@ Builds:
     subdir: app
     init:
       - cd ..
-      - git submodule update --init app/src/main/cpp/LibRaw app/src/main/cpp/libjxl
-        app/src/main/cpp/libavif app/src/main/cpp/aom app/src/main/cpp/ncnn
+      - git submodule update --init
       - git -C app/src/main/cpp/libjxl submodule update --init --depth 1 third_party/highway
         third_party/brotli third_party/skcms
       - git -C app/src/main/cpp/ncnn submodule update --init --depth 1 glslang
