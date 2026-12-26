@@ -145,10 +145,11 @@ class VideoViewModel(app: Application) : AndroidViewModel(app) {
     fun importLut(uri: Uri) {
         viewModelScope.launch {
             try {
-                val entry = withContext(Dispatchers.IO) { library.importLut(uri) }
+                val added = withContext(Dispatchers.IO) { library.importLuts(uri) }
                 val luts = withContext(Dispatchers.IO) { library.luts() }
                 _state.update { it.copy(luts = luts) }
-                selectLut(entry)
+                // A zip adds many tables: the user picks one.
+                added.singleOrNull()?.let(::selectLut)
             } catch (e: Exception) {
                 Log.w(TAG, "Cannot import LUT $uri", e)
                 _state.update { it.copy(message = VideoMessage.LUT_INVALID) }

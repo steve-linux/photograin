@@ -149,7 +149,7 @@ import kotlin.math.roundToInt
 
 enum class Message {
     EXPORTED, EXPORTED_TO_PICTURES, EXPORTED_TO_DOWNLOADS, EXPORT_FAILED, LOAD_FAILED, ADJUSTMENTS_COPIED, ADJUSTMENTS_PASTED, OUT_OF_MEMORY,
-    LUT_IMPORTED, LUT_INVALID, LUT_MISSING, PROFILE_IMPORTED, PROFILE_INVALID, PRESET_SAVED, PRESET_FAILED, HORIZON_NOT_FOUND, GUIDES_UNUSABLE, SUBJECT_FAILED, SKY_NOT_FOUND, SKY_FAILED,
+    LUT_IMPORTED, LUT_PACK_IMPORTED, LUT_INVALID, LUT_MISSING, PROFILE_IMPORTED, PROFILE_INVALID, PRESET_SAVED, PRESET_FAILED, HORIZON_NOT_FOUND, GUIDES_UNUSABLE, SUBJECT_FAILED, SKY_NOT_FOUND, SKY_FAILED,
     REGION_NOT_FOUND, REGION_FAILED, MASKS_PACK_MISSING, MASKS_FULL, PRESET_MASK_ADDED, DEPTH_PACK_MISSING, DEPTH_FAILED,
     REMOVE_FAILED, PEOPLE_NOT_FOUND, DUST_NOT_FOUND, SKIN_NOT_FOUND, BLEMISHES_NOT_FOUND, FRINGE_NOT_FOUND, DISTRACTIONS_FAILED, DENOISE_FAILED, DENOISE_MEMORY, AUTO_LIGHT_UNAVAILABLE, HSL_COLOR_NOT_FOUND, AUTO_WB_UNAVAILABLE, BACKDROP_FAILED,
     UPRIGHT_NOT_FOUND, UPRIGHT_TOO_STRONG, UPRIGHT_ALREADY_STRAIGHT,
@@ -1003,14 +1003,18 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         commit()
     }
 
-    /** Imports the .cube file at [uri] and applies it to the photo. */
+    /**
+     * Imports the .cube file at [uri] and applies it to the photo, or every table of a zip of
+     * them (such as Photograin's LUT pack), applying none.
+     */
     fun importLut(uri: Uri) {
         viewModelScope.launch {
             try {
-                val entry = withContext(Dispatchers.IO) { library.importLut(uri) }
+                val added = withContext(Dispatchers.IO) { library.importLuts(uri) }
                 val luts = withContext(Dispatchers.IO) { library.luts() }
-                _state.update { it.copy(luts = luts, message = Message.LUT_IMPORTED) }
-                selectLut(entry)
+                val single = added.singleOrNull()
+                _state.update { it.copy(luts = luts, message = if (single != null) Message.LUT_IMPORTED else Message.LUT_PACK_IMPORTED) }
+                if (single != null) selectLut(single)
             } catch (e: Exception) {
                 Log.w(TAG, "Cannot import LUT $uri", e)
                 _state.update { it.copy(message = Message.LUT_INVALID) }

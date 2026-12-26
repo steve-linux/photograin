@@ -1,0 +1,44 @@
+name: LUT pack
+
+# Builds Photograin's downloadable LUT pack with tools/luts/generate.py and attaches it to the
+# luts-1 release, where the app's "More LUTs" button points (BuiltInLuts.PACK_URL). Runs when the
+# generator changes on main, or by hand. The zip is deterministic, so a run with no change to the
+# looks uploads the same bytes again.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - tools/luts/**
+      - .github/workflows/luts.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Generate
+        run: |
+          pip install numpy==2.2.6
+          python tools/luts/generate.py --pack photograin-luts.zip
+          sha256sum photograin-luts.zip
+      - name: Check the bundled looks are up to date
+        run: |
+          python tools/luts/generate.py --assets app/src/main/assets/luts
+          git diff --exit-code -- app/src/main/assets/luts
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view luts-1 --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release create luts-1 --repo "$GITHUB_REPOSITORY" --title "LUT pack 1" --latest=false \
+              --notes "Photograin's creative LUT pack: download photograin-luts.zip and import it in the app from Looks > LUT > Import. Made by tools/luts/generate.py, GPL-3.0-or-later."
+          fi
+          gh release upload luts-1 photograin-luts.zip --clobber --repo "$GITHUB_REPOSITORY"

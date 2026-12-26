@@ -203,7 +203,7 @@
     <string name="look_preset_name">Preset name</string>
     <string name="look_lut" translatable="false">LUT</string>
     <string name="look_none">None</string>
-    <string name="look_import_lut">Import .cube</string>
+    <string name="look_import_lut">Import .cube or .zip</string>
     <string name="look_amount">Strength</string>
     <string name="look_delete">Delete %1$s</string>
     <string name="look_lut_missing">This LUT is no longer in the library</string>
@@ -222,6 +222,22 @@
     <string name="profile_import">Import .dcp or .cube</string>
     <string name="msg_lut_imported">LUT imported</string>
     <string name="msg_lut_invalid">This file is not a valid .cube LUT</string>
+    <string name="look_more_luts">More LUTs</string>
+    <string name="look_more_luts_title">Photograin LUT pack</string>
+    <string name="look_more_luts_body">34 more creative looks made for Photograin, free like the app (about 7 MB). Download the zip with the browser, then come back and tap Import: every look in it is added at once. The app itself never goes online.</string>
+    <string name="look_more_luts_download">Download</string>
+    <string name="look_more_luts_import">Import zip</string>
+    <string name="msg_lut_pack_imported">LUTs imported</string>
+    <string name="lut_teal_orange">Teal &amp; Orange</string>
+    <string name="lut_golden_hour">Golden Hour</string>
+    <string name="lut_nordic">Nordic</string>
+    <string name="lut_faded_film">Faded Film</string>
+    <string name="lut_bleach_bypass">Bleach Bypass</string>
+    <string name="lut_noir">Noir</string>
+    <string name="lut_pastel">Pastel</string>
+    <string name="lut_cross_process">Cross Process</string>
+    <string name="lut_soft_portrait">Soft Portrait</string>
+    <string name="lut_moody_green">Moody Green</string>
     <string name="msg_preset_saved">Preset saved</string>
     <string name="msg_auto_light_unavailable">Could not estimate light adjustments from this photo</string>
     <string name="msg_horizon_not_found">No clear lines to straighten by</string>
