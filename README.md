@@ -23,7 +23,9 @@ Editor fotografico non distruttivo per Android, libero (GPL-3.0-or-later) e pens
   miscelate tra le due luci di calibrazione secondo il bilanciamento del bianco, e mappe
   tinta/saturazione, look e curva tonale diventano una tabella 3D.
 - **Stili**: preset pronti (Vivace, Caldo, Freddo, Morbido, Pellicola, B/N…) e preset personali
-  salvabili; importazione di LUT `.cube` (3D e 1D) applicati sulla GPU con intensità regolabile.
+  salvabili; importazione di LUT `.cube` (3D e 1D) applicati sulla GPU con intensità regolabile; dieci LUT
+  creativi di Photograin inclusi e una raccolta di altri 34 da scaricare e importare come zip
+  ([docs/LUTS.md](docs/LUTS.md)).
 - **Preset di Lightroom**: «Importa preset Lightroom» in Stili legge i file `.xmp` (Lightroom Classic
   7.3+, Lightroom, Camera Raw) e i vecchi `.lrtemplate`, anche più di uno alla volta, con un lettore
   scritto da zero (nessun codice Adobe). Luce, presenza, colore, mixer HSL, B/N, color grading, curve

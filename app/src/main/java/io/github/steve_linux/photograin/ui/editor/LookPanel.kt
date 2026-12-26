@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.steve_linux.photograin.ui.editor
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -24,6 +26,7 @@ import androidx.compose.material.icons.outlined.Landscape
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Tonality
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.FileOpen
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
@@ -44,9 +47,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.steve_linux.photograin.R
+import io.github.steve_linux.photograin.data.BuiltInLuts
 import io.github.steve_linux.photograin.data.LutEntry
 import io.github.steve_linux.photograin.model.EditState
 import io.github.steve_linux.photograin.model.Preset
@@ -94,6 +99,7 @@ fun LookPanel(
     var target by rememberSaveable { mutableStateOf(PresetTarget.SUBJECT) }
     var managing by rememberSaveable { mutableStateOf(false) }
     var naming by rememberSaveable { mutableStateOf(false) }
+    var morePack by rememberSaveable { mutableStateOf(false) }
     // .cube files have no registered MIME type, so the picker has to offer every file.
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) onImportLut(uri)
@@ -230,7 +236,14 @@ fun LookPanel(
                 onClick = { onSelectLut(null) },
                 label = { Text(stringResource(R.string.look_none)) },
             )
-            for (entry in luts) {
+            for (entry in luts.filter { it.builtIn }) {
+                FilterChip(
+                    selected = look.lutId == entry.id,
+                    onClick = { onSelectLut(entry) },
+                    label = { Text(entry.name) },
+                )
+            }
+            for (entry in luts.filterNot { it.builtIn }) {
                 InputChip(
                     selected = look.lutId == entry.id,
                     onClick = { onSelectLut(entry) },
@@ -248,6 +261,11 @@ fun LookPanel(
                 onClick = { picker.launch(arrayOf("*/*")) },
                 label = { Text(stringResource(R.string.look_import_lut)) },
                 leadingIcon = { Icon(Icons.Outlined.FileOpen, null, Modifier.size(18.dp)) },
+            )
+            AssistChip(
+                onClick = { morePack = true },
+                label = { Text(stringResource(R.string.look_more_luts)) },
+                leadingIcon = { Icon(Icons.Outlined.Download, null, Modifier.size(18.dp)) },
             )
         }
 
@@ -271,6 +289,29 @@ fun LookPanel(
                 onReset = { onAmount(1f); onAmountFinished() },
             )
         }
+    }
+
+    if (morePack) {
+        val context = LocalContext.current
+        AlertDialog(
+            onDismissRequest = { morePack = false },
+            title = { Text(stringResource(R.string.look_more_luts_title)) },
+            text = { Text(stringResource(R.string.look_more_luts_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    morePack = false
+                    try {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(BuiltInLuts.PACK_URL)))
+                    } catch (_: ActivityNotFoundException) {
+                    }
+                }) { Text(stringResource(R.string.look_more_luts_download)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { morePack = false; picker.launch(arrayOf("*/*")) }) {
+                    Text(stringResource(R.string.look_more_luts_import))
+                }
+            },
+        )
     }
 
     if (managing) PresetManagerDialog(userPresets, onRenamePreset, onDuplicatePreset, onDeletePreset) { managing = false }

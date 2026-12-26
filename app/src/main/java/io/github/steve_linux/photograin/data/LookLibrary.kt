@@ -19,10 +19,15 @@ import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
+import java.util.zip.ZipInputStream
 
-/** An imported LUT: [id] is the SHA-256 of its file, so importing the same file twice is a no-op. */
+/**
+ * A LUT in the library. An imported one's [id] is the SHA-256 of its file, so importing the same
+ * file twice is a no-op; a [builtIn] one ships with the app (see [BuiltInLuts]) and cannot be
+ * deleted.
+ */
 @Serializable
-data class LutEntry(val id: String, val name: String)
+data class LutEntry(val id: String, val name: String, val builtIn: Boolean = false)
 
 /**
  * Imported .cube LUTs and the user's presets, kept in app storage. LUTs are copied in, so they
@@ -33,15 +38,84 @@ class LookLibrary(private val context: Context) {
     private val lutIndex = File(lutDir, "index.json")
     private val presets = PresetStore(File(context.filesDir, "presets.json"))
 
-    fun luts(): List<LutEntry> = readList(lutIndex, LutEntry.serializer())
+    /** The bundled looks, then the imported LUTs in the order they were imported. */
+    fun luts(): List<LutEntry> = builtIn() + imported()
+
+    private fun builtIn() = BuiltInLuts.ALL.map { LutEntry(it.id, context.getString(it.name), builtIn = true) }
+
+    private fun imported(): List<LutEntry> = readList(lutIndex, LutEntry.serializer())
+
+    /**
+     * Imports the file at [uri]: a .cube or .dcp file (see [importLut]), or a zip of .cube files
+     * such as Photograin's LUT pack, whose tables are all added. Returns the LUTs added, in the
+     * zip's order; throws [IOException] with a reason if nothing usable was found.
+     */
+    fun importLuts(uri: Uri): List<LutEntry> {
+        val raw = readLimited(uri, MAX_PACK_BYTES)
+        if (!isZip(raw)) return listOf(importLut(uri, raw))
+        val added = ArrayList<LutEntry>()
+        var entries = 0
+        var total = 0L
+        ZipInputStream(raw.inputStream()).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                val name = entry.name.substringAfterLast('/')
+                // Skips folders, macOS resource forks and anything that is not a table.
+                if (entry.isDirectory || name.startsWith(".") || !name.endsWith(".cube", ignoreCase = true)) continue
+                if (++entries > MAX_PACK_ENTRIES) throw IOException("Too many files in the zip")
+                val bytes = readEntry(zip)
+                total += bytes.size
+                if (total > MAX_PACK_UNPACKED) throw IOException("The zip is too large once unpacked")
+                // One bad table does not stop the others.
+                runCatching { addCube(bytes, name.substringBeforeLast('.')) }.getOrNull()?.let(added::add)
+            }
+        }
+        if (added.isEmpty()) throw IOException("The zip holds no valid .cube file")
+        return added
+    }
+
+    private fun isZip(bytes: ByteArray) =
+        bytes.size >= 4 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte() && bytes[2] == 3.toByte() && bytes[3] == 4.toByte()
+
+    /** The current zip entry, at most [MAX_LUT_BYTES] whatever its header claims. */
+    private fun readEntry(zip: ZipInputStream): ByteArray {
+        val out = ByteArrayOutputStream()
+        val buffer = ByteArray(64 * 1024)
+        while (true) {
+            val n = zip.read(buffer)
+            if (n < 0) break
+            out.write(buffer, 0, n)
+            if (out.size() > MAX_LUT_BYTES) throw IOException("File too large")
+        }
+        return out.toByteArray()
+    }
+
+    /** Validates and stores the .cube text [bytes], named after its title or [fallbackName]. */
+    private fun addCube(bytes: ByteArray, fallbackName: String): LutEntry {
+        val lut = try {
+            CubeLut.parse(bytes.decodeToString())
+        } catch (e: IllegalArgumentException) {
+            throw IOException(e.message, e)
+        }
+        val id = sha256(bytes)
+        imported().firstOrNull { it.id == id }?.let { return it }
+        File(lutDir, "$id.cube").writeBytes(bytes)
+        val entry = LutEntry(id, lut.title ?: fallbackName.ifBlank { "LUT" })
+        writeList(lutIndex, LutEntry.serializer(), imported() + entry)
+        // Not cached: a pack adds dozens of tables at once, and most are never used.
+        return entry
+    }
 
     /**
      * Copies and validates the .cube file at [uri]; throws [IOException] with a reason if it is
      * not usable. A DNG camera profile (.dcp) is baked into a .cube table first (see DcpProfile).
      */
-    fun importLut(uri: Uri): LutEntry {
+    fun importLut(uri: Uri): LutEntry = importLut(uri, readLimited(uri, MAX_LUT_BYTES))
+
+    private fun importLut(uri: Uri, content: ByteArray): LutEntry {
+        if (content.size > MAX_LUT_BYTES) throw IOException("File too large")
         var dcp: ByteArray? = null
-        val bytes = readLimited(uri, MAX_LUT_BYTES).let { raw ->
+        val bytes = content.let { raw ->
             if (!DcpProfile.isDcp(raw)) return@let raw
             dcp = raw
             val profile = try {
@@ -61,20 +135,27 @@ class LookLibrary(private val context: Context) {
         // The profile itself is kept too: its color matrices apply when developing RAW files.
         dcp?.let { File(lutDir, "$id.dcp").writeBytes(it) }
         cache.remove(id)
-        luts().firstOrNull { it.id == id }?.let { return it }
+        imported().firstOrNull { it.id == id }?.let { return it }
         File(lutDir, "$id.cube").writeBytes(bytes)
         val name = lut.title ?: ImageLoader.queryName(context, uri)?.substringBeforeLast('.') ?: "LUT"
         val entry = LutEntry(id, name)
-        writeList(lutIndex, LutEntry.serializer(), luts() + entry)
+        writeList(lutIndex, LutEntry.serializer(), imported() + entry)
         cache[id] = lut.withCamera(dcp?.let(::cameraOf))
         return entry
     }
 
     /** The parsed LUT, or null if it is missing (deleted, or a recipe from another device). */
-    fun loadLut(id: String): CubeLut? = cache[id] ?: runCatching {
+    fun loadLut(id: String): CubeLut? = cache[id] ?: if (BuiltInLuts.isBuiltIn(id)) loadBuiltIn(id) else runCatching {
         val dcp = File(lutDir, "$id.dcp").takeIf { it.isFile }?.readBytes()
         CubeLut.parse(File(lutDir, "$id.cube").readText()).withCamera(dcp?.let(::cameraOf))
     }.getOrNull()?.also { cache[id] = it }
+
+    private fun loadBuiltIn(id: String): CubeLut? {
+        val look = BuiltInLuts.byId(id) ?: return null
+        return runCatching {
+            context.assets.open(BuiltInLuts.assetPath(look)).use { CubeLut.parse(it.readBytes().decodeToString()) }
+        }.getOrNull()?.also { cache[id] = it }
+    }
 
     private fun cameraOf(dcp: ByteArray): DcpCamera? = runCatching { DcpProfile.parse(dcp).camera }.getOrNull()
 
@@ -82,7 +163,8 @@ class LookLibrary(private val context: Context) {
     fun profileLut(profile: Profile): CubeLut? = profile.lutId?.let(::loadLut)
 
     fun deleteLut(id: String) {
-        writeList(lutIndex, LutEntry.serializer(), luts().filter { it.id != id })
+        if (BuiltInLuts.isBuiltIn(id)) return
+        writeList(lutIndex, LutEntry.serializer(), imported().filter { it.id != id })
         File(lutDir, "$id.cube").delete()
         File(lutDir, "$id.dcp").delete()
         cache.remove(id)
@@ -137,6 +219,10 @@ class LookLibrary(private val context: Context) {
 
     private companion object {
         const val MAX_LUT_BYTES = 16 * 1024 * 1024
+        /** Photograin's pack is about 7 MB; a zip of LUTs from elsewhere can be larger. */
+        const val MAX_PACK_BYTES = 64 * 1024 * 1024
+        const val MAX_PACK_ENTRIES = 300
+        const val MAX_PACK_UNPACKED = 512L * 1024 * 1024
         /** Presets with many masks run to a few hundred KB; anything far larger is not one. */
         const val MAX_PRESET_BYTES = 4 * 1024 * 1024
         val json = Json { ignoreUnknownKeys = true }

@@ -512,7 +512,8 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                 WorkspaceModeTabs(listOf(R.string.profile_title, R.string.tool_look), lookMode) { lookMode = it }
                 ProfilePanel(
                     profile = state.edit.adjustments.profile,
-                    luts = state.luts,
+                    // The bundled creative looks are not camera profiles.
+                    luts = state.luts.filterNot { it.builtIn },
                     lutLoaded = state.profileLut != null,
                     onSelect = viewModel::selectProfile,
                     onSelectLut = viewModel::selectProfileLut,
@@ -1000,6 +1001,7 @@ private fun messageText(m: Message): Int = when (m) {
     Message.ADJUSTMENTS_PASTED -> R.string.msg_pasted
     Message.OUT_OF_MEMORY -> R.string.msg_out_of_memory
     Message.LUT_IMPORTED -> R.string.msg_lut_imported
+    Message.LUT_PACK_IMPORTED -> R.string.msg_lut_pack_imported
     Message.LUT_INVALID -> R.string.msg_lut_invalid
     Message.PROFILE_IMPORTED -> R.string.msg_profile_imported
     Message.PROFILE_INVALID -> R.string.msg_profile_invalid
