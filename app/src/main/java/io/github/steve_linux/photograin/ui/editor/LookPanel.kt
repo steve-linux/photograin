@@ -237,10 +237,13 @@ fun LookPanel(
                 label = { Text(stringResource(R.string.look_none)) },
             )
             for (entry in luts.filter { it.builtIn }) {
+                // Named from the resources here, not from the entry: the list is read once per
+                // screen and would keep the old language when the user switches it.
+                val name = BuiltInLuts.byId(entry.id)?.let { stringResource(it.name) } ?: entry.name
                 FilterChip(
                     selected = look.lutId == entry.id,
-                    onClick = { onSelectLut(entry) },
-                    label = { Text(entry.name) },
+                    onClick = { onSelectLut(entry.copy(name = name)) },
+                    label = { Text(name) },
                 )
             }
             for (entry in luts.filterNot { it.builtIn }) {
