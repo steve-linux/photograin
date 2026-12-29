@@ -20,10 +20,12 @@ import io.github.steve_linux.photograin.data.Preferences
 import io.github.steve_linux.photograin.data.SettingsStore
 import io.github.steve_linux.photograin.model.HdrPlan
 import io.github.steve_linux.photograin.model.HdrProblem
+import io.github.steve_linux.photograin.work.Work
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -120,10 +122,12 @@ class HdrViewModel(app: Application) : AndroidViewModel(app) {
         if (!_state.value.canMerge) return
         val s = _state.value
         _state.update { it.copy(stage = HdrMerger.Stage.DECODE, progress = 0f, error = null) }
+        val work = Work.begin(getApplication(), Work.Kind.MERGE)
         job = viewModelScope.launch(Dispatchers.Default) {
             val app = getApplication<Application>()
             val output = try {
                 HdrMerger.merge(app, current, s.align, s.deghost) { stage, fraction ->
+                    work.progress(fraction)
                     _state.update { it.copy(stage = stage, progress = fraction) }
                     isActive
                 }
@@ -150,7 +154,7 @@ class HdrViewModel(app: Application) : AndroidViewModel(app) {
             } else {
                 save(output, target)
             }
-        }
+        }.also { it.invokeOnCompletion { work.close() } }
     }
 
     /** The user picked where to save, or cancelled ([target] null). */
@@ -162,7 +166,7 @@ class HdrViewModel(app: Application) : AndroidViewModel(app) {
             output.bitmap.recycle()
             return
         }
-        viewModelScope.launch(Dispatchers.Default) { save(output, target) }
+        job = viewModelScope.launch(Dispatchers.Default) { save(output, target) }
     }
 
     private suspend fun save(output: HdrOutput, target: Uri) {
@@ -179,13 +183,19 @@ class HdrViewModel(app: Application) : AndroidViewModel(app) {
                 sharpening = OutputSharpening(),
                 signature = null,
             )
+            currentCoroutineContext().ensureActive()
             ExportWriter.write(app, output.bitmap, output.reference, target, options)
+            // Writing cannot be stopped halfway: if it was cancelled meanwhile, the file goes.
+            currentCoroutineContext().ensureActive()
             ExportDestination.finish(app, target)
             prefs.addRecent(target)
-        } catch (e: Exception) {
+        } catch (e: CancellationException) {
+            ExportDestination.discard(app, target)
+            throw e
+        } catch (e: Throwable) {
             Log.w(TAG, "Cannot save the HDR merge", e)
             ExportDestination.discard(app, target)
-            _state.update { it.copy(stage = null, error = HdrError.SAVE_FAILED) }
+            _state.update { it.copy(stage = null, error = if (e is OutOfMemoryError) HdrError.OUT_OF_MEMORY else HdrError.SAVE_FAILED) }
             return
         } finally {
             output.bitmap.recycle()

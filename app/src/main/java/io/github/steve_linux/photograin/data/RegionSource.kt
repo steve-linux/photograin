@@ -40,12 +40,16 @@ interface RegionSource : Closeable {
         /**
          * Opens [uri] with [BitmapRegionDecoder] so huge images never need to fit in memory
          * at once, falling back to a full decode for formats it does not support.
+         *
+         * [longEdge] is the size of the picture wanted, when it is a small one: a RAW file twice
+         * as large or more is then developed at half its size, several times faster.
          */
-        fun open(context: Context, uri: Uri): RegionSource {
+        fun open(context: Context, uri: Uri, longEdge: Int? = null): RegionSource {
             val resolver = context.contentResolver
             if (RawImage.isRaw(resolver.getType(uri), ImageLoader.queryName(context, uri))) {
-                val color = RawImage.probe(context, uri).color
-                return BitmapRegionSource(RawImage.develop(context, uri, halfSize = false), ColorSpaces.RAW_WORKING_SPACE, color)
+                val info = RawImage.probe(context, uri)
+                val half = longEdge != null && maxOf(info.width, info.height) / 2 >= longEdge
+                return BitmapRegionSource(RawImage.develop(context, uri, halfSize = half), ColorSpaces.RAW_WORKING_SPACE, info.color)
             }
             if (ImageCodecs.isJxl(resolver.getType(uri), ImageLoader.queryName(context, uri))) {
                 val (bitmap, profile) = ImageCodecs.decodeJxl(context, uri)
@@ -145,6 +149,7 @@ class TiffRegionSource private constructor(
     }
 
     override fun close() {
+        reader.close()
         stream.close()
         file.close()
     }
@@ -154,7 +159,7 @@ class TiffRegionSource private constructor(
             val file = context.contentResolver.openFileDescriptor(uri, "r") ?: throw IOException("Cannot open $uri")
             val stream = FileInputStream(file.fileDescriptor)
             return try {
-                TiffRegionSource(file, stream, TiffReader.open(stream.channel))
+                TiffRegionSource(file, stream, TiffReader.open(stream.channel, context.cacheDir))
             } catch (e: Exception) {
                 stream.close()
                 file.close()

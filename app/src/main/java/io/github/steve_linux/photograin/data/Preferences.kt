@@ -69,6 +69,14 @@ class Preferences(private val context: Context) {
 
     private fun labelKey(uri: Uri): String = "label_" + RecipeStore.keyOf(uri.toString())
 
+    /** Whether the permission to notify was asked for. */
+    var notificationsAsked: Boolean
+        get() = prefs.getBoolean(KEY_NOTIFICATIONS, false)
+        set(value) = prefs.edit().putBoolean(KEY_NOTIFICATIONS, value).apply()
+
+    /** The copied adjustments as they are stored. */
+    val copiedText: String? get() = prefs.getString(KEY_COPIED, null)
+
     var copiedAdjustments: CopiedAdjustments?
         get() = prefs.getString(KEY_COPIED, null)?.let {
             CopiedAdjustments.decode(json, it)
@@ -85,6 +93,7 @@ class Preferences(private val context: Context) {
         set(value) = prefs.edit().putBoolean(KEY_PRESET_TIP, value).apply()
 
     private companion object {
+        const val KEY_NOTIFICATIONS = "notifications_asked"
         const val KEY_RECENTS = "recents"
         const val KEY_COPIED = "copied_adjustments"
         const val KEY_PRESET_TIP = "preset_tip_dismissed"

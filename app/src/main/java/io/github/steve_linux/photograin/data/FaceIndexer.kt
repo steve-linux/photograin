@@ -11,6 +11,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -55,17 +56,20 @@ object FaceIndexer {
                     val bitmap = picture(app, uri)
                     if (bitmap == null) {
                         // Unreadable: counted as analyzed, so it is not tried at every visit.
-                        store.update(save = false) { it.withPhoto(key, uri.toString(), emptyList()) }
+                        store.update(save = false) { if (isActive) it.withPhoto(key, uri.toString(), emptyList()) else it }
                         return@forEachIndexed
                     }
                     try {
                         val found = FaceRecognizer.analyze(app, bitmap)
                         if (!isActive || !store.enabled.value) return@launch
-                        store.update(save = false) { it.withPhoto(key, uri.toString(), found) }
+                        // Checked again inside: the user may be deleting every face right now.
+                        store.update(save = false) { if (isActive) it.withPhoto(key, uri.toString(), found) else it }
                     } catch (e: FaceRecognizer.MissingPack) {
                         return@launch
                     } catch (e: Exception) {
                         Log.w("FaceIndexer", "Cannot analyze $uri", e)
+                    } catch (e: OutOfMemoryError) {
+                        Log.w("FaceIndexer", "Out of memory on $uri", e)
                     } finally {
                         bitmap.recycle()
                     }
@@ -90,8 +94,9 @@ object FaceIndexer {
 
     @Synchronized
     fun cancel() {
-        job?.cancel()
-        job = null
+        // Every request, not only the last: those before it would go on otherwise. The last stays
+        // in [job], so that a new one still waits for what was running to stop.
+        scope.coroutineContext.cancelChildren()
         _progress.value = null
     }
 

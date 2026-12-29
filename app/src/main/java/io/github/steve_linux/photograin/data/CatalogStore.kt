@@ -23,12 +23,28 @@ class CatalogStore private constructor(private val file: File) {
 
     val value: Catalog get() = _state.value
 
+    /** Whether [state] has changes that are not in the file yet. */
+    private var unsaved = false
+
+    /**
+     * Changes the catalog. Work that makes many changes in a row passes [save] false, since the
+     * whole file is written each time, and calls [save] every so often and at the end.
+     */
     @Synchronized
-    fun update(transform: (Catalog) -> Catalog) {
+    fun update(save: Boolean = true, transform: (Catalog) -> Catalog) {
         val next = transform(_state.value)
         if (next == _state.value) return
-        write(next)
+        if (save) write(next)
+        unsaved = !save
         _state.value = next
+    }
+
+    /** Writes the changes made with `save = false`, if any. */
+    @Synchronized
+    fun save() {
+        if (!unsaved) return
+        write(_state.value)
+        unsaved = false
     }
 
     fun createAlbum(name: String, uris: List<Uri> = emptyList()): String {
@@ -47,16 +63,17 @@ class CatalogStore private constructor(private val file: File) {
 
     fun keywords(uri: Uri): List<String> = value.keywords(keyOf(uri))
 
-    fun setKeywords(uri: Uri, keywords: List<String>) = update { it.setKeywords(keyOf(uri), uri.toString(), keywords, now()) }
+    fun setKeywords(uri: Uri, keywords: List<String>, save: Boolean = true) =
+        update(save) { it.setKeywords(keyOf(uri), uri.toString(), keywords, now()) }
 
     fun editKeywords(uris: List<Uri>, added: List<String>, removed: List<String>) =
         update { it.editKeywords(uris.associate { u -> keyOf(u) to u.toString() }, added, removed, now()) }
 
     /** Remembers [uri] so that sync knows the photo even once it leaves the recent edits. */
-    fun remember(uri: Uri) {
+    fun remember(uri: Uri, save: Boolean = true) {
         val key = keyOf(uri)
         if (value.photos[key]?.uri == uri.toString()) return
-        update { it.copy(photos = it.photos + (key to (it.photos[key]?.copy(uri = uri.toString()) ?: PhotoRecord(uri.toString())))) }
+        update(save) { it.copy(photos = it.photos + (key to (it.photos[key]?.copy(uri = uri.toString()) ?: PhotoRecord(uri.toString())))) }
     }
 
     private fun read(): Catalog = runCatching {

@@ -130,6 +130,7 @@
     <string name="msg_copied">Regolazioni copiate</string>
     <string name="msg_pasted">Regolazioni incollate</string>
     <string name="msg_out_of_memory">Memoria insufficiente. Prova una dimensione di esportazione più piccola.</string>
+    <string name="msg_recipe_unreadable">La modifica salvata di questa foto non è leggibile: è danneggiata o fatta con una versione più recente di Photograin. La foto si apre senza modifiche e quella vecchia resta da parte.</string>
 
     <string name="param_noise_reduction">Riduzione rumore</string>
     <string name="param_color_noise_reduction">Riduzione rumore colore</string>
@@ -242,6 +243,7 @@
     <string name="batch_progress">%1$d di %2$d</string>
     <string name="batch_stop">Interrompi</string>
     <string name="batch_done">Fatto: %1$d riuscite, %2$d non riuscite</string>
+    <string name="batch_stopped">Interrotto: %1$d riuscite, %2$d non riuscite, %3$d ancora da fare</string>
     <string name="msg_exported_pictures">Foto salvata in Immagini/Photograin</string>
     <string name="export_keep_metadata">Mantieni i dati di scatto (EXIF)</string>
     <string name="export_metadata_hint">Tocca un tipo di informazione per toglierlo dalla foto salvata.</string>
@@ -1007,6 +1009,7 @@
     <string name="settings_sync_stop">Smetti di sincronizzare</string>
     <string name="settings_sync_done">Sincronizzato %1$s: %2$d inviati, %3$d ricevuti, %4$d uniti.</string>
     <string name="settings_sync_missing">%1$d foto con modifiche non sono su questo telefono.</string>
+    <string name="settings_sync_unreadable">%1$d elementi della cartella non sono leggibili da questa versione di Photograin e sono rimasti come sono. Aggiorna Photograin su questo telefono.</string>
     <string name="settings_sync_failed">Sincronizzazione non riuscita %1$s: %2$s</string>
     <plurals name="album_add_title">
         <item quantity="one">Aggiungi %1$d foto ad album</item>
@@ -1344,4 +1347,13 @@
     <string name="hint_action_ev_down">−1 EV</string>
     <string name="hint_action_ev_up">+1 EV</string>
     <string name="hint_action_raw">RAW</string>
+
+    <!-- La notifica durante un lavoro lungo -->
+    <string name="work_channel">Lavori in corso</string>
+    <string name="work_export">Esportazione della foto</string>
+    <string name="work_batch">Modifica delle foto</string>
+    <string name="work_video">Esportazione del video</string>
+    <string name="work_merge">Unione delle foto</string>
+    <string name="opened_while_busy">Lavoro in corso: la foto si apre quando esci da qui.</string>
+    <string name="video_while_busy">Lavoro in corso: riapri il video quando ha finito.</string>
 </resources>

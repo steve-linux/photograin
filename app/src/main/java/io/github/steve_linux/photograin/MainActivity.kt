@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.steve_linux.photograin
 
+import android.Manifest
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -12,15 +13,18 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.steve_linux.photograin.data.AiModels
+import io.github.steve_linux.photograin.data.Backdrops
 import io.github.steve_linux.photograin.data.Preferences
 import io.github.steve_linux.photograin.data.Sync
 import androidx.lifecycle.lifecycleScope
+import io.github.steve_linux.photograin.work.Work
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import io.github.steve_linux.photograin.data.RawImage
@@ -65,11 +69,12 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) handleIntent(intent)
+        if (savedInstanceState == null) handleIntent(intent) else reopen(savedInstanceState)
         // With a sync folder chosen, each start brings the edits made on other phones.
         if (savedInstanceState == null && Sync.folder(applicationContext) != null) {
             lifecycleScope.launch(Dispatchers.IO) { Sync.run(applicationContext) }
         }
+        if (savedInstanceState == null) lifecycleScope.launch(Dispatchers.IO) { Backdrops.clean(applicationContext) }
         val prefs = Preferences(applicationContext)
 
         val settings = SettingsStore.get(applicationContext)
@@ -92,6 +97,24 @@ class MainActivity : ComponentActivity() {
                 var guideFocus by rememberSaveable { mutableStateOf<Int?>(null) }
                 // A quick action picked on the home screen waits here for its photo.
                 var pickedAction by rememberSaveable { mutableStateOf<QuickAction?>(null) }
+                // Something opened from another app: the screens over the editor make way for it.
+                LaunchedEffect(opened) {
+                    if (opened == 0) return@LaunchedEffect
+                    showGuide = false
+                    showSettings = false
+                    showCamera = false
+                }
+                // Asked once, the first time a long job starts: without it the job goes on all the
+                // same, but nothing shows how far it got.
+                val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+                val tasks by Work.tasks.collectAsStateWithLifecycle()
+                val longWork = tasks.any { it.kind.long }
+                LaunchedEffect(longWork) {
+                    if (longWork && Build.VERSION.SDK_INT >= 33 && !prefs.notificationsAsked) {
+                        prefs.notificationsAsked = true
+                        notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                }
                 val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
                     uri?.let { editor.open(it, action = pickedAction) }
                     pickedAction = null
@@ -251,7 +274,56 @@ class MainActivity : ComponentActivity() {
         }
         if (uri == null) return
         val type = intent?.type ?: runCatching { contentResolver.getType(uri) }.getOrNull()
-        if (type?.startsWith("video/") == true) video.open(uri) else editor.open(uri)
+        if (type?.startsWith("video/") == true) {
+            // Another video would take the place of the one being exported.
+            if (video.state.value.exportProgress != null) {
+                Toast.makeText(this, R.string.video_while_busy, Toast.LENGTH_LONG).show()
+                return
+            }
+            video.open(uri)
+        } else {
+            // The screens shown before the editor's close, unless they are at work: the photo then
+            // waits under them.
+            if (video.state.value.exportProgress == null) video.close()
+            if (!hdr.state.value.running) hdr.clear()
+            if (!focus.state.value.running) focus.clear()
+            if (!panorama.state.value.running) panorama.clear()
+            if (!batch.state.value.running) batch.clear()
+            if (video.state.value.uri != null || hdr.state.value.running || focus.state.value.running ||
+                panorama.state.value.running || batch.state.value.running
+            ) {
+                Toast.makeText(this, R.string.opened_while_busy, Toast.LENGTH_LONG).show()
+            }
+            editor.open(uri)
+        }
+        opened++
+    }
+
+    /** Counts what other apps opened here, for the screens to notice. */
+    private var opened by mutableIntStateOf(0)
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        editor.state.value.image?.let {
+            outState.putString(KEY_PHOTO, it.uri.toString())
+            outState.putInt(KEY_VERSION, editor.state.value.version)
+        }
+        video.state.value.uri?.let { outState.putString(KEY_VIDEO, it.toString()) }
+    }
+
+    /** Back after Android closed the app in the background: opens again what was open. Turned around, it still is. */
+    private fun reopen(saved: Bundle) {
+        val photo = saved.getString(KEY_PHOTO)
+        val editing = editor.state.value
+        if (photo != null && editing.image == null && !editing.loading) editor.open(Uri.parse(photo), saved.getInt(KEY_VERSION, 1))
+        val clip = saved.getString(KEY_VIDEO)
+        if (clip != null && video.state.value.uri == null) video.open(Uri.parse(clip))
+    }
+
+    private companion object {
+        const val KEY_PHOTO = "photo"
+        const val KEY_VERSION = "version"
+        const val KEY_VIDEO = "video"
     }
 }
 

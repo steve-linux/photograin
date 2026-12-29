@@ -85,12 +85,18 @@ bool encodeJxl(const Pixels& in, const EncodeOptions& options, std::vector<uint8
     JxlColorEncoding ce = jxlEncoding(options.profile);
     if (JxlEncoderSetColorEncoding(enc.get(), &ce) != JXL_ENC_SUCCESS) return fail("SetColorEncoding");
 
-    if (!options.exif.empty()) {
+    if (!options.exif.empty() || !options.xmp.empty()) {
         if (JxlEncoderUseBoxes(enc.get()) != JXL_ENC_SUCCESS) return fail("UseBoxes");
-        // An Exif box starts with the offset of the TIFF header within the payload.
-        std::vector<uint8_t> box(4 + options.exif.size(), 0);
-        std::memcpy(box.data() + 4, options.exif.data(), options.exif.size());
-        if (JxlEncoderAddBox(enc.get(), "Exif", box.data(), box.size(), JXL_FALSE) != JXL_ENC_SUCCESS) {
+        if (!options.exif.empty()) {
+            // An Exif box starts with the offset of the TIFF header within the payload.
+            std::vector<uint8_t> box(4 + options.exif.size(), 0);
+            std::memcpy(box.data() + 4, options.exif.data(), options.exif.size());
+            if (JxlEncoderAddBox(enc.get(), "Exif", box.data(), box.size(), JXL_FALSE) != JXL_ENC_SUCCESS) {
+                return fail("AddBox");
+            }
+        }
+        if (!options.xmp.empty() &&
+            JxlEncoderAddBox(enc.get(), "xml ", options.xmp.data(), options.xmp.size(), JXL_FALSE) != JXL_ENC_SUCCESS) {
             return fail("AddBox");
         }
         JxlEncoderCloseBoxes(enc.get());
@@ -172,6 +178,10 @@ bool encodeAvif(const Pixels& in, const EncodeOptions& options, std::vector<uint
         r = avifImageSetMetadataExif(image.get(), options.exif.data(), options.exif.size());
         if (r != AVIF_RESULT_OK) return *error = avifResultToString(r), false;
     }
+    if (!options.xmp.empty()) {
+        r = avifImageSetMetadataXMP(image.get(), options.xmp.data(), options.xmp.size());
+        if (r != AVIF_RESULT_OK) return *error = avifResultToString(r), false;
+    }
 
     avifRGBImage rgb;
     avifRGBImageSetDefaults(&rgb, image.get());
@@ -209,6 +219,18 @@ bool isJxl(const uint8_t* data, size_t size) {
 
 namespace {
 
+/** Multiplies the RGB of 8-bit RGBA rows by their alpha. */
+void premultiply(uint8_t* pixels, int width, int height, size_t stride) {
+    for (int y = 0; y < height; y++) {
+        uint8_t* p = pixels + static_cast<size_t>(y) * stride;
+        for (int x = 0; x < width; x++, p += 4) {
+            const unsigned a = p[3];
+            if (a == 255) continue;
+            for (int c = 0; c < 3; c++) p[c] = static_cast<uint8_t>((p[c] * a + 127) / 255);
+        }
+    }
+}
+
 /**
  * Runs the decoder up to the color encoding, picking the output space, and optionally on to
  * the full image written into [out].
@@ -232,6 +254,8 @@ bool runJxl(const uint8_t* data, size_t size, JxlInfo* info, const Profile* targ
 
     JxlPixelFormat format = {4, JXL_TYPE_UINT8, JXL_NATIVE_ENDIAN, stride};
     JxlInfo found;
+    // Set for an image with transparency stored apart from its colors, as most are.
+    bool straightAlpha = false;
     for (;;) {
         JxlDecoderStatus status = JxlDecoderProcessInput(dec.get());
         switch (status) {
@@ -242,6 +266,7 @@ bool runJxl(const uint8_t* data, size_t size, JxlInfo* info, const Profile* targ
                 bool swap = basic.orientation > JXL_ORIENT_FLIP_VERTICAL;
                 found.width = static_cast<int>(swap ? basic.ysize : basic.xsize);
                 found.height = static_cast<int>(swap ? basic.xsize : basic.ysize);
+                straightAlpha = basic.alpha_bits > 0 && basic.alpha_premultiplied == JXL_FALSE;
                 break;
             }
             case JXL_DEC_COLOR_ENCODING: {
@@ -281,6 +306,7 @@ bool runJxl(const uint8_t* data, size_t size, JxlInfo* info, const Profile* targ
                 return *error = "Decoding failed", false;
         }
         if (status == JXL_DEC_FULL_IMAGE) {
+            if (straightAlpha) premultiply(out, found.width, found.height, stride);
             if (info != nullptr) *info = found;
             return true;
         }

@@ -663,6 +663,7 @@ private fun SyncSection() {
                 else buildString {
                     append(stringResource(R.string.settings_sync_done, time, r.uploaded, r.downloaded, r.merged))
                     if (r.missing > 0) append(' ').append(stringResource(R.string.settings_sync_missing, r.missing))
+                    if (r.unreadable > 0) append(' ').append(stringResource(R.string.settings_sync_unreadable, r.unreadable))
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = if (r.error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,

@@ -11,6 +11,7 @@
 
 #include "hdr_merge.h"
 #include "hdr_radiance.h"
+#include "jni_memory.h"
 
 using photograin::HdrOptions;
 using photograin::HdrProgress;
@@ -115,8 +116,15 @@ Java_io_github_steve_1linux_photograin_data_HdrMerger_nativeAlign(
     HdrOptions options;
     options.align = align == JNI_TRUE;
     HdrResult result;
-    bool done = photograin::alignExposures(sources, options, &result, progressOf(env, listener));
+    bool done = false;
+    const bool fits = photograin::fitsInMemory([&] {
+        done = photograin::alignExposures(sources, options, &result, progressOf(env, listener));
+    });
     unlockAll(env, bitmaps);
+    if (!fits) {
+        photograin::throwOutOfMemory(env);
+        return nullptr;
+    }
     if (!done) return nullptr;
     std::vector<jint> v{result.reference, result.x, result.y, result.width, result.height};
     for (size_t k = 0; k < sources.size(); ++k) {
@@ -155,10 +163,17 @@ Java_io_github_steve_1linux_photograin_data_HdrMerger_nativeFuse(
     }
     HdrOptions options;
     options.deghost = deghost == JNI_TRUE;
-    bool done = photograin::fuseExposures(sources, options, result, static_cast<uint8_t*>(pixels),
-                                          static_cast<int>(info.stride), progressOf(env, listener));
+    bool done = false;
+    const bool fits = photograin::fitsInMemory([&] {
+        done = photograin::fuseExposures(sources, options, result, static_cast<uint8_t*>(pixels),
+                                         static_cast<int>(info.stride), progressOf(env, listener));
+    });
     AndroidBitmap_unlockPixels(env, output);
     unlockAll(env, bitmaps);
+    if (!fits) {
+        photograin::throwOutOfMemory(env);
+        return JNI_FALSE;
+    }
     return done ? JNI_TRUE : JNI_FALSE;
 }
 
@@ -196,10 +211,17 @@ Java_io_github_steve_1linux_photograin_data_HdrMerger_nativeMergeDng(
     }
     const std::string makeText = utf(env, make), modelText = utf(env, model);
     // The frames are developed upright already.
-    bool done = photograin::writeRadianceDng(file, sources, result, deghost == JNI_TRUE, makeText.c_str(),
-                                             modelText.c_str(), 1, progressOf(env, listener));
+    bool done = false;
+    const bool fits = photograin::fitsInMemory([&] {
+        done = photograin::writeRadianceDng(file, sources, result, deghost == JNI_TRUE, makeText.c_str(),
+                                            modelText.c_str(), 1, progressOf(env, listener));
+    });
     if (std::fclose(file) != 0) done = false;
     unlockAll(env, bitmaps);
+    if (!fits) {
+        photograin::throwOutOfMemory(env);
+        return JNI_FALSE;
+    }
     // False when cancelled or when a write failed: the caller knows whether it cancelled.
     return done ? JNI_TRUE : JNI_FALSE;
 }

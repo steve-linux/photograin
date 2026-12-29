@@ -159,8 +159,9 @@ fun BatchScreen(viewModel: BatchViewModel, onClose: () -> Unit) {
                     }
                 } else {
                     state.result?.let { (ok, failed) ->
+                        val left = state.items.size - ok - failed
                         Text(
-                            stringResource(R.string.batch_done, ok, failed),
+                            if (left > 0) stringResource(R.string.batch_stopped, ok, failed, left) else stringResource(R.string.batch_done, ok, failed),
                             style = MaterialTheme.typography.bodyMedium,
                             color = if (failed > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
                             modifier = Modifier.padding(vertical = 4.dp),

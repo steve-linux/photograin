@@ -7,6 +7,7 @@
 #include <string>
 
 #include "focus_stack.h"
+#include "jni_memory.h"
 
 using photograin::FocusFuser;
 using photograin::HdrSource;
@@ -53,10 +54,11 @@ Java_io_github_steve_1linux_photograin_data_FocusStacker_nativeSimilarity(
     }
     bool same = f.width == m.width && f.height == m.height;
     std::vector<uint8_t> gf, gm;
-    if (same) {
+    bool fits = photograin::fitsInMemory([&] {
+        if (!same) return;
         gf = photograin::grayOf(f);
         gm = photograin::grayOf(m);
-    }
+    });
     AndroidBitmap_unlockPixels(env, moving);
     AndroidBitmap_unlockPixels(env, fixed);
     if (!same) {
@@ -64,7 +66,15 @@ Java_io_github_steve_1linux_photograin_data_FocusStacker_nativeSimilarity(
         return nullptr;
     }
     Similarity s;
-    if (!photograin::estimateSimilarity(gf, gm, f.width, f.height, &s)) return nullptr;
+    bool found = false;
+    fits = fits && photograin::fitsInMemory([&] {
+        found = photograin::estimateSimilarity(gf, gm, f.width, f.height, &s);
+    });
+    if (!fits) {
+        photograin::throwOutOfMemory(env);
+        return nullptr;
+    }
+    if (!found) return nullptr;
     float v[4] = {s.a, s.b, s.tx, s.ty};
     jfloatArray array = env->NewFloatArray(4);
     if (array != nullptr) env->SetFloatArrayRegion(array, 0, 4, v);
@@ -114,8 +124,11 @@ Java_io_github_steve_1linux_photograin_data_FocusStacker_nativeFinish(
         throwIo(env, "The output bitmap does not match the stack");
         return;
     }
-    fuser->finish(static_cast<uint8_t*>(pixels), static_cast<int>(info.stride));
+    const bool fits = photograin::fitsInMemory([&] {
+        fuser->finish(static_cast<uint8_t*>(pixels), static_cast<int>(info.stride));
+    });
     AndroidBitmap_unlockPixels(env, output);
+    if (!fits) photograin::throwOutOfMemory(env);
 }
 
 JNIEXPORT void JNICALL

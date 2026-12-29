@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The status bar's icon while Photograin works: a photo with a sun and hills, white on clear. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M5,3h14a2,2 0 0 1 2,2v14a2,2 0 0 1 -2,2h-14a2,2 0 0 1 -2,-2v-14a2,2 0 0 1 2,-2zM5,5v14h14v-14zM6,17.5l3.5,-4.5 2.5,3 2.5,-3.5 3.5,5zM7,8.5a1.5,1.5 0 1 0 3,0a1.5,1.5 0 1 0 -3,0z" />
+</vector>

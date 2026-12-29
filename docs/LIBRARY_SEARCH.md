@@ -37,8 +37,7 @@ Exports write the rating and label as XMP (`xmp:Rating`, `xmp:Label` with Lightr
 English names "Red", "Yellow", "Green", "Blue", "Purple"), in the same packet as the export
 dialog's title, caption and keywords, where Lightroom, Bridge, darktable and digiKam read
 them: an APP1 XMP segment in JPEG, an iTXt `XML:com.adobe.xmp` chunk in PNG, an `XMP ` chunk
-in WebP and tag 700 in TIFF. A rejected photo is written as rating -1, the Bridge and
+in WebP, tag 700 in TIFF, an `xml ` box in JPEG XL and an XMP item in AVIF. A rejected photo is written as rating -1, the Bridge and
 darktable convention; picks have no standard XMP property. The export dialog's "Rating and
-label" chip leaves them out. AVIF and JPEG XL exports do not carry XMP yet: their native
-encoders take EXIF only. XMP sidecars saved from the photo information dialog carry the label
+label" chip leaves them out. XMP sidecars saved from the photo information dialog carry the label
 too, and reading one (from Lightroom, for example) sets the photo's label.
