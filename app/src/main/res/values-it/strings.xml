@@ -243,6 +243,7 @@
     <string name="batch_progress">%1$d di %2$d</string>
     <string name="batch_stop">Interrompi</string>
     <string name="batch_done">Fatto: %1$d riuscite, %2$d non riuscite</string>
+    <string name="batch_stopped">Interrotto: %1$d riuscite, %2$d non riuscite, %3$d ancora da fare</string>
     <string name="msg_exported_pictures">Foto salvata in Immagini/Photograin</string>
     <string name="export_keep_metadata">Mantieni i dati di scatto (EXIF)</string>
     <string name="export_metadata_hint">Tocca un tipo di informazione per toglierlo dalla foto salvata.</string>
@@ -1353,6 +1354,6 @@
     <string name="work_batch">Modifica delle foto</string>
     <string name="work_video">Esportazione del video</string>
     <string name="work_merge">Unione delle foto</string>
-    <string name="opened_while_busy">Photograin sta ancora lavorando. La foto si apre quando esci da questa schermata.</string>
-    <string name="video_while_busy">Photograin sta ancora lavorando. Riapri il video quando ha finito.</string>
+    <string name="opened_while_busy">Lavoro in corso: la foto si apre quando esci da qui.</string>
+    <string name="video_while_busy">Lavoro in corso: riapri il video quando ha finito.</string>
 </resources>

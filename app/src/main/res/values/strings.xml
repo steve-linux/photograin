@@ -256,6 +256,7 @@
     <string name="batch_progress">%1$d of %2$d</string>
     <string name="batch_stop">Stop</string>
     <string name="batch_done">Done: %1$d saved, %2$d failed</string>
+    <string name="batch_stopped">Stopped: %1$d saved, %2$d failed, %3$d still to do</string>
     <string name="msg_exported_pictures">Photo saved to Pictures/Photograin</string>
     <string name="export_keep_metadata">Keep shooting data (EXIF)</string>
     <string name="export_metadata_hint">Tap a kind of information to leave it out of the saved photo.</string>
@@ -1367,6 +1368,6 @@
     <string name="work_batch">Editing the photos</string>
     <string name="work_video">Exporting the video</string>
     <string name="work_merge">Merging the photos</string>
-    <string name="opened_while_busy">Photograin is still working. The photo opens when you leave this screen.</string>
-    <string name="video_while_busy">Photograin is still working. Open the video again when it is done.</string>
+    <string name="opened_while_busy">Still working: the photo opens when you leave this screen.</string>
+    <string name="video_while_busy">Still working: open the video again when it is done.</string>
 </resources>
