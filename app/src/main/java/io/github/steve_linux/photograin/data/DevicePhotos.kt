@@ -72,6 +72,21 @@ object DevicePhotos {
         }.onFailure { Log.w("DevicePhotos", "Cannot list photos", it) }.getOrDefault(emptyList())
     }
 
+    /**
+     * The address of every photo on the phone, without a limit, or null when that cannot be told
+     * for sure: only some photos are shared with the app, the list cannot be read or is empty
+     * (as while the system makes it again).
+     */
+    fun allUris(context: Context): Set<String>? {
+        if (access(context) != Access.FULL) return null
+        val collection = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+        return runCatching {
+            context.contentResolver.query(collection, arrayOf(MediaStore.Images.Media._ID), null, null, null)?.use { c ->
+                buildSet { while (c.moveToNext()) add(ContentUris.withAppendedId(collection, c.getLong(0)).toString()) }
+            }
+        }.onFailure { Log.w("DevicePhotos", "Cannot list photos", it) }.getOrNull()?.takeIf { it.isNotEmpty() }
+    }
+
     /** Enough for years of phone photos while keeping the grid quick to build. */
     const val MAX = 20_000
 }

@@ -15,6 +15,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -74,9 +75,13 @@ object PhotoLocations {
                 found[uri.toString()] = read(app, uri, taken)
                 // Markers appear while the reading goes on, a batch at a time.
                 if (found.size >= BATCH || i == todo.lastIndex) {
-                    _entries.value = _entries.value + found
+                    synchronized(this@PhotoLocations) {
+                        // [clear] may just have been called: what it forgot does not come back.
+                        if (!isActive) return@launch
+                        _entries.value = _entries.value + found
+                        save(app)
+                    }
                     found.clear()
-                    save(app)
                 }
             }
         }.also { it.invokeOnCompletion { finished() } }
@@ -90,8 +95,8 @@ object PhotoLocations {
     /** Forgets every position read, for "read again" after a permission change or edits made elsewhere. */
     @Synchronized
     fun clear(context: Context) {
-        job?.cancel()
-        job = null
+        // Every request, not only the last. The last stays in [job] for the next one to wait for.
+        scope.coroutineContext.cancelChildren()
         _progress.value = null
         _entries.value = emptyMap()
         file(context.applicationContext).delete()

@@ -999,6 +999,7 @@ private fun messageText(m: Message): Int = when (m) {
     Message.LOAD_FAILED -> R.string.msg_load_failed
     Message.ADJUSTMENTS_COPIED -> R.string.msg_copied
     Message.ADJUSTMENTS_PASTED -> R.string.msg_pasted
+    Message.RECIPE_UNREADABLE -> R.string.msg_recipe_unreadable
     Message.OUT_OF_MEMORY -> R.string.msg_out_of_memory
     Message.LUT_IMPORTED -> R.string.msg_lut_imported
     Message.LUT_PACK_IMPORTED -> R.string.msg_lut_pack_imported

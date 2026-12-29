@@ -287,7 +287,7 @@ internal fun PhotoView(
                 onTransform = { centroid, panChange, zoomChange ->
                     val newZoom = (zoom * zoomChange).coerceIn(1f, 12f)
                     val factor = newZoom / zoom
-                    pan = (pan - (centroid - center)) * factor + (centroid - center) + panChange
+                    pan = clampPan((pan - (centroid - center)) * factor + (centroid - center) + panChange, newZoom)
                     zoom = newZoom
                     if (zoom == 1f) pan = Offset.Zero
                 },
@@ -296,7 +296,7 @@ internal fun PhotoView(
                         zoom = 1f; pan = Offset.Zero
                     } else {
                         zoom = 3f
-                        pan = (center - tap) * 2f
+                        pan = clampPan((center - tap) * 2f, 3f)
                     }
                 },
             )

@@ -161,8 +161,15 @@ class VideoExporter(private val context: Context) {
             }
         }
 
-        fun discard(context: Context, target: Uri) {
-            if (target.authority == MediaStore.AUTHORITY) runCatching { context.contentResolver.delete(target, null, null) }
+        /** Removes [target] after a failure; one the user picked, only if it is empty or was [written] here. */
+        fun discard(context: Context, target: Uri, written: Boolean = false) {
+            if (target.authority == MediaStore.AUTHORITY) {
+                runCatching { context.contentResolver.delete(target, null, null) }
+            } else if (written) {
+                ExportDestination.discard(context, target)
+            } else {
+                ExportDestination.discardPicked(context, target)
+            }
         }
     }
 }

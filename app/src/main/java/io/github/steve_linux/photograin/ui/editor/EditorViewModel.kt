@@ -108,6 +108,8 @@ import io.github.steve_linux.photograin.model.Advice
 import io.github.steve_linux.photograin.model.AdviceKind
 import io.github.steve_linux.photograin.model.EditAdvisor
 import io.github.steve_linux.photograin.model.PhotoFacts
+import io.github.steve_linux.photograin.model.PointList
+import io.github.steve_linux.photograin.work.Work
 import io.github.steve_linux.photograin.model.Suggestion
 import io.github.steve_linux.photograin.model.PxSize
 import io.github.steve_linux.photograin.model.Removal
@@ -130,6 +132,7 @@ import io.github.steve_linux.photograin.model.Upright
 import io.github.steve_linux.photograin.model.UprightMode
 import io.github.steve_linux.photograin.render.Exporter
 import io.github.steve_linux.photograin.render.ShaderParams
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
@@ -149,7 +152,7 @@ import kotlin.math.roundToInt
 
 enum class Message {
     EXPORTED, EXPORTED_TO_PICTURES, EXPORTED_TO_DOWNLOADS, EXPORT_FAILED, LOAD_FAILED, ADJUSTMENTS_COPIED, ADJUSTMENTS_PASTED, OUT_OF_MEMORY,
-    LUT_IMPORTED, LUT_PACK_IMPORTED, LUT_INVALID, LUT_MISSING, PROFILE_IMPORTED, PROFILE_INVALID, PRESET_SAVED, PRESET_FAILED, HORIZON_NOT_FOUND, GUIDES_UNUSABLE, SUBJECT_FAILED, SKY_NOT_FOUND, SKY_FAILED,
+    LUT_IMPORTED, LUT_PACK_IMPORTED, LUT_INVALID, LUT_MISSING, PROFILE_IMPORTED, PROFILE_INVALID, PRESET_SAVED, PRESET_FAILED, RECIPE_UNREADABLE, HORIZON_NOT_FOUND, GUIDES_UNUSABLE, SUBJECT_FAILED, SKY_NOT_FOUND, SKY_FAILED,
     REGION_NOT_FOUND, REGION_FAILED, MASKS_PACK_MISSING, MASKS_FULL, PRESET_MASK_ADDED, DEPTH_PACK_MISSING, DEPTH_FAILED,
     REMOVE_FAILED, PEOPLE_NOT_FOUND, DUST_NOT_FOUND, SKIN_NOT_FOUND, BLEMISHES_NOT_FOUND, FRINGE_NOT_FOUND, DISTRACTIONS_FAILED, DENOISE_FAILED, DENOISE_MEMORY, AUTO_LIGHT_UNAVAILABLE, HSL_COLOR_NOT_FOUND, AUTO_WB_UNAVAILABLE, BACKDROP_FAILED,
     UPRIGHT_NOT_FOUND, UPRIGHT_TOO_STRONG, UPRIGHT_ALREADY_STRAIGHT,
@@ -414,8 +417,10 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         loadJob?.cancel()
         _state.update {
             EditorUiState(loading = true, hasCopiedAdjustments = it.hasCopiedAdjustments, luts = it.luts, userPresets = it.userPresets,
-                denoiseAvailable = it.denoiseAvailable, masksPack = it.masksPack)
+                denoiseAvailable = it.denoiseAvailable, masksPack = it.masksPack, depthPack = it.depthPack)
         }
+        // From here on the sync leaves this photo's edit alone.
+        RecipeStore.openPhoto = uri.toString()
         loadJob = viewModelScope.launch {
             try {
                 val image = withContext(Dispatchers.IO) { ImageLoader.load(getApplication(), uri) }
@@ -424,11 +429,16 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                     val id = version.takeIf { v -> versions.any { it.id == v } } ?: 1
                     versions to (id to (recipes.load(uri, id) ?: EditState()))
                 }
+                val unreadable = withContext(saveDispatcher) { recipes.isUnreadable(uri, saved.first) }
                 prefs.addRecent(uri)
                 history = History(saved.second)
                 _state.update {
-                    it.copy(image = image, loading = false, edit = saved.second, version = saved.first, versions = versions, pendingAction = action).withHistory()
+                    it.copy(image = image, loading = false, edit = saved.second, version = saved.first, versions = versions, pendingAction = action,
+                        message = if (unreadable) Message.RECIPE_UNREADABLE else it.message).withHistory()
                 }
+            } catch (e: CancellationException) {
+                // Another photo was opened meanwhile, or this one closed: nothing failed.
+                throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Cannot open $uri", e)
                 prefs.removeRecent(uri)
@@ -446,6 +456,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         val uri = _state.value.image?.uri ?: return
         viewModelScope.launch {
             val edit = withContext(saveDispatcher) { recipes.load(uri, id) } ?: EditState()
+            if (_state.value.image?.uri != uri) return@launch
             history = History(edit)
             _state.update { it.copy(edit = edit, version = id, selectedMask = null, selectedSpot = null, selectedText = null, selectedShape = null).withHistory() }
         }
@@ -457,6 +468,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         val start = if (copy) _state.value.edit else EditState()
         viewModelScope.launch {
             val (id, versions) = withContext(saveDispatcher) { recipes.create(uri, start).let { it to recipes.versions(uri) } }
+            if (_state.value.image?.uri != uri) return@launch
             history = History(start)
             _state.update { it.copy(edit = start, version = id, versions = versions).withHistory() }
         }
@@ -470,6 +482,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             val (versions, edit) = withContext(saveDispatcher) {
                 recipes.delete(uri, id).let { it to (recipes.load(uri, 1) ?: EditState()) }
             }
+            if (_state.value.image?.uri != uri) return@launch
             history = History(edit)
             _state.update { it.copy(edit = edit, version = 1, versions = versions).withHistory() }
         }
@@ -480,7 +493,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         val id = _state.value.version
         viewModelScope.launch {
             val versions = withContext(saveDispatcher) { recipes.rename(uri, id, name); recipes.versions(uri) }
-            _state.update { it.copy(versions = versions) }
+            _state.update { if (it.image?.uri == uri) it.copy(versions = versions) else it }
         }
     }
 
@@ -489,7 +502,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         loadJob?.cancel()
         _state.update {
             EditorUiState(hasCopiedAdjustments = it.hasCopiedAdjustments, luts = it.luts, userPresets = it.userPresets,
-                denoiseAvailable = it.denoiseAvailable, masksPack = it.masksPack)
+                denoiseAvailable = it.denoiseAvailable, masksPack = it.masksPack, depthPack = it.depthPack)
         }
         // These kept the closed photo's preview alive until the next photo was analyzed.
         subjectFor = null
@@ -498,6 +511,10 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         depthFor = null
         objectsFor = null
         suggestionsFor = null
+        viewModelScope.launch(saveDispatcher) {
+            // After the last write of the closed photo, unless another is open by now.
+            if (_state.value.image == null && !_state.value.loading) RecipeStore.openPhoto = null
+        }
         // The models used on this photo take hundreds of megabytes; the next photo loads what it needs.
         viewModelScope.launch(Dispatchers.Default) { AiModels.free() }
     }
@@ -1245,6 +1262,9 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun setMaskBackgroundImage(uri: Uri) {
         val index = _state.value.activeMask ?: return
+        val image = _state.value.image ?: return
+        val version = _state.value.version
+        val mask = _state.value.edit.masks[index].mask
         _state.update { it.copy(importingBackdrop = true) }
         viewModelScope.launch {
             val id = withContext(Dispatchers.IO) { Backdrops.import(getApplication(), uri) }
@@ -1253,8 +1273,8 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                 _state.update { it.copy(message = Message.BACKDROP_FAILED) }
                 return@launch
             }
-            // The mask list may have changed while the picture was copied.
-            if (index !in _state.value.edit.masks.indices) return@launch
+            // The photo or the mask list may have changed while the picture was copied.
+            if (!isStill(image, version) || _state.value.edit.masks.getOrNull(index)?.mask != mask) return@launch
             updateLive { e ->
                 e.copy(masks = e.masks.mapIndexed { i, l ->
                     when {
@@ -1394,7 +1414,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         // A fifth of the radius between points; the radius is in long-edge units, close enough here.
         val step = last.radius * 0.2f
         if (dx * dx + dy * dy < step * step) return@updateSelection local
-        val grown = last.copy(points = last.points + listOf(x, y))
+        val grown = last.copy(points = PointList.plus(last.points, x, y))
         local.copy(mask = local.mask.copy(strokes = strokes.dropLast(1) + grown))
     }
 
@@ -1487,6 +1507,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                     RetouchSpot(type, x, y, sx, sy, radius)
                 }
             }
+            if (!isStill(image, s.version)) return@launch
             updateLive { it.copy(retouch = it.retouch + spot) }
             _state.update { it.copy(selectedSpot = it.edit.retouch.lastIndex) }
             commit()
@@ -1504,7 +1525,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         val dx = x - last.points[n - 2]
         val dy = y - last.points[n - 1]
         val step = last.radius * 0.2f
-        if (dx * dx + dy * dy < step * step) s else s.copy(removeDraft = last.copy(points = last.points + listOf(x, y)))
+        if (dx * dx + dy * dy < step * step) s else s.copy(removeDraft = last.copy(points = PointList.plus(last.points, x, y)))
     }
 
     /**
@@ -1618,7 +1639,8 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                 val bitmap = s.retouchedPreview ?: s.basePreview ?: return
                 viewModelScope.launch {
                     val (sx, sy) = withContext(Dispatchers.Default) { findSpotSource(bitmap, spot.x, spot.y, spot.radius, type) }
-                    if (_state.value.activeSpot != index) return@launch
+                    if (_state.value.image !== s.image || _state.value.version != s.version) return@launch
+                    if (_state.value.activeSpot != index || _state.value.edit.retouch.getOrNull(index) != spot) return@launch
                     setSpot(spot.copy(type = type, sourceX = sx, sourceY = sy))
                     commit()
                 }
@@ -1974,6 +1996,10 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                         }
                         copy
                     }
+                } catch (e: OutOfMemoryError) {
+                    Log.e(TAG, "Out of memory retouching the preview", e)
+                    _state.update { it.copy(message = Message.OUT_OF_MEMORY) }
+                    null
                 } finally {
                     if (removing) _state.update { it.copy(removing = false) }
                 }
@@ -2531,11 +2557,13 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun autoStraighten() {
         val image = _state.value.image ?: return
+        val version = _state.value.version
         viewModelScope.launch {
             val angle = withContext(Dispatchers.Default) {
                 val (lum, w, h) = luminance(image.preview, 640)
                 Horizon.straightenAngle(lum, w, h)
             }
+            if (!isStill(image, version)) return@launch
             if (angle == null) {
                 _state.update { it.copy(message = Message.HORIZON_NOT_FOUND) }
                 return@launch
@@ -2557,6 +2585,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun autoUpright(mode: UprightMode) {
         val image = _state.value.image ?: return
+        val version = _state.value.version
         if (uprightJob?.isActive == true) return
         _state.update { it.copy(quadDraft = null, guidesDraft = null) }
         uprightJob = viewModelScope.launch {
@@ -2579,6 +2608,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 Upright.correct(segments, mapper.frameWidth, mapper.frameHeight, mode)
             }
+            if (!isStill(image, version)) return@launch
             when (result) {
                 is Upright.Result.Corrected -> commitGeometry { current ->
                     refit(current.copy(quad = result.quad, guides = emptyList(), straighten = 0f, vertical = 0f, horizontal = 0f))
@@ -2589,6 +2619,12 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
     }
+
+    /**
+     * Whether [version] of [image] is still the one open: what was worked out in the background
+     * for a photo must not land on the next one.
+     */
+    private fun isStill(image: LoadedImage, version: Int) = _state.value.image === image && _state.value.version == version
 
     /** The crop made as large as the frame allows again, keeping its aspect if one is chosen. */
     private fun refit(g: Geometry): Geometry {
@@ -2692,7 +2728,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         }
         val lut = _state.value.lut
         val profileLut = _state.value.profileLut
-        startExport()
+        val work = startExport(Work.Kind.VIDEO)
         viewModelScope.launch {
             val done = withContext(Dispatchers.Default) {
                 val pictures = mutableListOf<Bitmap>()
@@ -2741,66 +2777,55 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             _state.update { it.copy(exportProgress = null, exportCancelling = false, message = done) }
-        }
+        }.invokeOnCompletion { work.close() }
     }
 
     /**
      * Renders and writes to [destination]. A file this app [created] is finished or removed
-     * here; one the user picked is left to its provider.
+     * here; one the user picked is removed on failure only if it is still empty.
      */
     fun export(destination: Uri, options: ExportOptions, created: Boolean = false, done: Message = Message.EXPORTED) {
         val image = _state.value.image ?: return
         val edit = _state.value.edit
         val lut = _state.value.lut
         val profileLut = _state.value.profileLut
-        startExport()
+        val work = startExport(Work.Kind.EXPORT)
         viewModelScope.launch {
             val ok = withContext(Dispatchers.Default) {
                 val app = getApplication<Application>()
                 try {
-                    val original = RegionSource.open(app, image.uri)
-                    // Declared in the file when generative AI substantially changed the photo (EU AI Act).
-                    val aiSource = AiDisclosure.sourceType(edit, original.width, original.height)
-                    // The subject found on the preview, so the export cuts out what the screen showed.
-                    val subjects = try {
-                        previewSubjects(edit, image.preview) ?: SubjectSegmenter.forEdit(app, original, image.base, edit)
-                    } catch (e: Throwable) {
-                        original.close()
-                        throw e
-                    }
-                    val (source, render) = Exporter.prepare(app, original, image.base, edit, options, image.uri)
-                    val backdrop = Backdrops.forEdit(app, edit)
-                    val bitmap = try {
+                    RegionSource.open(app, image.uri).use { original ->
+                        // Declared in the file when generative AI substantially changed the photo (EU AI Act).
+                        val aiSource = AiDisclosure.sourceType(edit, original.width, original.height)
+                        // The subject found on the preview, so the export cuts out what the screen showed.
+                        val subjects = previewSubjects(edit, image.preview) ?: SubjectSegmenter.forEdit(app, original, image.base, edit)
+                        val (source, render) = Exporter.prepare(app, original, image.base, edit, options, image.uri)
                         source.use {
-                            Exporter.render(
-                                it, image.base, edit, lut, render.maxLongEdge, render.colorProfile, render.upscale, render.format.deep,
-                                subjects = subjects, opaque = !render.format.alpha, inpaint = ObjectRemover.with(app),
-                                lensCorrection = image.lens, backdrop = backdrop, profileLut = profileLut,
-                                gainMap = render.writesUltraHdr,
+                            ExportWriter.renderAndWrite(
+                                app, it, image.base, edit, lut, profileLut, subjects, image.lens, render, options, image.uri, destination, aiSource,
                             ) { p -> exportProgress(p) }
                         }
-                    } finally {
-                        backdrop?.recycle()
                     }
-                    ExportWriter.write(app, bitmap, image.uri, destination, options, aiSource = aiSource)
-                    bitmap.recycle()
                     if (created) ExportDestination.finish(app, destination)
                     done
                 } catch (e: ExportCancelledException) {
-                    if (created) ExportDestination.discard(app, destination)
+                    discard(app, destination, created)
                     Message.EXPORT_CANCELLED
                 } catch (e: OutOfMemoryError) {
-                    if (created) ExportDestination.discard(app, destination)
+                    discard(app, destination, created)
                     Message.OUT_OF_MEMORY
                 } catch (e: Exception) {
                     Log.e(TAG, "Export failed", e)
-                    if (created) ExportDestination.discard(app, destination)
+                    discard(app, destination, created)
                     Message.EXPORT_FAILED
                 }
             }
             _state.update { it.copy(exportProgress = null, exportCancelling = false, message = ok) }
-        }
+        }.invokeOnCompletion { work.close() }
     }
+
+    private fun discard(app: Application, destination: Uri, created: Boolean) =
+        if (created) ExportDestination.discard(app, destination) else ExportDestination.discardPicked(app, destination)
 
     /** Stops the export or edit video under way, within a tile; the file being written is discarded. */
     fun cancelExport() {
@@ -2812,16 +2837,22 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
 
     @Volatile private var exportCancelled = false
 
-    private fun startExport() {
+    /** The export under way, for its notification. */
+    @Volatile private var exportWork: Work.Task? = null
+
+    /** Returns the work to close once the export ends. */
+    private fun startExport(kind: Work.Kind): Work.Task {
         exportCancelled = false
         AiUpscaler.resetCancel()
         _state.update { it.copy(exportProgress = 0f, exportCancelling = false) }
+        return Work.begin(getApplication(), kind).also { exportWork = it }
     }
 
     /** Shows [p] (0 to 1) of the export done, or stops it there if it was cancelled. */
     private fun exportProgress(p: Float) {
         if (exportCancelled) throw ExportCancelledException()
         _state.update { s -> s.copy(exportProgress = p) }
+        exportWork?.progress(p)
     }
 
     fun messageShown() = _state.update { it.copy(message = null) }

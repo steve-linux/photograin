@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.DocumentsContract
 import android.provider.MediaStore
+import android.provider.OpenableColumns
 import android.util.Log
 import androidx.annotation.RequiresApi
 import io.github.steve_linux.photograin.model.ExportTemplates
@@ -86,6 +87,19 @@ object ExportDestination {
                 DocumentsContract.deleteDocument(context.contentResolver, uri)
             }
         }
+    }
+
+    /**
+     * As [discard] for a file the user picked, which may be one of theirs chosen to be replaced:
+     * it is removed only while it is empty, as the system makes a new one.
+     */
+    fun discardPicked(context: Context, uri: Uri) {
+        val size = runCatching {
+            context.contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { c ->
+                if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else null
+            }
+        }.getOrNull()
+        if (size == 0L) discard(context, uri)
     }
 
     /** Whether [uri] is a photo saved to Download/Photograin because Pictures refused its type. */
