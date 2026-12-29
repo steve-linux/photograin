@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "jni_memory.h"
 #include "raw_decoder.h"
 
 using photograin::RawDecoder;
@@ -22,8 +23,13 @@ void throwIo(JNIEnv* env, const char* message) {
 bool open(JNIEnv* env, RawDecoder* decoder, jstring path) {
     const char* p = env->GetStringUTFChars(path, nullptr);
     if (p == nullptr) return false;
-    int ret = decoder->openFile(p);
+    int ret = 0;
+    const bool fits = photograin::fitsInMemory([&] { ret = decoder->openFile(p); });
     env->ReleaseStringUTFChars(path, p);
+    if (!fits) {
+        photograin::throwOutOfMemory(env);
+        return false;
+    }
     if (ret != 0) {
         throwIo(env, RawDecoder::errorMessage(ret));
         return false;
@@ -41,7 +47,12 @@ Java_io_github_steve_1linux_photograin_data_RawImage_nativeProbe(
     RawDecoder decoder;
     if (!open(env, &decoder, path)) return nullptr;
     RawInfo info;
-    int ret = decoder.probe(&info);
+    int ret = 0;
+    const bool fits = photograin::fitsInMemory([&] { ret = decoder.probe(&info); });
+    if (!fits) {
+        photograin::throwOutOfMemory(env);
+        return nullptr;
+    }
     if (ret != 0) {
         throwIo(env, RawDecoder::errorMessage(ret));
         return nullptr;
@@ -92,7 +103,15 @@ Java_io_github_steve_1linux_photograin_data_RawImage_nativeDevelop(
                      : demosaic == 2 ? photograin::Demosaic::AMAZE : photograin::Demosaic::RCD;
     options.reconstructHighlights = reconstructHighlights == JNI_TRUE;
     options.linear = linear == JNI_TRUE;
-    int ret = decoder->develop(halfSize == JNI_TRUE, autoBright == JNI_TRUE, options);
+    int ret = 0;
+    const bool fits = photograin::fitsInMemory([&] {
+        ret = decoder->develop(halfSize == JNI_TRUE, autoBright == JNI_TRUE, options);
+    });
+    if (!fits) {
+        delete decoder;
+        photograin::throwOutOfMemory(env);
+        return 0;
+    }
     if (ret != 0) {
         delete decoder;
         throwIo(env, RawDecoder::errorMessage(ret));
@@ -128,8 +147,11 @@ Java_io_github_steve_1linux_photograin_data_RawImage_nativeCopyTo(
         throwIo(env, "Cannot lock bitmap pixels");
         return;
     }
-    decoder->copyRgbaHalf(static_cast<uint16_t*>(pixels), info.stride);
+    const bool fits = photograin::fitsInMemory([&] {
+        decoder->copyRgbaHalf(static_cast<uint16_t*>(pixels), info.stride);
+    });
     AndroidBitmap_unlockPixels(env, bitmap);
+    if (!fits) photograin::throwOutOfMemory(env);
 }
 
 JNIEXPORT void JNICALL
@@ -142,7 +164,13 @@ Java_io_github_steve_1linux_photograin_data_RawImage_nativeThumbnail(JNIEnv* env
     RawDecoder decoder;
     if (!open(env, &decoder, path)) return nullptr;
     std::vector<uint8_t> jpeg;
-    if (decoder.thumbnail(&jpeg) != 0 || jpeg.empty()) return nullptr;
+    int ret = 0;
+    const bool fits = photograin::fitsInMemory([&] { ret = decoder.thumbnail(&jpeg); });
+    if (!fits) {
+        photograin::throwOutOfMemory(env);
+        return nullptr;
+    }
+    if (ret != 0 || jpeg.empty()) return nullptr;
     jbyteArray result = env->NewByteArray(static_cast<jsize>(jpeg.size()));
     if (result != nullptr) {
         env->SetByteArrayRegion(result, 0, static_cast<jsize>(jpeg.size()),

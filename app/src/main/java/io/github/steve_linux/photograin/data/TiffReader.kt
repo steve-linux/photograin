@@ -4,12 +4,16 @@ package io.github.steve_linux.photograin.data
 import io.github.steve_linux.photograin.model.ColorProfile
 import io.github.steve_linux.photograin.model.Mat3
 import java.io.ByteArrayInputStream
+import java.io.Closeable
 import java.io.DataInputStream
 import java.io.EOFException
+import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
+import java.util.zip.Inflater
 import java.util.zip.InflaterInputStream
 import kotlin.math.max
 import kotlin.math.min
@@ -26,8 +30,12 @@ import kotlin.math.pow
  * is converted to Display P3, as Android does for other formats (see [ColorSpaces.workingSpaceFor]).
  * Only the rows and strips a region needs are read, so a large TIFF never has to fit in memory.
  */
-class TiffReader private constructor(private val channel: FileChannel) {
+class TiffReader private constructor(private val channel: FileChannel, private val scratch: File?) : Closeable {
     private var little = true
+
+    /** A tall compressed strip once decompressed to a file, and which one it is (see [unpack]). */
+    private var unpacked: RandomAccessFile? = null
+    private var unpackedIndex = -1
 
     val width: Int
     val height: Int
@@ -174,9 +182,10 @@ class TiffReader private constructor(private val channel: FileChannel) {
             val chunkRow = bandTop / chunkHeight
             if (!tiled) {
                 // One strip: its rows stream through one at a time, however tall it is.
+                if (first > bandTop) unpack(chunkRow, bandRows * chunkRowBytes.toLong())
                 chunkStream(chunkRow, (first - bandTop) * chunkRowBytes.toLong()).use { input ->
                     // Compressed data can only be read from the start of the strip.
-                    val skip = if (compression == NONE) 0 else first - bandTop
+                    val skip = if (compression == NONE || chunkRow == unpackedIndex) 0 else first - bandTop
                     repeat(skip) { readRow(input, raw, values) }
                     for (y in first until last) {
                         readRow(input, raw, values)
@@ -244,15 +253,56 @@ class TiffReader private constructor(private val channel: FileChannel) {
         }
     }
 
-    /** The decompressed bytes of chunk [index], from [skip] bytes in when it is not compressed. */
+    /**
+     * Decompresses strip [index], [bytes] long, to a file, when it is a large one that is being
+     * read from the middle: some programs store the whole photo as one compressed strip, which
+     * an export would otherwise decompress from its start for every tile. Without room for it on
+     * the phone, that is what happens.
+     */
+    private fun unpack(index: Int, bytes: Long) {
+        if (compression == NONE || index == unpackedIndex || bytes < UNPACK_BYTES) return
+        if (scratch == null || scratch.usableSpace < 2 * bytes) return
+        close()
+        val name = runCatching { File.createTempFile("strip", ".tmp", scratch) }.getOrNull() ?: return
+        val file = RandomAccessFile(name, "rw")
+        // Deleted now, it goes for good when it is closed, even if the app is.
+        name.delete()
+        try {
+            val buffer = ByteArray(64 * 1024)
+            chunkStream(index, 0).use { input ->
+                while (true) {
+                    val n = input.read(buffer)
+                    if (n < 0) break
+                    file.write(buffer, 0, n)
+                }
+            }
+            unpacked = file
+            unpackedIndex = index
+        } catch (e: Exception) {
+            // Damaged or no more room: read the slow way, which keeps what can be read.
+            file.close()
+        }
+    }
+
+    /** Frees what was decompressed to a file; the reader can still be used. */
+    override fun close() {
+        unpacked?.close()
+        unpacked = null
+        unpackedIndex = -1
+    }
+
+    /** The decompressed bytes of chunk [index], from [skip] bytes in when it is not compressed (any more, see [unpack]). */
     private fun chunkStream(index: Int, skip: Long): DataInputStream {
+        unpacked?.takeIf { index == unpackedIndex }?.let { file ->
+            return DataInputStream(ChannelStream(file.channel, 0, file.length()).also { it.skipTo(skip) })
+        }
         val offset = offsets[index]
         val count = counts[index]
         if (offset < 0 || count < 0 || offset + count > channel.size()) throw UnsupportedTiff("chunk $index outside the file")
         val stored = ChannelStream(channel, offset, count)
         val stream: InputStream = when (compression) {
             NONE -> stored.also { it.skipTo(skip) }
-            DEFLATE, DEFLATE_OLD -> InflaterInputStream(stored, java.util.zip.Inflater(), 64 * 1024)
+            DEFLATE, DEFLATE_OLD -> Inflate(stored)
             LZW -> ByteArrayInputStream(lzw(stored.readBytes(), chunkWidth.toLong() * chunkHeight * samples * bits / 8))
             PACKBITS -> ByteArrayInputStream(packBits(stored.readBytes(), chunkWidth.toLong() * chunkHeight * samples * bits / 8))
             else -> throw UnsupportedTiff("compression $compression")
@@ -319,6 +369,14 @@ class TiffReader private constructor(private val channel: FileChannel) {
 
     /** Thrown for a file that is not a TIFF or uses a feature this reader does not have. */
     class UnsupportedTiff(what: String) : IOException("Unsupported TIFF: $what")
+
+    /** Inflates [input], and frees the inflater's native memory when closed: one given from outside is not. */
+    private class Inflate(input: InputStream) : InflaterInputStream(input, Inflater(), 64 * 1024) {
+        override fun close() {
+            super.close()
+            inf.end()
+        }
+    }
 
     /** Reads [length] bytes of a file from [offset], buffered. */
     private class ChannelStream(private val channel: FileChannel, offset: Long, length: Long) : InputStream() {
@@ -402,8 +460,15 @@ class TiffReader private constructor(private val channel: FileChannel) {
             mimeType == "image/tiff" || mimeType == "image/tif" ||
                 displayName?.substringAfterLast('.', "")?.lowercase().let { it == "tif" || it == "tiff" }
 
-        /** Reads the header of the TIFF in [channel]; the channel stays open and must outlive the reader. */
-        fun open(channel: FileChannel): TiffReader = TiffReader(channel)
+        /** Smaller strips are quick enough to decompress again. */
+        private const val UNPACK_BYTES = 4L shl 20
+
+        /**
+         * Reads the header of the TIFF in [channel]; the channel stays open and must outlive the
+         * reader. [scratch] is a folder for a temporary file, which some TIFFs need to be read
+         * quickly a part at a time; [close] the reader to free it.
+         */
+        fun open(channel: FileChannel, scratch: File? = null): TiffReader = TiffReader(channel, scratch)
 
         internal fun argb(r: Int, g: Int, b: Int) = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
 

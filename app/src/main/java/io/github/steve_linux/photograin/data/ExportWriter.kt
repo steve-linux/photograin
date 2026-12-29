@@ -7,11 +7,18 @@ import android.graphics.ColorSpace
 import android.net.Uri
 import android.os.Build
 import androidx.exifinterface.media.ExifInterface
+import io.github.steve_linux.photograin.model.BaseOrientation
 import io.github.steve_linux.photograin.model.ColorProfile
+import io.github.steve_linux.photograin.model.CubeLut
+import io.github.steve_linux.photograin.model.EditState
 import io.github.steve_linux.photograin.model.IptcInfo
+import io.github.steve_linux.photograin.model.LensCorrection
 import io.github.steve_linux.photograin.model.OutputSharpening
+import io.github.steve_linux.photograin.model.PxSize
 import io.github.steve_linux.photograin.model.Signature
+import io.github.steve_linux.photograin.model.Subjects
 import io.github.steve_linux.photograin.render.ExportFinishing
+import io.github.steve_linux.photograin.render.Exporter
 import kotlinx.serialization.Serializable
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -100,7 +107,7 @@ object ExportWriter {
     /**
      * [aiSource] is the IPTC digital source type when generative AI substantially changed the
      * photo (see AiDisclosure): it is written as XMP whatever the metadata settings, as the EU
-     * AI Act asks. AVIF and JPEG XL carry no XMP here, so they go without it.
+     * AI Act asks.
      */
     fun write(
         context: Context,
@@ -131,7 +138,9 @@ object ExportWriter {
         aiSource: String?,
     ) {
         if (options.format == ExportFormat.TIFF) {
-            writeTiff(context, bitmap, original, destination, options, iptc, aiSource)
+            writeTiff(context, bitmap.width, bitmap.height, bitmap.colorSpace, original, destination, options, iptc, aiSource) { add ->
+                BitmapRows(bitmap).read(bitmap.height, add)
+            }
             return
         }
         if (options.format == ExportFormat.AVIF || options.format == ExportFormat.JXL) {
@@ -142,7 +151,9 @@ object ExportWriter {
             } else {
                 null
             }
-            val data = ImageCodecs.encode(options.format, bitmap, options.quality, options.colorProfile, exif, icc)
+            val marks = runCatching { ratingMarks(context, original, options) }.getOrNull()
+            val xmp = IptcWriter.xmp(iptc, marks, aiSource)?.toByteArray(Charsets.UTF_8)
+            val data = ImageCodecs.encode(options.format, bitmap, options.quality, options.colorProfile, exif, icc, xmp)
             val out = context.contentResolver.openOutputStream(destination, "wt")
                 ?: throw IOException("Cannot write $destination")
             out.use { it.write(data) }
@@ -215,58 +226,119 @@ object ExportWriter {
     }
 
     /**
-     * Writes [bitmap] as a 16-bit TIFF. A half-float bitmap keeps the precision of the render;
-     * an 8-bit one (no half-float rendering on this GPU) is widened.
+     * Renders [edit] of [source] as [render] says (see Exporter.prepare) and writes it as
+     * [options] do. A 16-bit TIFF, eight bytes a pixel in memory, goes to the file band by band
+     * when nothing has to be drawn on the whole photo; anything else is rendered first.
+     * [onProgress] may throw to stop.
      */
+    fun renderAndWrite(
+        context: Context,
+        source: RegionSource,
+        base: BaseOrientation,
+        edit: EditState,
+        lut: CubeLut?,
+        profileLut: CubeLut?,
+        subjects: Subjects?,
+        lens: LensCorrection?,
+        render: ExportOptions,
+        options: ExportOptions,
+        original: Uri,
+        destination: Uri,
+        aiSource: String?,
+        onProgress: (Float) -> Unit,
+    ) {
+        val backdrop = Backdrops.forEdit(context, edit)
+        fun draw(onBand: Exporter.Band?) = Exporter.render(
+            source, base, edit, lut, render.maxLongEdge, render.colorProfile, render.upscale, render.format.deep,
+            subjects = subjects, opaque = !render.format.alpha, inpaint = ObjectRemover.with(context),
+            lensCorrection = lens, backdrop = backdrop, profileLut = profileLut, gainMap = render.writesUltraHdr,
+            onBand = onBand, onProgress = onProgress,
+        )
+        try {
+            if (options.format == ExportFormat.TIFF && !options.sharpening.enabled && options.signature == null && Exporter.canBand(edit)) {
+                val size = Exporter.outputSize(PxSize(source.width, source.height), base, edit, render.maxLongEdge, render.upscale)
+                writeTiff(
+                    context, size.width, size.height, ColorSpaces.of(render.colorProfile), original, destination, options,
+                    options.iptc.expanded(Date()), aiSource,
+                ) { add ->
+                    var rows: BitmapRows? = null
+                    draw { band, _, count -> (rows ?: BitmapRows(band).also { rows = it }).read(count, add) }.recycle()
+                }
+            } else {
+                val bitmap = draw(null)
+                try {
+                    // Cancelled while the last part was drawn: nothing is written.
+                    onProgress(1f)
+                    write(context, bitmap, original, destination, options, aiSource = aiSource)
+                } finally {
+                    bitmap.recycle()
+                }
+            }
+        } finally {
+            backdrop?.recycle()
+        }
+    }
+
+    /**
+     * Reads the rows of [bitmap] as 16-bit RGB samples. A half-float bitmap keeps the precision
+     * of the render; an 8-bit one (no half-float rendering on this GPU) is widened.
+     */
+    private class BitmapRows(private val bitmap: Bitmap) {
+        private val w = bitmap.width
+        private val deep = bitmap.config == Bitmap.Config.RGBA_F16
+
+        // Rows are copied out some at a time: a full copy of a large half-float photo would double its memory.
+        private val step = maxOf(1, (4 shl 20) / (w * 8))
+        private val buffer = ByteBuffer.allocateDirect(w * step * (if (deep) 8 else 4)).order(ByteOrder.nativeOrder())
+        private val samples = ShortArray(w * 3)
+
+        /** Gives [add] the first [count] rows, in an array it may change. */
+        fun read(count: Int, add: (ShortArray) -> Unit) {
+            for (top in 0 until count step step) {
+                val rows = minOf(step, count - top)
+                val part = Bitmap.createBitmap(bitmap, 0, top, w, rows)
+                buffer.clear()
+                part.copyPixelsToBuffer(buffer)
+                if (part !== bitmap) part.recycle()
+                // The copy leaves the position at the end, and a view starts at the position.
+                buffer.rewind()
+                val halves = buffer.asShortBuffer()
+                for (r in 0 until rows) {
+                    for (x in 0 until w) for (c in 0 until 3) {
+                        val at = (r * w + x) * 4 + c
+                        samples[x * 3 + c] = if (deep) {
+                            (HalfFloats.toFloat(halves.get(at)).coerceIn(0f, 1f) * 65535f + 0.5f).toInt().toShort()
+                        } else {
+                            ((buffer.get(at).toInt() and 0xFF) * 257).toShort()
+                        }
+                    }
+                    add(samples)
+                }
+            }
+        }
+    }
+
+    /** Writes a [width] x [height] 16-bit TIFF in [space] of the rows that [rows] adds, from the top. */
     private fun writeTiff(
         context: Context,
-        bitmap: Bitmap,
+        width: Int,
+        height: Int,
+        space: ColorSpace?,
         original: Uri,
         destination: Uri,
         options: ExportOptions,
         iptc: IptcInfo,
         aiSource: String?,
+        rows: (add: (ShortArray) -> Unit) -> Unit,
     ) {
         val exif = runCatching { exifPayload(context, original, options, iptc) }.getOrNull()
         val marks = runCatching { ratingMarks(context, original, options) }.getOrNull()
         val xmp = IptcWriter.xmp(iptc, marks, aiSource)?.toByteArray(Charsets.UTF_8)
         val iim = IptcWriter.iim(iptc)
-        val icc = bitmap.colorSpace?.let(::iccProfile)
-        val w = bitmap.width
-        val deep = bitmap.config == Bitmap.Config.RGBA_F16
-        // Rows are copied out a band at a time: a full copy of a large half-float photo would double its memory.
-        val band = maxOf(1, (4 shl 20) / (w * 8))
-        var bandTop = -1
-        var bandRows = 0
-        val buffer = ByteBuffer.allocateDirect(w * band * (if (deep) 8 else 4)).order(ByteOrder.nativeOrder())
-        var halves = buffer.asShortBuffer()
+        val icc = space?.let(::iccProfile)
         val tmp = File.createTempFile("export", ".tif", context.cacheDir)
         try {
-            TiffWriter.write(tmp, w, bitmap.height, icc, exif, "Photograin", xmp, iim) { y, samples ->
-                if (bandTop < 0 || y >= bandTop + bandRows) {
-                    bandTop = y
-                    bandRows = minOf(band, bitmap.height - y)
-                    val part = Bitmap.createBitmap(bitmap, 0, y, w, bandRows)
-                    buffer.clear()
-                    part.copyPixelsToBuffer(buffer)
-                    if (part !== bitmap) part.recycle()
-                    // The copy leaves the position at the end, and a view starts at the position.
-                    buffer.rewind()
-                    halves = buffer.asShortBuffer()
-                }
-                val r = y - bandTop
-                if (deep) {
-                    for (x in 0 until w) for (c in 0 until 3) {
-                        val v = HalfFloats.toFloat(halves.get((r * w + x) * 4 + c))
-                        samples[x * 3 + c] = (v.coerceIn(0f, 1f) * 65535f + 0.5f).toInt().toShort()
-                    }
-                } else {
-                    for (x in 0 until w) for (c in 0 until 3) {
-                        val v = buffer.get((r * w + x) * 4 + c).toInt() and 0xFF
-                        samples[x * 3 + c] = (v * 257).toShort()
-                    }
-                }
-            }
+            TiffWriter.write(tmp, width, height, icc, exif, "Photograin", xmp, iim, rows)
             val out = context.contentResolver.openOutputStream(destination, "wt")
                 ?: throw IOException("Cannot write $destination")
             out.use { stream -> tmp.inputStream().use { it.copyTo(stream) } }

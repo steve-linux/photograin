@@ -50,6 +50,28 @@ object TiffWriter {
         xmp: ByteArray? = null,
         iptc: ByteArray? = null,
         row: (y: Int, samples: ShortArray) -> Unit,
+    ) = write(file, width, height, icc, exif, software, xmp, iptc) { add ->
+        val samples = ShortArray(width * 3)
+        for (y in 0 until height) {
+            row(y, samples)
+            add(samples)
+        }
+    }
+
+    /**
+     * As above for rows that come in their own time: [rows] calls the function it is given with
+     * each row, from the top; the samples may be reused, and are changed.
+     */
+    fun write(
+        file: File,
+        width: Int,
+        height: Int,
+        icc: ByteArray?,
+        exif: ByteArray?,
+        software: String,
+        xmp: ByteArray?,
+        iptc: ByteArray?,
+        rows: (add: (ShortArray) -> Unit) -> Unit,
     ) {
         require(width > 0 && height > 0)
         val rowBytes = width * 6
@@ -60,26 +82,15 @@ object TiffWriter {
         RandomAccessFile(file, "rw").use { raf ->
             raf.setLength(0)
             raf.write(byteArrayOf('I'.code.toByte(), 'I'.code.toByte(), 42, 0, 0, 0, 0, 0))
-            val samples = ShortArray(width * 3)
             val raw = ByteArray(rowBytes * rowsPerStrip)
             val deflater = Deflater(6)
             val buffer = ByteArray(64 * 1024)
-            for (s in 0 until strips) {
-                val y0 = s * rowsPerStrip
-                val rows = minOf(rowsPerStrip, height - y0)
-                for (r in 0 until rows) {
-                    row(y0 + r, samples)
-                    predict(samples, width)
-                    var o = r * rowBytes
-                    for (v in samples) {
-                        raw[o] = v.toByte()
-                        raw[o + 1] = (v.toInt() shr 8).toByte()
-                        o += 2
-                    }
-                }
+            var y = 0
+            fun flush() {
+                val s = (y - 1) / rowsPerStrip
                 offsets[s] = raf.filePointer
                 deflater.reset()
-                deflater.setInput(raw, 0, rows * rowBytes)
+                deflater.setInput(raw, 0, (y - s * rowsPerStrip) * rowBytes)
                 deflater.finish()
                 while (!deflater.finished()) {
                     val n = deflater.deflate(buffer)
@@ -87,7 +98,23 @@ object TiffWriter {
                 }
                 counts[s] = raf.filePointer - offsets[s]
             }
-            deflater.end()
+            try {
+                rows { samples ->
+                    check(y < height) { "More rows than the image has" }
+                    predict(samples, width)
+                    var o = y % rowsPerStrip * rowBytes
+                    for (v in samples) {
+                        raw[o] = v.toByte()
+                        raw[o + 1] = (v.toInt() shr 8).toByte()
+                        o += 2
+                    }
+                    y++
+                    if (y % rowsPerStrip == 0 || y == height) flush()
+                }
+                check(y == height) { "Only $y of $height rows" }
+            } finally {
+                deflater.end()
+            }
             if (raf.filePointer % 2 != 0L) raf.write(0)
 
             val entries = ArrayList<Entry>()

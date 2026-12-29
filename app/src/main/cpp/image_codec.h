@@ -29,6 +29,8 @@ struct EncodeOptions {
     std::vector<uint8_t> exif;
     /** ICC profile, used by AVIF for spaces that have no CICP code (Adobe RGB). */
     std::vector<uint8_t> icc;
+    /** XMP packet in UTF-8, or empty. */
+    std::vector<uint8_t> xmp;
 };
 
 bool encodeJxl(const Pixels& in, const EncodeOptions& options, std::vector<uint8_t>* out, std::string* error);
@@ -48,7 +50,8 @@ bool probeJxl(const uint8_t* data, size_t size, JxlInfo* info, std::string* erro
 
 /**
  * Decodes to upright 8-bit RGBA in [profile]: sRGB images stay sRGB, anything else is converted
- * to Display P3 (see probeJxl). [out] receives width x height pixels, rows [stride] bytes apart.
+ * to Display P3 (see probeJxl). Colors come out multiplied by alpha, as Android's bitmaps
+ * hold them. [out] receives width x height pixels, rows [stride] bytes apart.
  */
 bool decodeJxl(const uint8_t* data, size_t size, Profile profile, uint8_t* out, size_t stride,
                size_t outSize, std::string* error);

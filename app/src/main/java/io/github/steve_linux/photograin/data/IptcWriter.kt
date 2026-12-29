@@ -211,11 +211,12 @@ object IptcWriter {
     }
 
     /**
-     * [webp] with an "XMP " chunk for [info]. Only the extended (VP8X) layout can carry metadata;
-     * ExifInterface writes that layout whenever it stores EXIF, so a plain file is left unchanged.
+     * [webp] with an "XMP " chunk for [info]. Only the extended (VP8X) layout can carry metadata:
+     * ExifInterface writes it when it stores EXIF, and a plain file is turned into one here.
      */
-    fun intoWebp(webp: ByteArray, info: IptcInfo, marks: XmpRating? = null, aiSource: String? = null): ByteArray {
-        val xmp = xmp(info, marks, aiSource)?.toByteArray(Charsets.UTF_8) ?: return webp
+    fun intoWebp(webpFile: ByteArray, info: IptcInfo, marks: XmpRating? = null, aiSource: String? = null): ByteArray {
+        val xmp = xmp(info, marks, aiSource)?.toByteArray(Charsets.UTF_8) ?: return webpFile
+        val webp = extendedWebp(webpFile)
         if (webp.size < 30 || String(webp, 0, 4, Charsets.ISO_8859_1) != "RIFF" ||
             String(webp, 8, 4, Charsets.ISO_8859_1) != "WEBP" || String(webp, 12, 4, Charsets.ISO_8859_1) != "VP8X"
         ) {
@@ -242,6 +243,39 @@ object IptcWriter {
         val riff = le32(bytes.size - 8)
         System.arraycopy(riff, 0, bytes, 4, 4)
         return bytes
+    }
+
+    /**
+     * [webp] with a VP8X header before its image, as the extended layout wants, if it is a plain
+     * lossy (VP8) or lossless (VP8L) file; otherwise as it is.
+     */
+    internal fun extendedWebp(webp: ByteArray): ByteArray {
+        if (webp.size < 30 || !startsWith(webp, 0, "RIFF") || !startsWith(webp, 8, "WEBP")) return webp
+        fun u(at: Int) = webp[at].toInt() and 0xFF
+        val width: Int
+        val height: Int
+        var flags = 0
+        when {
+            // A frame tag of three bytes, the start code, then two 14-bit sizes.
+            startsWith(webp, 12, "VP8 ") && u(23) == 0x9D && u(24) == 0x01 && u(25) == 0x2A -> {
+                width = (u(26) or (u(27) shl 8)) and 0x3FFF
+                height = (u(28) or (u(29) shl 8)) and 0x3FFF
+            }
+            // A signature byte, then two 14-bit sizes less one and the alpha bit.
+            startsWith(webp, 12, "VP8L") && u(20) == 0x2F -> {
+                val bits = le32(webp, 21)
+                width = (bits and 0x3FFF) + 1
+                height = ((bits ushr 14) and 0x3FFF) + 1
+                if ((bits ushr 28) and 1 == 1) flags = 0x10
+            }
+            else -> return webp
+        }
+        if (width == 0 || height == 0) return webp
+        val header = "VP8X".toByteArray(Charsets.ISO_8859_1) + le32(10) + le32(flags) +
+            le32(width - 1).copyOf(3) + le32(height - 1).copyOf(3)
+        val out = webp.copyOfRange(0, 12) + header + webp.copyOfRange(12, webp.size)
+        le32(out.size - 8).copyInto(out, 4)
+        return out
     }
 
     /** [value] as UTF-8, cut to at most [max] bytes without splitting a character. */

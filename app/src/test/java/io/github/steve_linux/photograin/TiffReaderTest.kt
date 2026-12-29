@@ -8,7 +8,10 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.nio.file.Files
 import java.util.Base64
+import java.util.zip.DeflaterOutputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -44,6 +47,61 @@ class TiffReaderTest {
 
     private fun fixture(name: String): File =
         File.createTempFile(name, ".tif").apply { writeBytes(Base64.getDecoder().decode(FIXTURES.getValue(name))) }
+
+    /** [file] with all its strips joined in one Deflate strip, as some programs write a photo. */
+    private fun oneStrip(w: Int, h: Int): File {
+        val row = ByteArray(w * 6)
+        val packed = ByteArrayOutputStream()
+        DeflaterOutputStream(packed).use { out ->
+            for (y in 0 until h) {
+                for (x in 0 until w) for (c in 0 until 3) {
+                    val v = sample16(x, y, c)
+                    row[(x * 3 + c) * 2] = v.toByte()
+                    row[(x * 3 + c) * 2 + 1] = (v shr 8).toByte()
+                }
+                out.write(row)
+            }
+        }
+        val data = packed.toByteArray()
+        val tags = listOf(
+            listOf(256, 4, 1, w), listOf(257, 4, 1, h), listOf(258, 3, 1, 16), listOf(259, 3, 1, 8), listOf(262, 3, 1, 2),
+            listOf(273, 4, 1, 8), listOf(277, 3, 1, 3), listOf(278, 4, 1, h), listOf(279, 4, 1, data.size),
+        )
+        val out = ByteBuffer.allocate(8 + data.size + 2 + tags.size * 12 + 4).order(ByteOrder.LITTLE_ENDIAN)
+        out.put('I'.code.toByte()).put('I'.code.toByte()).putShort(42).putInt(8 + data.size).put(data).putShort(tags.size.toShort())
+        for ((tag, type, count, value) in tags) out.putShort(tag.toShort()).putShort(type.toShort()).putInt(count).putInt(value)
+        return File.createTempFile("strip", ".tif").apply { writeBytes(out.array()) }
+    }
+
+    @Test
+    fun aTallCompressedStripIsReadInPartsLikeAWhole() {
+        val w = 700
+        val h = 1100 // more than the 4 MB from which the strip is unpacked to a file
+        val file = oneStrip(w, h)
+        val scratch = Files.createTempDirectory("scratch").toFile()
+        try {
+            RandomAccessFile(file, "r").use { raf ->
+                TiffReader.open(raf.channel, scratch).use { reader ->
+                    // As an export reads it: tile by tile, then rows above again.
+                    for (top in intArrayOf(0, 256, 512, 1000, 100)) for (left in intArrayOf(0, 350)) {
+                        val bottom = minOf(h, top + 256)
+                        var rows = 0
+                        reader.decode(left, top, left + 350, bottom, 1) { y, row ->
+                            rows++
+                            for (x in intArrayOf(0, 177, 349)) {
+                                for (c in 0 until 3) assertEquals(to8(sample16(left + x, top + y, c)), rgb(row[x])[c])
+                            }
+                        }
+                        assertEquals(bottom - top, rows)
+                    }
+                }
+            }
+            assertEquals(0, scratch.list()!!.size)
+        } finally {
+            file.delete()
+            scratch.delete()
+        }
+    }
 
     @Test
     fun readsWhatTiffWriterWrites() {
