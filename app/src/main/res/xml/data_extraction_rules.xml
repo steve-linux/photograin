@@ -1,13 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Nothing of the People view leaves the phone: its faces are in no_backup/, its switch in faces.xml. -->
+<!-- Nothing of the People view leaves the phone: its faces are in no_backup/, its switch in faces.xml.
+     A cloud backup that grows over 25 MB is not made at all, so it holds what cannot be done
+     again and is small: edits, albums, keywords and presets. LUTs and backgrounds can take more
+     than that, and only go straight to a new phone. -->
 <data-extraction-rules>
     <cloud-backup>
         <include domain="file" path="recipes/" />
+        <include domain="file" path="video-recipes/" />
+        <include domain="file" path="catalog.json" />
+        <include domain="file" path="presets.json" />
         <include domain="sharedpref" path="." />
         <exclude domain="sharedpref" path="faces.xml" />
     </cloud-backup>
     <device-transfer>
         <include domain="file" path="recipes/" />
+        <include domain="file" path="video-recipes/" />
+        <include domain="file" path="catalog.json" />
+        <include domain="file" path="presets.json" />
+        <include domain="file" path="luts/" />
+        <include domain="file" path="backdrops/" />
+        <include domain="file" path="culling.json" />
         <include domain="sharedpref" path="." />
         <exclude domain="sharedpref" path="faces.xml" />
     </device-transfer>
