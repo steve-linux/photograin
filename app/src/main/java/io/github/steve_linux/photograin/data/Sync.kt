@@ -168,7 +168,7 @@ object Sync {
         val recipes = RecipeStore(context)
         val preferences = Preferences(context)
         val catalog = CatalogStore.get(context)
-        preferences.recents().forEach(catalog::remember)
+        preferences.recents().forEach { SamePhoto.remember(context, it) }
 
         val base = readBase(context)
         // An empty list is one a folder app has not finished copying, or lost: like none at all.
@@ -185,10 +185,18 @@ object Sync {
         val fingerprintOf = mutableMapOf<String, String>()
         val localDocs = mutableMapOf<String, String>()
         val seenDocs = mutableMapOf<String, SyncedPhoto>()
-        for (uri in uris) {
-            val (name, size) = identity(context, uri) ?: continue
+        val identities = uris.mapNotNull { uri -> identity(context, uri)?.let { uri to it } }
+        // The same photo at two addresses, from releases that kept an edit for each: joined first.
+        for (same in identities.groupBy { (_, id) -> SyncPlan.fingerprint(id.first, id.second) }.values) {
+            if (same.size > 1) same.forEach { (uri, _) -> SamePhoto.link(context, uri, leaveOpen = true) }
+        }
+        for ((uri, id) in identities) {
+            val (name, size) = id
             val fp = SyncPlan.fingerprint(name, size)
-            if (fp in byFingerprint) continue
+            if (fp in byFingerprint) {
+                if (sameKey(uri, byFingerprint.getValue(fp))) fingerprintOf[uri.toString()] = fp
+                continue
+            }
             byFingerprint[fp] = uri
             fingerprintOf[uri.toString()] = fp
             val doc = photoDoc(uri, fp, name, size, recipes, preferences, catalog)
@@ -286,7 +294,7 @@ object Sync {
                             // Open in the editor, or changed since the plan was made: left for the next sync.
                             // An edit made by a newer release is not swapped for none.
                             val kept = theirs.versions.isEmpty() && recipes.versions(uri).any { recipes.isUnreadable(uri, it.id) }
-                            if (kept || RecipeStore.openPhoto == uri.toString() || seenDocs[item]?.let { it != mine } == true) {
+                            if (kept || RecipeStore.openPhoto?.let { sameKey(Uri.parse(it), uri) } == true || seenDocs[item]?.let { it != mine } == true) {
                                 null
                             } else {
                                 val join = action == SyncPlan.Action.MERGE || (item !in localDocs && mine.hasContent)
@@ -360,6 +368,9 @@ object Sync {
         return SyncedPhoto(fp, name, size, edits, preferences.rating(uri), preferences.flag(uri), catalog.keywords(uri), preferences.label(uri))
     }
 
+    /** Whether the two addresses are known to be of the same photo. */
+    private fun sameKey(a: Uri, b: Uri): Boolean = CatalogStore.keyOf(a) == CatalogStore.keyOf(b)
+
     private fun albumDoc(album: Album, fingerprintOf: Map<String, String>): SyncedAlbum =
         SyncedAlbum(album.id, album.name, (album.photos.mapNotNull { fingerprintOf[it] } + album.elsewhere).distinct())
 
@@ -371,7 +382,7 @@ object Sync {
         preferences.setLabel(uri, doc.label)
         catalog.remember(uri, save = false)
         catalog.setKeywords(uri, doc.keywords, save = false)
-        if (doc.versions.isNotEmpty() && uri !in preferences.recents()) preferences.addRecent(uri)
+        if (doc.versions.isNotEmpty() && preferences.recents().none { sameKey(it, uri) }) preferences.addRecent(uri)
     }
 
     private fun applyAlbum(context: Context, doc: SyncedAlbum, byFingerprint: MutableMap<String, Uri>, catalog: CatalogStore) {

@@ -89,12 +89,26 @@ data class Catalog(
         if (album.photos.none { it in uris }) album else album.copy(photos = album.photos - uris.toSet(), modified = now)
     }
 
+    /** The photo under the key [from] is the one under [to], at [uri]: one record is left, with what both knew. */
+    fun join(from: String, to: String, uri: String): Catalog {
+        val gone = photos[from] ?: return this
+        val kept = photos[to]
+        val record = if (kept == null) gone.copy(uri = uri) else kept.copy(
+            keywords = cleanKeywords(kept.keywords + gone.keywords),
+            content = kept.content ?: gone.content,
+            modified = maxOf(kept.modified, gone.modified),
+            concepts = kept.concepts ?: gone.concepts,
+            conceptsVersion = if (kept.concepts != null) kept.conceptsVersion else gone.conceptsVersion,
+        )
+        return copy(photos = photos - from + (to to record))
+    }
+
     /** Sets the keywords of the photo [uri] (keyed [key]), cleaned and without repeats. */
     fun setKeywords(key: String, uri: String, keywords: List<String>, now: Long): Catalog {
         val clean = cleanKeywords(keywords)
         val old = photos[key] ?: PhotoRecord(uri)
         if (old.keywords == clean) return this
-        return copy(photos = photos + (key to old.copy(uri = uri, keywords = clean, modified = now)))
+        return copy(photos = photos + (key to old.copy(keywords = clean, modified = now)))
     }
 
     /** Adds [added] to and removes [removed] from the keywords of each photo, for several photos at once. */

@@ -4,6 +4,7 @@ package io.github.steve_linux.photograin.data
 import android.content.Context
 import android.net.Uri
 import io.github.steve_linux.photograin.model.EditState
+import io.github.steve_linux.photograin.model.PhotoAddresses
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -30,7 +31,9 @@ data class RecipeVersion(val id: Int, val name: String? = null)
  * its file is replaced or deleted, a copy is set aside next to it with the [UNREADABLE] ending.
  */
 class RecipeStore(private val dir: File) {
-    constructor(context: Context) : this(File(context.filesDir, "recipes"))
+    constructor(context: Context) : this(File(context.filesDir, "recipes")) {
+        SamePhoto.load(context)
+    }
 
     init {
         dir.mkdirs()
@@ -122,6 +125,43 @@ class RecipeStore(private val dir: File) {
         writeIndex(key, index.copy(names = if (clean == null) index.names - version else index.names + (version to clean)))
     }
 
+    /**
+     * Moves every version of the photo [from] to [to], after those that are there; an edit both
+     * have is kept once. The files are moved as they are, so also those this release cannot read.
+     * Returns the version of [to] that each version of [from] now is.
+     */
+    internal fun join(from: String, to: String): Map<Int, Int> = synchronized(lock) {
+        val theirs = readIndex(from)
+        val ids = listOf(1) + theirs.extra
+        val fresh = !recipeFile(to, 1).exists() && readIndex(to) == VersionIndex()
+        val moved = mutableMapOf<Int, Int>()
+        for (id in ids) {
+            val file = recipeFile(from, id)
+            val index = readIndex(to)
+            if (!file.exists() && (id == 1 || fresh)) {
+                // Untouched: there is no edit to move, and the first one there is the nearest thing.
+                moved[id] = 1
+                continue
+            }
+            val text = if (file.exists()) file.readText() else EditState().toJson()
+            val same = (listOf(1) + index.extra).firstOrNull { recipeFile(to, it).let { f -> f.exists() && f.readText() == text } }
+            if (same != null) {
+                moved[id] = same
+                file.delete()
+            } else {
+                val next = if (id == 1 && fresh) 1 else (index.extra.maxOrNull() ?: 1) + 1
+                write(recipeFile(to, next), text)
+                file.delete()
+                val name = theirs.names[id]
+                writeIndex(to, VersionIndex(if (next == 1) index.extra else index.extra + next, if (name == null) index.names else index.names + (next to name)))
+                moved[id] = next
+            }
+            readable -= file.path
+        }
+        writeIndex(from, VersionIndex())
+        moved
+    }
+
     private fun readIndex(key: String): VersionIndex {
         val file = File(dir, "$key.versions.json")
         if (!file.exists()) return VersionIndex()
@@ -184,7 +224,14 @@ class RecipeStore(private val dir: File) {
          */
         @Volatile var openPhoto: String? = null
 
-        fun keyOf(uri: String): String {
+        /** The photos known under more than one address (see [SamePhoto]). */
+        @Volatile var addresses = PhotoAddresses()
+
+        /** The key a photo's edit is filed under. */
+        fun keyOf(uri: String): String = addresses.keyOf(addressKey(uri))
+
+        /** The key of the address alone, whatever else is known of its photo. */
+        fun addressKey(uri: String): String {
             val digest = MessageDigest.getInstance("SHA-256").digest(uri.toByteArray())
             // Written out by hand: formatting each byte as text is slow, and the Gallery's search
             // works out the key of every photo on the phone.

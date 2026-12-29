@@ -19,6 +19,7 @@ import io.github.steve_linux.photograin.data.LookLibrary
 import io.github.steve_linux.photograin.data.Preferences
 import io.github.steve_linux.photograin.data.RecipeStore
 import io.github.steve_linux.photograin.data.RegionSource
+import io.github.steve_linux.photograin.data.SamePhoto
 import io.github.steve_linux.photograin.data.LensProfiles
 import io.github.steve_linux.photograin.data.SubjectSegmenter
 import io.github.steve_linux.photograin.data.SettingsStore
@@ -178,6 +179,8 @@ class BatchViewModel(app: Application) : AndroidViewModel(app) {
         uri: Uri, source: BatchSource, options: ExportOptions?, folder: Uri?, sequence: Int, onProgress: (Float) -> Unit,
     ): Boolean {
         return try {
+            // The edit it may have from another place it was opened from.
+            SamePhoto.link(getApplication(), uri, leaveOpen = true)
             val before = recipes.load(uri) ?: EditState()
             // An adaptive preset's masks find the subject, sky... of each photo again on export.
             val label = (source as? BatchSource.FromPreset)?.preset?.let { p ->
