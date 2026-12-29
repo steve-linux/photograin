@@ -139,8 +139,7 @@ int RawDecoder::develop(bool halfSize, bool autoBright, const DevelopOptions& op
     int ret = raw_->unpack();
     if (ret != LIBRAW_SUCCESS) return ret;
     const DngOpcodes opcodes = readOpcodes(*raw_);
-    applyLensShading(opcodes);
-    raw_->prepare(options, halfSize);
+    raw_->prepare(options, halfSize, opcodes);
     ret = raw_->dcraw_process();
     if (ret != LIBRAW_SUCCESS) return ret;
     image_ = raw_->dcraw_make_mem_image(&ret);
@@ -154,38 +153,6 @@ int RawDecoder::develop(bool halfSize, bool autoBright, const DevelopOptions& op
     }
     applyWarps(opcodes, reinterpret_cast<uint16_t*>(image_->data), image_->width, image_->height, image_->colors);
     return LIBRAW_SUCCESS;
-}
-
-void RawDecoder::applyLensShading(const DngOpcodes& opcodes) {
-    libraw_rawdata_t& rd = raw_->imgdata.rawdata;
-    const libraw_colordata_t& color = raw_->imgdata.color;
-    // Phones' DNGs are Bayer data; linear DNGs with gain maps are rare and left as they are.
-    if (rd.raw_image == nullptr || raw_->imgdata.idata.filters == 0 ||
-        (opcodes.gainMaps.empty() && opcodes.rgbGainMaps.empty() && opcodes.vignettes.empty())) {
-        return;
-    }
-    const libraw_image_sizes_t& sizes = raw_->imgdata.sizes;
-    CfaImage image;
-    image.data = rd.raw_image;
-    image.pitch = sizes.raw_pitch / sizeof(uint16_t);
-    image.top = sizes.top_margin;
-    image.left = sizes.left_margin;
-    image.width = sizes.width;
-    image.height = sizes.height;
-    LibRaw* raw = raw_.get();
-    image.color = [raw](int row, int col) { return raw->COLOR(row, col); };
-    image.black = [raw, &color](int row, int col) {
-        // Black is the sum of a global level, a per-color level and a repeating pattern.
-        float black = static_cast<float>(color.black);
-        const int c = raw->COLOR(row, col);
-        if (c >= 0 && c < 4) black += static_cast<float>(color.cblack[c]);
-        const unsigned rows = color.cblack[4], cols = color.cblack[5];
-        if (rows > 0 && cols > 0 && 6 + rows * cols <= LIBRAW_CBLACK_SIZE) {
-            black += static_cast<float>(color.cblack[6 + (row % rows) * cols + col % cols]);
-        }
-        return black;
-    };
-    applyCfaCorrections(opcodes, image);
 }
 
 int RawDecoder::developedWidth() const { return image_ != nullptr ? image_->width : 0; }
