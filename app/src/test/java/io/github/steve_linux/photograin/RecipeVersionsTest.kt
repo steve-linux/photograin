@@ -5,13 +5,17 @@ import io.github.steve_linux.photograin.data.RecipeStore
 import io.github.steve_linux.photograin.data.RecipeVersion
 import io.github.steve_linux.photograin.model.Adjustments
 import io.github.steve_linux.photograin.model.EditState
+import java.io.File
 import java.nio.file.Files
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RecipeVersionsTest {
-    private val store = RecipeStore(Files.createTempDirectory("recipes").toFile())
+    private val dir = Files.createTempDirectory("recipes").toFile()
+    private val store = RecipeStore(dir)
     private val key = RecipeStore.keyOf("content://photo/1")
     private fun edit(exposure: Float) = EditState(adjustments = Adjustments(exposure = exposure))
 
@@ -59,4 +63,41 @@ class RecipeVersionsTest {
         val third = store.create(key, edit(3f))
         assertEquals(listOf(1, third), store.versions(key).map { it.id })
     }
+
+    @Test
+    fun aRecipeThatCannotBeReadIsSetAsideBeforeItIsReplaced() {
+        val file = File(dir, "$key.json")
+        file.writeText("{\"version\":99,\"edit\":\"of tomorrow\"}")
+        assertNull(store.load(key, 1))
+        assertTrue(store.isUnreadable(key, 1))
+        store.save(key, edit(1f), 1)
+        assertEquals(edit(1f), store.load(key, 1))
+        assertFalse(store.isUnreadable(key, 1))
+        assertEquals(listOf("{\"version\":99,\"edit\":\"of tomorrow\"}"), aside())
+        // A second one does not take the place of the first.
+        val other = RecipeStore(Files.createTempDirectory("recipes").toFile())
+        assertFalse(other.isUnreadable(key, 1))
+    }
+
+    @Test
+    fun aRecipeThatCannotBeReadIsSetAsideBeforeItIsDeleted() {
+        val id = store.create(key, edit(2f))
+        File(dir, "$key.v$id.json").writeText("damaged")
+        // Another store, as after a restart, knows nothing of what was written before.
+        store.load(key, id)
+        store.replaceAll(key, listOf(null to edit(3f)))
+        assertEquals(listOf("damaged"), aside())
+        assertEquals(edit(3f), store.load(key, 1))
+    }
+
+    @Test
+    fun readableRecipesAreNotSetAside() {
+        store.save(key, edit(1f), 1)
+        store.save(key, edit(2f), 1)
+        store.save(key, EditState(), 1)
+        assertEquals(emptyList<String>(), aside())
+        assertFalse(store.isUnreadable(key, 1))
+    }
+
+    private fun aside() = dir.listFiles().orEmpty().filter { it.name.endsWith(RecipeStore.UNREADABLE) }.map { it.readText() }
 }
