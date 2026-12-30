@@ -23,6 +23,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -41,11 +42,13 @@ import kotlin.math.roundToInt
 
 /**
  * The vectorscope on its own over the photo, apart from the histogram: one finger moves it, two fingers pinch it
- * bigger or smaller, and the corner handle resizes it with one finger. Its place and size are kept for the next
- * photo, as fractions of the free room so it stays inside the photo area when the panels or the screen turn.
+ * bigger or smaller, and the corner handle resizes it with one finger. It stays on the photo ([area], in pixels of
+ * this box; the whole box when unknown), off the bands around it, and slides along [avoid] (the histogram's
+ * corner) instead of covering it. Its place and size are kept for the next photo, as fractions of the free room so
+ * it stays on the photo when the panels or the screen turn.
  */
 @Composable
-internal fun BoxScope.FloatingVectorscope(scope: Vectorscope?) {
+internal fun BoxScope.FloatingVectorscope(scope: Vectorscope?, area: Rect? = null, avoid: Rect? = null) {
     val context = LocalContext.current
     val prefs = remember(context) { Preferences(context) }
     var fx by remember { mutableFloatStateOf(prefs.scopePlace.first.coerceIn(0f, 1f)) }
@@ -56,22 +59,43 @@ internal fun BoxScope.FloatingVectorscope(scope: Vectorscope?) {
     val smallerLabel = stringResource(R.string.vectorscope_smaller)
     val resizeLabel = stringResource(R.string.vectorscope_resize)
 
-    BoxWithConstraints(Modifier.matchParentSize().padding(MARGIN)) {
+    BoxWithConstraints(Modifier.matchParentSize()) {
         val density = LocalDensity.current
-        val maxSide = (minOf(maxWidth.value, maxHeight.value) * 0.9f).coerceAtLeast(MIN_SIDE)
+        val px = density.density
+        val boxW = constraints.maxWidth.toFloat()
+        val boxH = constraints.maxHeight.toFloat()
+        val margin = MARGIN.value * px
+        val minPx = MIN_SIDE * px
+        val photo = (area ?: Rect(0f, 0f, boxW, boxH)).intersect(Rect(0f, 0f, boxW, boxH))
+        // A gap from the photo's edges where there is room for it.
+        val insetX = if (photo.width > minPx + 2 * margin) margin else 0f
+        val insetY = if (photo.height > minPx + 2 * margin) margin else 0f
+        val inner = Rect(photo.left + insetX, photo.top + insetY, photo.right - insetX, photo.bottom - insetY)
+        val maxSide = (minOf(inner.width, inner.height) / px).coerceAtLeast(MIN_SIDE)
         val side = sideDp.coerceIn(MIN_SIDE, maxSide)
-        val roomX = with(density) { (maxWidth - side.dp).toPx() }.coerceAtLeast(0f)
-        val roomY = with(density) { (maxHeight - side.dp).toPx() }.coerceAtLeast(0f)
-        val sidePx = with(density) { side.dp.toPx() }
+        val sidePx = side * px
+        val roomX = (inner.width - sidePx).coerceAtLeast(0f)
+        val roomY = (inner.height - sidePx).coerceAtLeast(0f)
+        // On a photo too thin for it, centered across it.
+        var x = inner.left + fx * roomX + minOf(0f, (inner.width - sidePx) / 2f)
+        var y = inner.top + fy * roomY + minOf(0f, (inner.height - sidePx) / 2f)
+        if (avoid != null && x < avoid.right && y < avoid.bottom && x + sidePx > avoid.left && y + sidePx > avoid.top) {
+            // Out of the histogram's way by the shorter move that still keeps it on the photo.
+            val right = (avoid.right - x).takeIf { avoid.right + sidePx <= inner.right + 0.5f }
+            val down = (avoid.bottom - y).takeIf { avoid.bottom + sidePx <= inner.bottom + 0.5f }
+            when {
+                right != null && (down == null || right <= down) -> x = avoid.right
+                down != null -> y = avoid.bottom
+            }
+        }
         val room by rememberUpdatedState(Triple(roomX, roomY, maxSide))
-        val dpPerPx by rememberUpdatedState(1f / density.density)
 
         fun resize(newSide: Float) {
             val (rx, ry, max) = room
             val old = sideDp.coerceIn(MIN_SIDE, max)
             val next = newSide.coerceIn(MIN_SIDE, max)
             // Grows about its own center: the free room shrinks as the side grows.
-            val growPx = (next - old) / dpPerPx
+            val growPx = (next - old) * px
             sideDp = next
             val nrx = (rx - growPx).coerceAtLeast(0f)
             val nry = (ry - growPx).coerceAtLeast(0f)
@@ -81,7 +105,7 @@ internal fun BoxScope.FloatingVectorscope(scope: Vectorscope?) {
 
         Box(
             Modifier
-                .offset { IntOffset((fx * roomX).roundToInt(), (fy * roomY).roundToInt()) }
+                .offset { IntOffset(x.roundToInt(), y.roundToInt()) }
                 .size(side.dp)
                 .semantics {
                     customActions = listOf(
@@ -107,7 +131,7 @@ internal fun BoxScope.FloatingVectorscope(scope: Vectorscope?) {
                     }
                 },
         ) {
-            VectorscopeGraph(scope, Modifier.fillMaxSize(), corner = (sidePx / 20f / density.density).coerceIn(6f, 12f).dp)
+            VectorscopeGraph(scope, Modifier.fillMaxSize(), corner = (side / 20f).coerceIn(6f, 12f).dp)
             Box(
                 Modifier
                     .align(Alignment.BottomEnd)
@@ -120,8 +144,8 @@ internal fun BoxScope.FloatingVectorscope(scope: Vectorscope?) {
                             val (rx, ry, max) = room
                             val left = fx * rx
                             val top = fy * ry
-                            val next = (sideDp + (drag.x + drag.y) / 2f * dpPerPx).coerceIn(MIN_SIDE, max)
-                            val growPx = (next - sideDp.coerceIn(MIN_SIDE, max)) / dpPerPx
+                            val next = (sideDp + (drag.x + drag.y) / 2f / px).coerceIn(MIN_SIDE, max)
+                            val growPx = (next - sideDp.coerceIn(MIN_SIDE, max)) * px
                             sideDp = next
                             val nrx = rx - growPx
                             val nry = ry - growPx
@@ -148,5 +172,5 @@ internal fun BoxScope.FloatingVectorscope(scope: Vectorscope?) {
 
 private const val DEFAULT_SIDE = 140f
 private const val MIN_SIDE = 88f
-private val MARGIN = 12.dp
+private val MARGIN = 8.dp
 private val HANDLE = 32.dp

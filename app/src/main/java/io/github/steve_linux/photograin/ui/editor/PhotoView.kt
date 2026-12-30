@@ -86,7 +86,10 @@ internal fun PhotoView(
     hdrPreview: Boolean = false,
     /** A short tap on the photo, where the tool gives taps no other meaning: shows or hides the controls. */
     onTap: (() -> Unit)? = null,
+    /** Where the photo shows inside the view, frame included and cut to the view, in pixels: things laid over it stay there. */
+    onPhotoBounds: ((androidx.compose.ui.geometry.Rect) -> Unit)? = null,
 ) {
+    val currentOnPhotoBounds by rememberUpdatedState(onPhotoBounds)
     val currentOnTap by rememberUpdatedState(onTap)
     val image = state.image ?: return
     val cropMode = state.tool == ToolGroup.CROP
@@ -156,6 +159,10 @@ internal fun PhotoView(
         val left = frameLeft + layout.imageLeft * scale
         val top = frameTop + layout.imageTop * scale
         val rect = RectF(left, top, left + content.width * scale, top + content.height * scale)
+        val shown = androidx.compose.ui.geometry.Rect(
+            max(0f, frameRect.left), max(0f, frameRect.top), min(viewW, frameRect.right), min(viewH, frameRect.bottom),
+        )
+        LaunchedEffect(shown) { currentOnPhotoBounds?.invoke(shown) }
 
         val compare = when {
             cropMode -> -1f
