@@ -159,10 +159,10 @@ internal fun PhotoView(
         val left = frameLeft + layout.imageLeft * scale
         val top = frameTop + layout.imageTop * scale
         val rect = RectF(left, top, left + content.width * scale, top + content.height * scale)
-        val shown = androidx.compose.ui.geometry.Rect(
+        val photoShown = androidx.compose.ui.geometry.Rect(
             max(0f, frameRect.left), max(0f, frameRect.top), min(viewW, frameRect.right), min(viewH, frameRect.bottom),
         )
-        LaunchedEffect(shown) { currentOnPhotoBounds?.invoke(shown) }
+        LaunchedEffect(photoShown) { currentOnPhotoBounds?.invoke(photoShown) }
 
         val compare = when {
             cropMode -> -1f
