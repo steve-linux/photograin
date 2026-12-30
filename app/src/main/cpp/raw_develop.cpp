@@ -46,57 +46,38 @@ void bilinear(float* const* raw, int width, int height, const unsigned cfa[2][2]
 }
 
 /**
- * The reconstruction needs bright, unclipped pixels to learn the colors from. Where it reaches none
+ * The reconstruction needs bright, unclipped pixels to learn the colors from. Where it finds none
  * (a sun with a hard edge against a dark sky) it leaves the pixels as they were, and clipped green
- * under the stronger red and blue is magenta: there the clipped channels are raised to the
- * brightest one, which makes the light white.
+ * under the stronger red and blue is magenta. There the clipped channels are raised to the
+ * brightest one, which makes the light white. If it found some, only what is clipped in every
+ * channel is: any other unchanged pixel is one it judged right.
  */
 void liftUnrecovered(const ushort (*before)[4], int pitch, int width, int height, const float clip[3],
                      const std::vector<float*>& red, const std::vector<float*>& green, const std::vector<float*>& blue) {
-    constexpr int kCell = 16;
-    const int cols = (width + kCell - 1) / kCell, rows = (height + kCell - 1) / kCell;
-    std::vector<uint8_t> missed(size_t(cols) * rows);
-    bool any = false, recovered = false;
-    for (int y = 0; y < height; ++y) {
-        const ushort(*src)[4] = before + size_t(y) * pitch;
-        for (int x = 0; x < width; ++x) {
-            int clipped = 0;
-            for (int c = 0; c < 3; ++c) clipped += src[x][c] >= clip[c] * 0.95f;
-            if (clipped == 0) continue;
-            const bool same = red[y][x] == src[x][0] && green[y][x] == src[x][1] && blue[y][x] == src[x][2];
-            if (!same) {
-                recovered = true;
-            } else if (clipped == 3) {
-                missed[size_t(y / kCell) * cols + x / kCell] = 1;
-                any = true;
-            }
-        }
+    const float* const* rows[3] = {red.data(), green.data(), blue.data()};
+    auto same = [&](int x, int y) {
+        const ushort* src = before[size_t(y) * pitch + x];
+        for (int c = 0; c < 3; ++c) if (rows[c][y][x] != std::min(float(src[c]), clip[c])) return false;
+        return true;
+    };
+    bool recovered = false;
+    for (int y = 0; y < height && !recovered; ++y) {
+        for (int x = 0; x < width && !recovered; ++x) recovered = !same(x, y);
     }
-    if (recovered && !any) return;
     for (int y = 0; y < height; ++y) {
-        const ushort(*src)[4] = before + size_t(y) * pitch;
         for (int x = 0; x < width; ++x) {
             float* pixel[3] = {&red[y][x], &green[y][x], &blue[y][x]};
-            if (*pixel[0] != src[x][0] || *pixel[1] != src[x][1] || *pixel[2] != src[x][2]) continue;
-            const float brightest = std::max({*pixel[0], *pixel[1], *pixel[2]});
-            float weight[3], most = 0;
+            float weight[3], least = 1, most = 0;
             for (int c = 0; c < 3; ++c) {
                 // From 90% of the clip level on, so there is no step where clipping starts.
                 const float t = std::clamp((*pixel[c] / clip[c] - 0.9f) / 0.1f, 0.f, 1.f);
                 weight[c] = t * t * (3 - 2 * t);
+                least = std::min(least, weight[c]);
                 most = std::max(most, weight[c]);
             }
-            if (most == 0) continue;
-            if (recovered) {
-                // Only around what was missed: elsewhere an unchanged pixel is one that is right.
-                bool near = false;
-                const int cx = x / kCell, cy = y / kCell;
-                for (int j = std::max(0, cy - 2); j <= std::min(rows - 1, cy + 2) && !near; ++j) {
-                    for (int i = std::max(0, cx - 2); i <= std::min(cols - 1, cx + 2); ++i) near |= missed[size_t(j) * cols + i] != 0;
-                }
-                if (!near) continue;
-            }
-            for (int c = 0; c < 3; ++c) *pixel[c] += weight[c] * (brightest - *pixel[c]);
+            if ((recovered ? least : most) == 0 || !same(x, y)) continue;
+            const float brightest = std::max({*pixel[0], *pixel[1], *pixel[2]});
+            for (int c = 0; c < 3; ++c) *pixel[c] += (recovered ? least : weight[c]) * (brightest - *pixel[c]);
         }
     }
 }
@@ -240,7 +221,9 @@ void RawProcessor::reconstructHighlights() {
         for (int x = 0; x < width; ++x) {
             bool clipped = false;
             for (int c = 0; c < 3; ++c) {
-                chmax[c] = std::max(chmax[c], float(row[x][c]));
+                // Demosaicing overshoots next to a hard edge. Taken as the brightest there is, that would
+                // raise the level from which a channel counts as clipped, and nothing would be rebuilt.
+                chmax[c] = std::max(chmax[c], std::min(float(row[x][c]), clip[c]));
                 clipped |= row[x][c] >= clip[c] * 0.95f;
             }
             if (clipped) {
@@ -269,9 +252,9 @@ void RawProcessor::reconstructHighlights() {
         blueRows[i] = blue.data() + size_t(i) * w;
         const ushort(*src)[4] = image + size_t(top + i) * width + left;
         for (int x = 0; x < w; ++x) {
-            redRows[i][x] = src[x][0];
-            greenRows[i][x] = src[x][1];
-            blueRows[i][x] = src[x][2];
+            redRows[i][x] = std::min(float(src[x][0]), clip[0]);
+            greenRows[i][x] = std::min(float(src[x][1]), clip[1]);
+            blueRows[i][x] = std::min(float(src[x][2]), clip[2]);
         }
     }
     if (HLRecovery_inpaint(w, h, redRows.data(), greenRows.data(), blueRows.data(), chmax, clip, kNoProgress) !=
