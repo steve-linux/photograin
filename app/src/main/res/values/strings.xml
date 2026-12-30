@@ -157,6 +157,9 @@
     <string name="vectorscope">Vectorscope</string>
     <string name="vectorscope_description">Vectorscope: the colors of the photo on the color wheel; the dashed line marks skin tones</string>
     <string name="vectorscope_zoom">Zoom 2×</string>
+    <string name="vectorscope_bigger">Make the vectorscope bigger</string>
+    <string name="vectorscope_smaller">Make the vectorscope smaller</string>
+    <string name="vectorscope_resize">Resize the vectorscope</string>
     <string name="mode_curves">Curves</string>
     <string name="mode_hsl" translatable="false">HSL</string>
     <string name="channel_rgb" translatable="false">RGB</string>

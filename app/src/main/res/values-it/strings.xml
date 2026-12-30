@@ -150,6 +150,9 @@
     <string name="vectorscope">Vettorscopio</string>
     <string name="vectorscope_description">Vettorscopio: i colori della foto sulla ruota dei colori; la linea tratteggiata indica gli incarnati</string>
     <string name="vectorscope_zoom">Zoom 2×</string>
+    <string name="vectorscope_bigger">Ingrandisci il vettorscopio</string>
+    <string name="vectorscope_smaller">Rimpicciolisci il vettorscopio</string>
+    <string name="vectorscope_resize">Ridimensiona il vettorscopio</string>
     <string name="mode_curves">Curve</string>
     <string name="reset_curve">Ripristina curva</string>
     <string name="mode_monochrome">B/N</string>
