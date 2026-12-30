@@ -178,54 +178,69 @@ bool DngOpcodes::parse(const uint8_t* data, size_t size, int list) {
     return r.ok();
 }
 
-void applyCfaCorrections(const DngOpcodes& opcodes, const CfaImage& image) {
-    if (image.data == nullptr || image.width <= 0 || image.height <= 0) return;
-    const int w = image.width;
-    const int h = image.height;
-    auto scale = [&](int row, int col, double gain) {
-        uint16_t& s = image.data[size_t(row + image.top) * image.pitch + size_t(col + image.left)];
-        const double black = image.black ? image.black(row, col) : 0.0;
-        if (s <= black) return;
-        const double v = black + (s - black) * gain;
-        s = static_cast<uint16_t>(std::clamp(std::lround(v), 0l, 65535l));
-    };
-    auto applyMap = [&](const DngGainMap& m, bool rgbPlanes) {
-        const int bottom = std::min<int64_t>(m.bottom, h);
-        const int right = std::min<int64_t>(m.right, w);
-        for (int row = static_cast<int>(m.top); row < bottom; row += static_cast<int>(m.rowPitch)) {
-            const double v = double(row) / h;
-            for (int col = static_cast<int>(m.left); col < right; col += static_cast<int>(m.colPitch)) {
-                uint32_t plane = m.plane;
-                if (rgbPlanes) {
-                    // An RGB map's planes are red, green, blue; each photosite takes its color's.
-                    int c = image.color ? image.color(row, col) : 1;
-                    if (c == 3) c = 1;
-                    if (c < static_cast<int>(m.plane) || c >= static_cast<int>(m.plane + m.planes)) continue;
-                    plane = static_cast<uint32_t>(c) - m.plane;
-                } else {
-                    plane = 0;  // the CFA data is one plane
+void applyGains(const DngOpcodes& opcodes, const GainTarget& target) {
+    const int w = target.width, h = target.height, colors = std::clamp(target.colors, 1, 3);
+    if (target.pixels == nullptr || w <= 0 || h <= 0 || target.fullWidth <= 0 || target.fullHeight <= 0) return;
+    if (opcodes.gainMaps.empty() && opcodes.rgbGainMaps.empty() && opcodes.vignettes.empty()) return;
+    // The channel of each of the 2 x 2 photosites, and how many share it.
+    int channel[4], sites[3] = {0, 0, 0};
+    for (int i = 0; i < 4; ++i) {
+        const int c = target.cfa[i / 2][i % 2];
+        channel[i] = colors == 1 ? 0 : c == 3 ? 1 : std::clamp(c, 0, 2);
+        ++sites[channel[i]];
+    }
+    // The gains change slowly: worked out every few pixels along a row, and in a line between those.
+    constexpr int kStep = 16;
+    const int nodes = (w - 1) / kStep + 2;
+    std::vector<float> gains(size_t(nodes) * 3);
+    for (int row = 0; row < h; ++row) {
+        const double v = double(row) / h;
+        const double fullRow = v * target.fullHeight;
+        for (int n = 0; n < nodes; ++n) {
+            const double u = double(n) * kStep / w;
+            const double fullCol = std::min(u, double(w - 1) / w) * target.fullWidth;
+            auto covers = [&](const DngGainMap& m) {
+                return fullRow + 1 >= m.top && fullRow < m.bottom && fullCol + 1 >= m.left && fullCol < m.right;
+            };
+            double site[4] = {1, 1, 1, 1};
+            for (const DngGainMap& m : opcodes.gainMaps) {
+                if (!covers(m)) continue;
+                const double g = m.at(v, u, 0);  // the CFA data is one plane
+                for (int i = 0; i < 4; ++i) {
+                    const bool onRow = m.rowPitch == 1 || (m.rowPitch == 2 && m.top % 2 == uint32_t(i / 2));
+                    const bool onCol = m.colPitch == 1 || (m.colPitch == 2 && m.left % 2 == uint32_t(i % 2));
+                    if (onRow && onCol) site[i] *= g;
                 }
-                scale(row, col, m.at(v, double(col) / w, plane));
             }
-        }
-    };
-    for (const DngGainMap& m : opcodes.gainMaps) applyMap(m, false);
-    for (const DngGainMap& m : opcodes.rgbGainMaps) applyMap(m, true);
-    for (const DngVignette& vig : opcodes.vignettes) {
-        const double cy = vig.cy * h;
-        const double cx = vig.cx * w;
-        const double norm = farthestCorner(cy, cx, h, w);
-        for (int row = 0; row < h; ++row) {
-            const double dy = (row - cy) / norm;
-            for (int col = 0; col < w; ++col) {
-                const double dx = (col - cx) / norm;
+            double gain[3] = {0, 0, 0};
+            for (int i = 0; i < 4; ++i) gain[channel[i]] += site[i] / sites[channel[i]];
+            for (const DngGainMap& m : opcodes.rgbGainMaps) {
+                if (!covers(m)) continue;
+                for (int c = 0; c < colors; ++c) {
+                    if (uint32_t(c) >= m.plane && uint32_t(c) - m.plane < m.planes) gain[c] *= m.at(v, u, uint32_t(c) - m.plane);
+                }
+            }
+            for (const DngVignette& vig : opcodes.vignettes) {
+                const double cy = vig.cy * target.fullHeight, cx = vig.cx * target.fullWidth;
+                const double norm = farthestCorner(cy, cx, target.fullHeight, target.fullWidth);
+                const double dy = (fullRow - cy) / norm, dx = (u * target.fullWidth - cx) / norm;
                 const double r2 = dx * dx + dy * dy;
-                double gain = 1, power = 1;
+                double g = 1, power = 1;
                 for (double k : vig.k) {
                     power *= r2;
-                    gain += k * power;
+                    g += k * power;
                 }
-                scale(row, col, std::max(gain, 0.0));
+                for (double& c : gain) c *= std::max(g, 0.0);
+            }
+            for (int c = 0; c < 3; ++c) gains[size_t(n) * 3 + c] = static_cast<float>(gain[c]);
+        }
+        uint16_t(*pixels)[4] = target.pixels + size_t(row) * w;
+        for (int col = 0; col < w; ++col) {
+            const float* g = &gains[size_t(col / kStep) * 3];
+            const float f = float(col % kStep) / kStep;
+            for (int c = 0; c < colors; ++c) {
+                const float value = pixels[col][c] * (g[c] + (g[c + 3] - g[c]) * f) + 0.5f;
+                pixels[col][c] = static_cast<uint16_t>(std::clamp(value, 0.f, 65535.f));
             }
         }
     }

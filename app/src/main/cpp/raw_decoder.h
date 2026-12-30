@@ -11,8 +11,6 @@
 
 namespace photograin {
 
-struct DngOpcodes;
-
 /** Size of the developed image as stored, before orientation, plus the LibRaw flip code. */
 struct RawInfo {
     int width = 0;
@@ -88,8 +86,6 @@ public:
 
 private:
     void releaseImage();
-    /** Applies a DNG's gain maps and radial vignetting to the CFA data, before demosaicing. */
-    void applyLensShading(const DngOpcodes& opcodes);
 
     std::unique_ptr<RawProcessor> raw_;
     libraw_processed_image_t* image_ = nullptr;

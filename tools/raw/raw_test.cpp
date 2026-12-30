@@ -442,6 +442,68 @@ void testHighlights() {
           at(rebuilt, 300) - at(blended, 300));
 }
 
+/** The largest channel spread along a row through the sun, relative to its brightness, up to [reach] pixels from its center. */
+double sunTint(const Developed& d, int cx, int cy, int reach) {
+    double worst = 0;
+    for (int x = cx; x < cx + reach; x += 2) {
+        const size_t i = (size_t(cy) * d.width + x) * 4;
+        const double r = half(d.rgba[i]), g = half(d.rgba[i + 1]), b = half(d.rgba[i + 2]);
+        const double m = std::max({r, g, b, 1e-6});
+        worst = std::max(worst, (m - std::min({r, g, b})) / m);
+    }
+    return worst;
+}
+
+/**
+ * The sun in a phone's DNG, in its white balance: every channel clips on the disc and only green
+ * in the clouds around, as in an iPhone 6s Plus shot against the light. With [clouds] false, the
+ * sun stands alone on a dark sky. With [leaves], a far corner has bright and dark pixels side by
+ * side, next to which demosaicing overshoots the clip level.
+ */
+DngImage sun(bool clouds, bool shading, bool leaves = false) {
+    const int w = 900, h = 600;
+    DngImage im;
+    im.width = w;
+    im.height = h;
+    im.samples = 1;
+    im.black = 528;
+    im.white = 4095;
+    im.asShotNeutral[0] = 0.4636;
+    im.asShotNeutral[1] = 1;
+    im.asShotNeutral[2] = 0.6048;
+    im.data16.resize(size_t(w) * h);
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            const double d = std::hypot(x - 450.0, y - 150.0);
+            double level = clouds ? 0.8 + 0.85 * std::exp(-d / 260) + 0.05 * std::sin(x / 23.0) * std::sin(y / 17.0) : 0.15;
+            if (d < 26) level = 8;
+            if (leaves && x > 800 && y > 500) level = (x * 7 + y * 13) % 61 < 20 ? 0.05 : 1.6;
+            const int c = im.cfa[(y & 1) * 2 + (x & 1)];
+            im.data16[size_t(y) * w + x] = static_cast<uint16_t>(528 + std::min(level * im.asShotNeutral[c] * 3567, 3567.0));
+        }
+    }
+    if (shading) im.opcodeList3 = vignetteRadial();
+    return im;
+}
+
+void testSun() {
+    for (const bool rebuild : {true, false}) {
+        DevelopOptions o;
+        o.reconstructHighlights = rebuild;
+        Developed d;
+        writeDng(temp("sun").c_str(), sun(true, true));
+        check(develop(temp("sun"), &d, o), "develops a sun under a lens correction");
+        check(sunTint(d, 450, 150, 300) < 0.04, rebuild ? "the rebuilt sun and its clouds are not magenta" : "nor are the blended ones",
+              sunTint(d, 450, 150, 300));
+        writeDng(temp("sun").c_str(), sun(true, false, true));
+        check(develop(temp("sun"), &d, o), "develops a sun and fine detail");
+        check(sunTint(d, 450, 150, 300) < 0.04, "detail elsewhere does not bring the magenta back", sunTint(d, 450, 150, 300));
+        writeDng(temp("sun").c_str(), sun(false, false));
+        check(develop(temp("sun"), &d, o), "develops a sun on a dark sky");
+        check(sunTint(d, 450, 150, 22) < 0.04, "where there is no color to learn from it is white", sunTint(d, 450, 150, 22));
+    }
+}
+
 void testUndistort() {
     // 8-bit RGBA with a bright dot; identity leaves it alone, barrel correction moves it outward.
     const int w = 120, h = 80;
@@ -543,6 +605,7 @@ int main() {
     testLinearDng();
     testDemosaic();
     testHighlights();
+    testSun();
     testUndistort();
     testRadiance();
     std::printf(failures == 0 ? "\nall passed\n" : "\n%d failed\n", failures);

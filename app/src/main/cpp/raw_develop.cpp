@@ -45,12 +45,61 @@ void bilinear(float* const* raw, int width, int height, const unsigned cfa[2][2]
     }
 }
 
+/**
+ * The reconstruction needs bright, unclipped pixels to learn the colors from. Where it finds none
+ * (a sun with a hard edge against a dark sky) it leaves the pixels as they were, and clipped green
+ * under the stronger red and blue is magenta. There the clipped channels are raised to the
+ * brightest one, which makes the light white. If it found some, only what is clipped in every
+ * channel is: any other unchanged pixel is one it judged right.
+ */
+void liftUnrecovered(const ushort (*before)[4], int pitch, int width, int height, const float clip[3],
+                     const std::vector<float*>& red, const std::vector<float*>& green, const std::vector<float*>& blue) {
+    const float* const* rows[3] = {red.data(), green.data(), blue.data()};
+    auto same = [&](int x, int y) {
+        const ushort* src = before[size_t(y) * pitch + x];
+        for (int c = 0; c < 3; ++c) if (rows[c][y][x] != std::min(float(src[c]), clip[c])) return false;
+        return true;
+    };
+    bool recovered = false;
+    for (int y = 0; y < height && !recovered; ++y) {
+        for (int x = 0; x < width && !recovered; ++x) recovered = !same(x, y);
+    }
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+            float* pixel[3] = {&red[y][x], &green[y][x], &blue[y][x]};
+            float weight[3], least = 1, most = 0;
+            for (int c = 0; c < 3; ++c) {
+                // From 90% of the clip level on, so there is no step where clipping starts.
+                const float t = std::clamp((*pixel[c] / clip[c] - 0.9f) / 0.1f, 0.f, 1.f);
+                weight[c] = t * t * (3 - 2 * t);
+                least = std::min(least, weight[c]);
+                most = std::max(most, weight[c]);
+            }
+            if ((recovered ? least : most) == 0 || !same(x, y)) continue;
+            const float brightest = std::max({*pixel[0], *pixel[1], *pixel[2]});
+            for (int c = 0; c < 3; ++c) *pixel[c] += (recovered ? least : weight[c]) * (brightest - *pixel[c]);
+        }
+    }
+}
+
 }  // namespace
 
 RawProcessor::RawProcessor() : LibRaw(LIBRAW_OPTIONS_NONE) {}
 
-void RawProcessor::prepare(const DevelopOptions& options, bool halfSize) {
+void RawProcessor::prepare(const DevelopOptions& options, bool halfSize, const DngOpcodes& opcodes) {
     options_ = options;
+    opcodes_ = opcodes;
+    // Phones' DNGs are Bayer data; linear DNGs with gain maps are rare and left as they are.
+    hasGains_ = imgdata.rawdata.raw_image != nullptr && imgdata.idata.filters != 0 &&
+                !(opcodes.gainMaps.empty() && opcodes.rgbGainMaps.empty() && opcodes.vignettes.empty());
+    if (hasGains_) {
+        gains_.fullWidth = imgdata.sizes.width;
+        gains_.fullHeight = imgdata.sizes.height;
+        // Now: developing changes how the pattern is described.
+        for (int r = 0; r < 2; ++r) {
+            for (int c = 0; c < 2; ++c) gains_.cfa[r][c] = COLOR(r, c);
+        }
+    }
     // 1 keeps every channel unclipped after white balance, for the reconstruction to work on;
     // 2 is LibRaw's blend toward white.
     imgdata.params.highlight = options.linear ? 0 : options.reconstructHighlights ? 1 : 2;
@@ -60,12 +109,28 @@ void RawProcessor::prepare(const DevelopOptions& options, bool halfSize) {
         imgdata.params.gamm[1] = 1;
     }
     callbacks.interpolate_bayer_cb = (!halfSize && options.demosaic != Demosaic::AHD) ? &interpolateBayer : nullptr;
-    callbacks.post_interpolate_cb = (options.reconstructHighlights && !options.linear) ? &afterInterpolate : nullptr;
+    callbacks.post_interpolate_cb = ((options.reconstructHighlights && !options.linear) || hasGains_) ? &afterInterpolate : nullptr;
 }
 
 void RawProcessor::interpolateBayer(void* self) { static_cast<RawProcessor*>(self)->demosaicStrips(); }
 
-void RawProcessor::afterInterpolate(void* self) { static_cast<RawProcessor*>(self)->reconstructHighlights(); }
+void RawProcessor::afterInterpolate(void* self) { static_cast<RawProcessor*>(self)->finishColors(); }
+
+void RawProcessor::finishColors() {
+    libraw_output_params_t& params = imgdata.params;
+    if (options_.reconstructHighlights && !options_.linear) reconstructHighlights();
+    if (!hasGains_) return;
+    if (params.highlight == 2) {
+        // LibRaw would blend them after this, when the gains have hidden what is clipped.
+        blend_highlights();
+        params.highlight = 0;
+    }
+    gains_.pixels = imgdata.image;
+    gains_.width = imgdata.sizes.iwidth;
+    gains_.height = imgdata.sizes.iheight;
+    gains_.colors = imgdata.idata.colors;
+    applyGains(opcodes_, gains_);
+}
 
 void RawProcessor::demosaicStrips() {
     const int width = imgdata.sizes.width;
@@ -156,7 +221,9 @@ void RawProcessor::reconstructHighlights() {
         for (int x = 0; x < width; ++x) {
             bool clipped = false;
             for (int c = 0; c < 3; ++c) {
-                chmax[c] = std::max(chmax[c], float(row[x][c]));
+                // Demosaicing overshoots next to a hard edge. Taken as the brightest there is, that would
+                // raise the level from which a channel counts as clipped, and nothing would be rebuilt.
+                chmax[c] = std::max(chmax[c], std::min(float(row[x][c]), clip[c]));
                 clipped |= row[x][c] >= clip[c] * 0.95f;
             }
             if (clipped) {
@@ -185,9 +252,9 @@ void RawProcessor::reconstructHighlights() {
         blueRows[i] = blue.data() + size_t(i) * w;
         const ushort(*src)[4] = image + size_t(top + i) * width + left;
         for (int x = 0; x < w; ++x) {
-            redRows[i][x] = src[x][0];
-            greenRows[i][x] = src[x][1];
-            blueRows[i][x] = src[x][2];
+            redRows[i][x] = std::min(float(src[x][0]), clip[0]);
+            greenRows[i][x] = std::min(float(src[x][1]), clip[1]);
+            blueRows[i][x] = std::min(float(src[x][2]), clip[2]);
         }
     }
     if (HLRecovery_inpaint(w, h, redRows.data(), greenRows.data(), blueRows.data(), chmax, clip, kNoProgress) !=
@@ -195,6 +262,7 @@ void RawProcessor::reconstructHighlights() {
         blend_highlights();
         return;
     }
+    liftUnrecovered(image + size_t(top) * width + left, width, w, h, clip, redRows, greenRows, blueRows);
     for (int i = 0; i < h; ++i) {
         ushort(*dst)[4] = image + size_t(top + i) * width + left;
         for (int x = 0; x < w; ++x) {

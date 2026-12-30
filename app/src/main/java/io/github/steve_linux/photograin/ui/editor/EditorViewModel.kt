@@ -36,6 +36,7 @@ import io.github.steve_linux.photograin.data.RecipeStore
 import io.github.steve_linux.photograin.data.RecipeVersion
 import io.github.steve_linux.photograin.data.RegionSource
 import io.github.steve_linux.photograin.data.Retoucher
+import io.github.steve_linux.photograin.data.SamePhoto
 import io.github.steve_linux.photograin.data.SaveLocation
 import io.github.steve_linux.photograin.data.SettingsStore
 import io.github.steve_linux.photograin.data.ObjectSelector
@@ -425,8 +426,10 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val image = withContext(Dispatchers.IO) { ImageLoader.load(getApplication(), uri) }
                 val (versions, saved) = withContext(saveDispatcher) {
+                    // Opened before from somewhere else, the photo has the edit made there.
+                    val wanted = SamePhoto.link(getApplication(), uri, version)
                     val versions = recipes.versions(uri)
-                    val id = version.takeIf { v -> versions.any { it.id == v } } ?: 1
+                    val id = wanted.takeIf { v -> versions.any { it.id == v } } ?: 1
                     versions to (id to (recipes.load(uri, id) ?: EditState()))
                 }
                 val unreadable = withContext(saveDispatcher) { recipes.isUnreadable(uri, saved.first) }

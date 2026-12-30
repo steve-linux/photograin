@@ -3,15 +3,13 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <functional>
 #include <vector>
 
 namespace photograin {
 
 /**
  * The corrections a DNG carries as opcodes (DNG specification 1.4, chapter 7, "Opcode List
- * Processing"), the ones phones write: GainMap (lens shading, per Bayer phase, before
- * demosaicing), FixVignetteRadial and WarpRectilinear (distortion and lateral chromatic
+ * Processing"), the ones phones write: GainMap (lens shading, per Bayer phase), FixVignetteRadial and WarpRectilinear (distortion and lateral chromatic
  * aberration, after demosaicing). LibRaw reads these lists but only applies them through the
  * Adobe DNG SDK, which Photograin does not use; this is an implementation from the public
  * specification. Plain C++, no LibRaw or Android dependency.
@@ -65,25 +63,26 @@ struct DngOpcodes {
     bool parse(const uint8_t* data, size_t size, int list);
 };
 
-/** A Bayer image before demosaicing, as LibRaw keeps it after unpack(). */
-struct CfaImage {
-    uint16_t* data = nullptr;
-    /** Distance between rows, in samples. */
-    size_t pitch = 0;
-    /** The image area (DNG ActiveArea) inside the stored data, which opcodes address. */
-    int top = 0, left = 0, width = 0, height = 0;
-    /** Black level at image-area position (row, col). */
-    std::function<float(int row, int col)> black;
-    /** CFA color at image-area position: 0 red, 1 or 3 green, 2 blue. */
-    std::function<int(int row, int col)> color;
+/** What applyGains() needs to know of the photo. */
+struct GainTarget {
+    /** Developed pixels, four samples each of which the first [colors] are used, linear and without black. */
+    uint16_t (*pixels)[4] = nullptr;
+    int width = 0, height = 0;
+    int colors = 3;
+    /** Size of the image area (DNG ActiveArea), which opcodes address: twice [width] when developed at half size. */
+    int fullWidth = 0, fullHeight = 0;
+    /** CFA color of the image area's first 2 x 2 photosites: 0 red, 1 or 3 green, 2 blue. */
+    int cfa[2][2] = {{0, 1}, {1, 2}};
 };
 
 /**
- * Applies the gain maps and radial vignetting to the CFA data, above black. Gains are linear,
- * so the OpcodeList3 ones (meant for after demosaicing) can be applied here too, with their RGB
- * plane matched to each photosite's color; doing so keeps the sensor clipping honest.
+ * Applies the gain maps and radial vignetting to the demosaiced pixels. A map for the CFA data
+ * (OpcodeList2) covers some of the photosites, and so the color those have; green is the mean of
+ * its two. Before demosaicing they would raise a photosite that was clipped by the sensor above
+ * the level that tells it was, by more towards the corners: the highlights could then not be
+ * rebuilt, and showed the magenta of clipped green.
  */
-void applyCfaCorrections(const DngOpcodes& opcodes, const CfaImage& image);
+void applyGains(const DngOpcodes& opcodes, const GainTarget& target);
 
 /**
  * Applies the WarpRectilinear corrections to an interleaved 16-bit image with [colors] channels

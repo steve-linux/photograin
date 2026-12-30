@@ -722,6 +722,9 @@ internal fun PhotoView(
                                 val c = event.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
                                 if ((c.position - down.position).getDistance() > viewConfiguration.touchSlop) return@awaitEachGesture
                                 if (!c.pressed) {
+                                    // The tap ends here: the pick turns the eyedropper off, and the tap
+                                    // would then count as one that hides the controls.
+                                    c.consume()
                                     val (x, y) = sp.toSource(down.position)
                                     if (x in 0.0..1.0 && y in 0.0..1.0) viewModel.pickAt(x.toFloat(), y.toFloat())
                                     return@awaitEachGesture

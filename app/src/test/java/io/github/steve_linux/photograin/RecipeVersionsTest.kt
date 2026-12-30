@@ -100,4 +100,30 @@ class RecipeVersionsTest {
     }
 
     private fun aside() = dir.listFiles().orEmpty().filter { it.name.endsWith(RecipeStore.UNREADABLE) }.map { it.readText() }
+
+    @Test
+    fun joiningTwoAddressesKeepsEveryEdit() {
+        val other = RecipeStore.keyOf("content://photo/2")
+        store.save(key, edit(1f), 1)
+        store.save(other, edit(2f), 1)
+        store.rename(other, store.create(other, edit(1f)), "same")
+        store.rename(other, store.create(other, edit(3f)), "third")
+        assertEquals(mapOf(1 to 2, 2 to 1, 3 to 3), store.join(other, key))
+        assertEquals(listOf(edit(1f), edit(2f), edit(3f)), store.versions(key).map { store.load(key, it.id) })
+        assertEquals("third", store.versions(key).last().name)
+        assertEquals(listOf(RecipeVersion(1)), store.versions(other))
+        assertNull(store.load(other, 1))
+    }
+
+    @Test
+    fun joiningToAnUntouchedPhotoMovesTheEdits() {
+        val other = RecipeStore.keyOf("content://photo/2")
+        store.save(other, edit(2f), 1)
+        store.create(other, edit(3f))
+        assertEquals(mapOf(1 to 1, 2 to 2), store.join(other, key))
+        assertEquals(listOf(edit(2f), edit(3f)), store.versions(key).map { store.load(key, it.id) })
+        // Nothing left to move.
+        assertEquals(mapOf(1 to 1), store.join(other, key))
+        assertEquals(2, store.versions(key).size)
+    }
 }
