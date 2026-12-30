@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.steve_linux.photograin.ui.home
 
+import android.app.Activity
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -16,6 +17,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.core.app.ActivityCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.steve_linux.photograin.R
 import io.github.steve_linux.photograin.data.DevicePhotos
@@ -45,7 +47,9 @@ internal fun LockedPhotoDialog(uri: Uri, onReadable: () -> Unit, onPick: () -> U
         }
     }
     val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        denied = DevicePhotos.access(context) == DevicePhotos.Access.NONE
+        // After a first no Android still asks once more; after that only the app's settings can change it.
+        denied = DevicePhotos.access(context) == DevicePhotos.Access.NONE &&
+            (context as? Activity)?.let { !ActivityCompat.shouldShowRequestPermissionRationale(it, DevicePhotos.permissions.first()) } != false
         check()
     }
     LifecycleResumeEffect(uri) {
@@ -59,7 +63,6 @@ internal fun LockedPhotoDialog(uri: Uri, onReadable: () -> Unit, onPick: () -> U
         text = { Text(stringResource(if (canAllow) R.string.locked_body_gallery else R.string.locked_body)) },
         confirmButton = {
             if (canAllow) {
-                // Once refused, Android may not ask again: only the app's settings can change it.
                 TextButton(onClick = { if (denied) openAppSettings(context) else request.launch(DevicePhotos.permissions) }) {
                     Text(stringResource(if (denied) R.string.gallery_open_settings else R.string.gallery_allow))
                 }

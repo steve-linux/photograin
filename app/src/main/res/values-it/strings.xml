@@ -934,7 +934,7 @@
     <string name="gallery_use_picker">Apri una foto senza accesso</string>
     <string name="locked_title">Photograin non può più leggere questa foto</string>
     <string name="locked_body_gallery">Arrivava da un\'altra app, e Android permetteva a Photograin di leggerla solo fino alla chiusura. Le tue modifiche sono salvate. Consenti l\'accesso alle foto, oppure scegli di nuovo questa foto.</string>
-    <string name="locked_body">Arrivava da un\'altra app, e Android permetteva a Photograin di leggerla solo fino alla chiusura. Le tue modifiche sono salvate. Per continuare, scegli di nuovo questa foto.</string>
+    <string name="locked_body">Forse è stata eliminata o spostata, oppure arrivava da un\'altra app, che permetteva a Photograin di leggerla solo fino alla chiusura. Le tue modifiche sono salvate. Se hai ancora la foto, sceglila di nuovo.</string>
     <string name="locked_pick">Scegli di nuovo</string>
     <string name="photo_not_shown">Foto non disponibile</string>
     <string name="gallery_partial">Hai condiviso solo alcune foto.</string>
