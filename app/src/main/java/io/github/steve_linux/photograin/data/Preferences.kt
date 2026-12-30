@@ -19,19 +19,35 @@ class Preferences(private val context: Context) {
     fun recents(): List<Uri> =
         prefs.getString(KEY_RECENTS, null)?.split('\n')?.filter { it.isNotBlank() }?.map(Uri::parse).orEmpty()
 
-    /** Moves [uri] to the top of the recents and keeps read access to it across restarts when possible. */
+    /**
+     * Moves [uri] to the top of the recents and keeps read access to it across restarts when
+     * possible, by another of the photo's addresses if need be (see [SamePhoto.lasting]). Call it
+     * off the main thread.
+     */
     fun addRecent(uri: Uri) {
         runCatching {
             context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
+        val kept = SamePhoto.lasting(context, uri)
         // Kept in the catalog too, so sync still knows the photo once it leaves the recents.
-        SamePhoto.remember(context, uri)
-        val list = (listOf(uri) + recents().filter { keyOf(it) != keyOf(uri) }).take(MAX_RECENTS)
-        prefs.edit().putString(KEY_RECENTS, list.joinToString("\n")).apply()
+        SamePhoto.remember(context, kept)
+        changeRecents { list -> (listOf(kept) + list.filter { keyOf(it) != keyOf(uri) }).take(MAX_RECENTS) }
     }
 
-    fun removeRecent(uri: Uri) {
-        prefs.edit().putString(KEY_RECENTS, recents().filter { it != uri }.joinToString("\n")).apply()
+    /** Gives the recents that can no longer be read an address that can, where one is known. */
+    fun renewRecents() {
+        val now = recents().associateWith { SamePhoto.lasting(context, it) }
+        // A photo may have been opened meanwhile: the list is read again.
+        changeRecents { list -> list.map { now[it] ?: it }.distinct() }
+    }
+
+    fun removeRecent(uri: Uri) = changeRecents { list -> list.filter { it != uri } }
+
+    /** Several screens have their own [Preferences]: one change at a time. */
+    private fun changeRecents(change: (List<Uri>) -> List<Uri>) = synchronized(recentsLock) {
+        val before = recents()
+        val now = change(before)
+        if (now != before) prefs.edit().putString(KEY_RECENTS, now.joinToString("\n")).apply()
     }
 
     /** A rating belongs to the source photo and is shared by its edit versions. */
@@ -116,6 +132,7 @@ class Preferences(private val context: Context) {
         const val KEY_COPIED = "copied_adjustments"
         const val KEY_PRESET_TIP = "preset_tip_dismissed"
         const val MAX_RECENTS = 24
+        val recentsLock = Any()
         val json = Json { ignoreUnknownKeys = true }
     }
 }

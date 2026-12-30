@@ -5,6 +5,7 @@ import android.content.ContentUris
 import android.content.Context
 import android.net.Uri
 import android.os.Build
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.util.Log
@@ -64,6 +65,64 @@ object SamePhoto {
         val known = catalog.value.photos[CatalogStore.keyOf(uri)]?.uri?.let(Uri::parse)
         if (known != null && known != uri && galleryId(known) != null && DevicePhotos.access(context) != DevicePhotos.Access.NONE) return
         catalog.remember(uri)
+    }
+
+    /**
+     * The address to keep for the photo opened with [uri]. The right to read what another app
+     * sends (the Gallery's "open with") ends with this app, so another known address of the photo
+     * that can be read later too comes before it: from the file picker, or in the Gallery when the
+     * app may read it. [uri] itself when there is none. Call it off the main thread.
+     */
+    fun lasting(context: Context, uri: Uri): Uri {
+        load(context)
+        if (lasts(context, uri)) return uri
+        val key = RecipeStore.keyOf(uri.toString())
+        val inGallery = if (Build.VERSION.SDK_INT >= 29 && galleryId(uri) == null) {
+            runCatching { MediaStore.getMediaUri(context, uri) }.getOrNull()
+        } else uri
+        val others = sequence {
+            inGallery?.let(::galleryId)?.let { yield(ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, it)) }
+            CatalogStore.get(context).value.photos[key]?.uri?.let { yield(Uri.parse(it)) }
+            yieldAll(Preferences(context).recents().filter { RecipeStore.keyOf(it.toString()) == key })
+            yieldAll(context.contentResolver.persistedUriPermissions.map { it.uri }.filter { RecipeStore.keyOf(it.toString()) == key })
+        }
+        return others.firstOrNull { it != uri && lasts(context, it) && runCatching { open(context, it) }.isSuccess } ?: uri
+    }
+
+    /** Whether [uri] can be read after the app is started again, as far as permissions go. */
+    private fun lasts(context: Context, uri: Uri): Boolean {
+        if (uri.scheme != "content") return true
+        val id = galleryId(uri)
+        if (id != null) {
+            // The whole list and not the photo's own address, which answers for a passing right too.
+            // It has the photos the app made even without access to the others.
+            return runCatching {
+                context.contentResolver.query(
+                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI, arrayOf(MediaStore.Images.Media._ID),
+                    "${MediaStore.Images.Media._ID} = ?", arrayOf(id.toString()), null,
+                )?.use { it.moveToFirst() } == true
+            }.getOrDefault(false)
+        }
+        val tree = runCatching {
+            if (DocumentsContract.isTreeUri(uri)) DocumentsContract.buildTreeDocumentUri(uri.authority, DocumentsContract.getTreeDocumentId(uri)) else null
+        }.getOrNull()
+        return context.contentResolver.persistedUriPermissions.any { it.isReadPermission && (it.uri == uri || it.uri == tree) }
+    }
+
+    /** Whether the photo cannot be opened only because the right to read it is missing or has ended. */
+    fun refused(context: Context, uri: Uri): Boolean = runCatching { open(context, uri) }.exceptionOrNull() is SecurityException
+
+    /** Whether [uri] is an address of the phone's Gallery, which access to the photos opens. */
+    fun isInGallery(uri: Uri): Boolean = galleryId(uri) != null
+
+    /** What the photo was when it was last opened, for when it cannot be read. */
+    fun known(context: Context, uri: Uri): PhotoFile? {
+        load(context)
+        return RecipeStore.addresses.files[RecipeStore.keyOf(uri.toString())]
+    }
+
+    private fun open(context: Context, uri: Uri) {
+        (context.contentResolver.openInputStream(uri) ?: throw java.io.FileNotFoundException(uri.toString())).close()
     }
 
     private fun find(context: Context, uri: Uri, address: String, version: Int, leaveOpen: Boolean): Int {

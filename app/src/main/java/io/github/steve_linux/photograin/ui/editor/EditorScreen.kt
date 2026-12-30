@@ -987,7 +987,7 @@ private fun PanelModeSelector(
     }
 }
 
-private fun messageText(m: Message): Int = when (m) {
+internal fun messageText(m: Message): Int = when (m) {
     Message.EXPORTED -> R.string.msg_exported
     Message.EXPORTED_TO_PICTURES -> R.string.msg_exported_pictures
     Message.EXPORTED_TO_DOWNLOADS -> R.string.msg_exported_downloads

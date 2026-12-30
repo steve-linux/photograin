@@ -168,6 +168,8 @@ enum class Distraction { PEOPLE, DUST, BLEMISHES }
 /** What gestures on the photo move after a cut-out. */
 enum class PlaceTarget { SUBJECT, BACKGROUND }
 
+data class LockedPhoto(val uri: Uri, val version: Int, val action: QuickAction?)
+
 data class EditorUiState(
     val image: LoadedImage? = null,
     val loading: Boolean = false,
@@ -192,6 +194,8 @@ data class EditorUiState(
     /** The video of the edit needs a place picked by the user (before Android 10); the file name to suggest. */
     val askReplayDestination: String? = null,
     val message: Message? = null,
+    /** The photo that was to be opened and that the app may not read any more: the home screen asks for it again. */
+    val locked: LockedPhoto? = null,
     /** Chosen on the home screen before the photo: the screen starts it once the photo is open. */
     val pendingAction: QuickAction? = null,
     val hasCopiedAdjustments: Boolean = false,
@@ -433,7 +437,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                     versions to (id to (recipes.load(uri, id) ?: EditState()))
                 }
                 val unreadable = withContext(saveDispatcher) { recipes.isUnreadable(uri, saved.first) }
-                prefs.addRecent(uri)
+                withContext(saveDispatcher) { prefs.addRecent(uri) }
                 history = History(saved.second)
                 _state.update {
                     it.copy(image = image, loading = false, edit = saved.second, version = saved.first, versions = versions, pendingAction = action,
@@ -444,6 +448,11 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Cannot open $uri", e)
+                // Its edit is still here, and the photo may well be too: it stays in the list.
+                if (withContext(Dispatchers.IO) { SamePhoto.refused(getApplication(), uri) }) {
+                    _state.update { it.copy(loading = false, locked = LockedPhoto(uri, version, action)) }
+                    return@launch
+                }
                 prefs.removeRecent(uri)
                 _state.update { it.copy(loading = false, message = Message.LOAD_FAILED) }
             } catch (e: OutOfMemoryError) {
@@ -499,6 +508,8 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             _state.update { if (it.image?.uri == uri) it.copy(versions = versions) else it }
         }
     }
+
+    fun forgetLocked() = _state.update { it.copy(locked = null) }
 
     fun close() {
         autoAdjustJob?.cancel()

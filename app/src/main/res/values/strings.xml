@@ -946,6 +946,11 @@
     <string name="gallery_ask_again">Ask again</string>
     <string name="gallery_open_settings">Open settings</string>
     <string name="gallery_use_picker">Open a photo without access</string>
+    <string name="locked_title">Photograin can no longer read this photo</string>
+    <string name="locked_body_gallery">It came from another app, and Android let Photograin read it only until it was closed. Your edits are saved. Allow access to your photos, or pick this photo again.</string>
+    <string name="locked_body">It came from another app, and Android let Photograin read it only until it was closed. Your edits are saved. Pick this photo again to go on.</string>
+    <string name="locked_pick">Pick it again</string>
+    <string name="photo_not_shown">Photo not available</string>
     <string name="gallery_partial">You shared only some photos.</string>
     <string name="gallery_choose_more">Choose more</string>
     <string name="gallery_all">All</string>

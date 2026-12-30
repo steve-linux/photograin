@@ -27,6 +27,7 @@ import androidx.lifecycle.lifecycleScope
 import io.github.steve_linux.photograin.work.Work
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import io.github.steve_linux.photograin.data.RawImage
 import io.github.steve_linux.photograin.data.SettingsStore
 import io.github.steve_linux.photograin.ui.batch.BatchScreen
@@ -34,12 +35,14 @@ import io.github.steve_linux.photograin.ui.batch.BatchViewModel
 import io.github.steve_linux.photograin.ui.editor.EditorScreen
 import io.github.steve_linux.photograin.ui.editor.EditorViewModel
 import io.github.steve_linux.photograin.ui.editor.QuickAction
+import io.github.steve_linux.photograin.ui.editor.messageText
 import io.github.steve_linux.photograin.ui.guide.GuideScreen
 import io.github.steve_linux.photograin.ui.focus.FocusScreen
 import io.github.steve_linux.photograin.ui.focus.FocusViewModel
 import io.github.steve_linux.photograin.ui.hdr.HdrScreen
 import io.github.steve_linux.photograin.ui.hdr.HdrViewModel
 import io.github.steve_linux.photograin.ui.home.HomeScreen
+import io.github.steve_linux.photograin.ui.home.LockedPhotoDialog
 import io.github.steve_linux.photograin.ui.panorama.PanoramaScreen
 import io.github.steve_linux.photograin.ui.panorama.PanoramaViewModel
 import io.github.steve_linux.photograin.ui.settings.SettingsScreen
@@ -90,6 +93,10 @@ class MainActivity : ComponentActivity() {
                 val videoState by video.state.collectAsStateWithLifecycle()
                 var showCamera by rememberSaveable { mutableStateOf(false) }
                 var recents by remember { mutableStateOf(prefs.recents()) }
+                LaunchedEffect(Unit) {
+                    withContext(Dispatchers.IO) { prefs.renewRecents() }
+                    recents = prefs.recents()
+                }
                 var minimumRating by rememberSaveable { mutableStateOf(0) }
                 var showTip by remember { mutableStateOf(!prefs.presetTipDismissed) }
                 var showSettings by rememberSaveable { mutableStateOf(false) }
@@ -97,6 +104,8 @@ class MainActivity : ComponentActivity() {
                 var guideFocus by rememberSaveable { mutableStateOf<Int?>(null) }
                 // A quick action picked on the home screen waits here for its photo.
                 var pickedAction by rememberSaveable { mutableStateOf<QuickAction?>(null) }
+                // And the version to open, when a photo is picked again.
+                var pickedVersion by rememberSaveable { mutableIntStateOf(1) }
                 // Something opened from another app: the screens over the editor make way for it.
                 LaunchedEffect(opened) {
                     if (opened == 0) return@LaunchedEffect
@@ -116,8 +125,9 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-                    uri?.let { editor.open(it, action = pickedAction) }
+                    uri?.let { editor.open(it, pickedVersion, pickedAction) }
                     pickedAction = null
+                    pickedVersion = 1
                 }
                 val multiPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
                     if (uris.isNotEmpty()) batch.start(uris)
@@ -139,6 +149,14 @@ class MainActivity : ComponentActivity() {
                     if (videoState.uri == null && videoState.message == VideoMessage.OPEN_FAILED) {
                         video.consumeMessage()
                         Toast.makeText(this@MainActivity, R.string.video_open_failed, Toast.LENGTH_LONG).show()
+                    }
+                }
+                // The same for a photo: the editor is gone before it could tell.
+                LaunchedEffect(state.message, state.image, state.loading) {
+                    val message = state.message
+                    if (message != null && state.image == null && !state.loading) {
+                        editor.messageShown()
+                        Toast.makeText(this@MainActivity, messageText(message), Toast.LENGTH_LONG).show()
                     }
                 }
                 if (showGuide) {
@@ -222,6 +240,19 @@ class MainActivity : ComponentActivity() {
                         },
                     )
                 } else {
+                    state.locked?.let { locked ->
+                        LockedPhotoDialog(
+                            locked.uri,
+                            onReadable = { editor.open(locked.uri, locked.version, locked.action) },
+                            onPick = {
+                                pickedAction = locked.action
+                                pickedVersion = locked.version
+                                editor.forgetLocked()
+                                picker.launch(OPEN_TYPES)
+                            },
+                            onDismiss = editor::forgetLocked,
+                        )
+                    }
                     HomeScreen(
                         recents = recents,
                         minimumRating = minimumRating,
