@@ -29,7 +29,7 @@ IT = {
     "og_desc": "Regolazioni in tempo reale sulla GPU, RAW, maschere e strumenti IA che girano sul telefono, HDR e panorama, esportazione a piena qualità. Software libero GPL-3.0, senza pubblicità né tracciamento.",
     "og_img": "og-it.jpg",
     "menu_open": "Apri il menu", "menu_close": "Chiudi il menu", "lang_label": "Lingua", "close": "Chiudi", "details": "Dettagli",
-    "nav_features": "Funzionalità", "nav_ai": "IA", "nav_tools": "Strumenti", "nav_export": "Esportazione", "nav_gallery": "Galleria", "nav_download": "Scarica",
+    "nav_features": "Funzionalità", "nav_ai": "IA", "nav_tools": "Strumenti", "nav_export": "Esportazione", "nav_gallery": "Galleria", "nav_video": "Video", "nav_download": "Scarica",
     "badge": "Libero e gratuito · licenza GPL-3.0",
     "h1": "Le tue foto, <em>sviluppate come si deve.</em>",
     "lead": "Photograin è un editor fotografico per Android pensato per chi fotografa: ogni regolazione si vede subito grazie alla GPU, i file RAW si sviluppano direttamente sul telefono, l'IA toglie sfondi e oggetti senza mandare nulla in rete e l'originale non viene mai toccato.",
@@ -125,6 +125,13 @@ IT = {
     "g_prospettiva": "Prospettiva", "g_prospettiva_alt": "Prospettiva a 4 punti su un palazzo",
     "g_ritocco": "Ritocco", "g_ritocco_alt": "Correttivo su un lago di montagna",
     "g_esporta": "Esportazione", "g_esporta_alt": "Finestra di esportazione con preset, formati e qualità",
+    "vid_eyebrow": "Video", "vid_h2": "Guardala al lavoro",
+    "vid_p": "Brevi video girati con l'app vera, sul telefono, con la voce che spiega ogni passaggio.",
+    "v_bianco-nero": ("Bianco e nero con mix dei grigi", "Schiarisci o scurisci i grigi colore per colore. 0:48"),
+    "v_ultra-hdr": ("Ultra HDR: più luce senza bruciare", "Le luci bruciate diventano luce HDR, prima e dopo. 0:54"),
+    "v_vettorscopio": ("Vettorscopio e tonalità della pelle", "Correggi una dominante fredda con la linea della pelle. 0:54"),
+    "v_curva-parametrica": ("Curva parametrica", "Luci, chiari, scuri e ombre con quattro cursori. 0:44"),
+    "v_iptc": ("Dati IPTC all'esportazione", "Autore, copyright e parole chiave scritti nel file. 0:59"),
     "dl_eyebrow": "Scarica", "dl_h2": "Libero, gratuito, senza sorprese",
     "dl_p": "Nessun account, nessuna pubblicità, nessuna statistica: le tue foto restano sul telefono.",
     "dl_status": f"In arrivo su {NB}",
@@ -155,7 +162,7 @@ EN = {
     "og_desc": "Real-time GPU adjustments, RAW, AI masks and tools that run on your phone, HDR and panoramas, full-quality export. Free software under GPL-3.0, with no ads and no tracking.",
     "og_img": "og-en.jpg",
     "menu_open": "Open menu", "menu_close": "Close menu", "lang_label": "Language", "close": "Close", "details": "Details",
-    "nav_features": "Features", "nav_ai": "AI", "nav_tools": "Tools", "nav_export": "Export", "nav_gallery": "Gallery", "nav_download": "Download",
+    "nav_features": "Features", "nav_ai": "AI", "nav_tools": "Tools", "nav_export": "Export", "nav_gallery": "Gallery", "nav_video": "Videos", "nav_download": "Download",
     "badge": "Free and open source · GPL-3.0 license",
     "h1": "Your photos, <em>developed properly.</em>",
     "lead": "Photograin is a photo editor for Android built for photographers: every adjustment shows up instantly thanks to the GPU, RAW files are developed right on your phone, AI removes backgrounds and objects without sending anything online, and your original is never touched.",
@@ -251,6 +258,13 @@ EN = {
     "g_prospettiva": "Perspective", "g_prospettiva_alt": "4-point perspective on a building",
     "g_ritocco": "Retouch", "g_ritocco_alt": "Heal on a mountain lake",
     "g_esporta": "Export", "g_esporta_alt": "Export dialog with presets, formats and quality",
+    "vid_eyebrow": "Videos", "vid_h2": "See it at work",
+    "vid_p": "Short videos recorded with the real app, on a phone. The voice-over is in Italian.",
+    "v_bianco-nero": ("Black & white with grey mix", "Lighten or darken the greys color by color. 0:48"),
+    "v_ultra-hdr": ("Ultra HDR: more light without clipping", "Clipped highlights become HDR light, before and after. 0:54"),
+    "v_vettorscopio": ("Vectorscope and skin tones", "Fix a cold cast with the skin tone line. 0:54"),
+    "v_curva-parametrica": ("Parametric curve", "Highlights, lights, darks and shadows with four sliders. 0:44"),
+    "v_iptc": ("IPTC info on export", "Author, copyright and keywords written into the file. 0:59"),
     "dl_eyebrow": "Download", "dl_h2": "Free, open source, no surprises",
     "dl_p": "No account, no ads, no analytics: your photos stay on your phone.",
     "dl_status": f"Coming to {NB}",
@@ -387,6 +401,10 @@ h3{font-size:1.22rem;font-weight:800;letter-spacing:-.01em}
 
 /* Galleria */
 .gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:18px;list-style:none}
+.videos{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:22px;list-style:none}
+.videos video{display:block;width:100%;height:auto;aspect-ratio:9/16;object-fit:cover;background:#000;border-radius:16px;border:1px solid var(--line)}
+.videos span{display:block;margin-top:10px;font-weight:600}
+.videos small{display:block;color:var(--muted);font-size:.9rem}
 @media (max-width:1060px){.gallery{grid-template-columns:repeat(3,1fr)}}
 @media (max-width:640px){.gallery{grid-template-columns:repeat(2,1fr);gap:12px}}
 .shot{all:unset;cursor:zoom-in;display:block;width:100%}
@@ -492,6 +510,7 @@ def checks(t, keys):
         for k in keys)
 
 
+VIDEOS = ("bianco-nero", "ultra-hdr", "vettorscopio", "curva-parametrica", "iptc")
 GALLERY = ("home", "galleria", "assistente", "luce", "stili", "maschere", "confronto", "ia_sfondo", "ia_oggetto", "versioni", "prospettiva", "esporta")
 
 
@@ -550,6 +569,25 @@ def page(t):
     gallery = "\n".join(
         f'      <li><button class="shot"><img src="{s}{n}.jpg" width="540" height="1200" loading="lazy" alt="{esc(t["g_" + n + "_alt"])}"><span>{t["g_" + n]}</span></button></li>'
         for n in shots)
+    # Video brevi: compaiono solo quelli che ci sono davvero in video/
+    vids = [n for n in VIDEOS if (BASE / "video" / f"{n}.mp4").exists()]
+    vlist = "\n".join(
+        f'      <li><video controls playsinline preload="none" poster="{r}video/{n}.jpg" width="1080" height="1920"><source src="{r}video/{n}.mp4" type="video/mp4"></video><span>{t["v_" + n][0]}</span><small>{t["v_" + n][1]}</small></li>'
+        for n in vids)
+    video_nav = f'      <li><a href="#video">{t["nav_video"]}</a></li>' if vids else ""
+    video_section = f"""<section id="video" class="alt">
+  <div class="wrap">
+    <div class="head">
+      <div class="eyebrow">{t['vid_eyebrow']}</div>
+      <h2>{t['vid_h2']}</h2>
+      <p>{t['vid_p']}</p>
+    </div>
+    <ul class="videos">
+{vlist}
+    </ul>
+  </div>
+</section>
+""" if vids else ""
     formats = "".join(f"<li>{f}</li>" for f in ("JPEG", "Ultra HDR", "PNG", "WebP", "AVIF", "JPEG XL", "TIFF 16 bit" if t["lang"] == "it" else "16-bit TIFF"))
 
     return f"""<!DOCTYPE html>
@@ -595,6 +633,7 @@ def page(t):
       <li><a href="#tools">{t['nav_tools']}</a></li>
       <li><a href="#export">{t['nav_export']}</a></li>
       <li><a href="#gallery">{t['nav_gallery']}</a></li>
+{video_nav}
       <li><a href="#download">{t['nav_download']}</a></li>
       <li><a class="pill" href="{REPO}" rel="noopener"><svg class="icon"><use href="#i-github"/></svg> GitHub</a></li>
       <li class="lang-switch" aria-label="{t['lang_label']}">{langs}</li>
@@ -757,6 +796,7 @@ def page(t):
   </div>
 </section>
 
+{video_section}
 <section id="download" class="alt">
   <div class="wrap">
     <div class="head">
@@ -853,6 +893,10 @@ def main():
     if (OUT / "img").exists():
         shutil.rmtree(OUT / "img")
     shutil.copytree(BASE / "img", OUT / "img", ignore=shutil.ignore_patterns("*.md"))
+    if (OUT / "video").exists():
+        shutil.rmtree(OUT / "video")
+    if (BASE / "video").exists():
+        shutil.copytree(BASE / "video", OUT / "video", ignore=shutil.ignore_patterns("*.md"))
     (OUT / "index.html").write_text(page(IT), encoding="utf-8")
     (OUT / "en" / "index.html").write_text(page(EN), encoding="utf-8")
     # pagine fisse (informativa privacy): si copiano così come sono
