@@ -17,6 +17,7 @@ import io.github.steve_linux.photograin.data.ObjectRemover
 import io.github.steve_linux.photograin.data.RecipeStore
 import io.github.steve_linux.photograin.data.RegionSource
 import io.github.steve_linux.photograin.data.LensProfiles
+import io.github.steve_linux.photograin.data.SamePhoto
 import io.github.steve_linux.photograin.data.SubjectSegmenter
 import io.github.steve_linux.photograin.model.ColorProfile
 import io.github.steve_linux.photograin.model.EditState
@@ -90,17 +91,19 @@ object EditedThumbnails {
 
     /**
      * Where the render of [edit] is kept: named by all that it depends on, so also by the photo's
-     * size on disk (it may be replaced), the app's version and the AI packs installed.
+     * size on disk (it may be replaced), the app's version and the AI packs installed. Not by the
+     * address it is read from, and with the size it had when it cannot be read any more: its
+     * render is then still found.
      */
     private fun diskFile(context: Context, uri: Uri, edit: EditState, size: Int): File {
         val bytes = runCatching {
             context.contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { c ->
                 if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else null
             }
-        }.getOrNull()
+        }.getOrNull() ?: SamePhoto.known(context, uri)?.size
         val app = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime }.getOrDefault(0)
         val packs = ModelPacks.installed(context).sorted()
-        val name = RecipeStore.keyOf("$uri\n$bytes\n$size\n$app\n$packs\n${edit.toJson()}")
+        val name = RecipeStore.keyOf("${RecipeStore.keyOf(uri.toString())}\n$bytes\n$size\n$app\n$packs\n${edit.toJson()}")
         return File(folder(context), "$name.webp")
     }
 

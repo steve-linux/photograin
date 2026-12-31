@@ -70,6 +70,7 @@ import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.HdrStrong
 import androidx.compose.material.icons.outlined.Panorama
+import androidx.compose.material.icons.outlined.ImageNotSupported
 import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Settings
@@ -139,6 +140,7 @@ import io.github.steve_linux.photograin.data.PanoramaStitcher
 import io.github.steve_linux.photograin.data.ImageLoader
 import io.github.steve_linux.photograin.data.Preferences
 import io.github.steve_linux.photograin.data.RecipeStore
+import io.github.steve_linux.photograin.data.SamePhoto
 import io.github.steve_linux.photograin.data.RecipeVersion
 import io.github.steve_linux.photograin.ui.editor.versionLabel
 import io.github.steve_linux.photograin.ui.editor.QuickAction
@@ -633,7 +635,7 @@ private fun LibraryTab(
             val store = RecipeStore(context)
             sources.flatMap { uri ->
                 val versions = store.versions(uri)
-                val name = ImageLoader.queryName(context, uri) ?: uri.lastPathSegment.orEmpty()
+                val name = ImageLoader.queryName(context, uri) ?: SamePhoto.known(context, uri)?.name ?: uri.lastPathSegment.orEmpty()
                 versions.map { version ->
                     HomeEntry(uri, version, versions.size, name, (store.load(uri, version.id) ?: EditState()) != EditState())
                 }
@@ -906,9 +908,11 @@ internal fun RecentThumbnail(
 ) {
     val context = LocalContext.current
     // The edited photo, as Lightroom shows it; the original until that is ready or without edits.
+    var missing by remember(uri) { mutableStateOf(false) }
     val thumb: Bitmap? by produceState<Bitmap?>(null, uri) {
         value = withContext(Dispatchers.IO) { ImageLoader.thumbnail(context, uri, 384) }
         EditedThumbnails.load(context, uri, 384, 1)?.let { value = it }
+        missing = value == null
     }
     Box(
         modifier
@@ -925,8 +929,20 @@ internal fun RecentThumbnail(
                 modifier = Modifier.fillMaxSize(),
             )
         }
+        if (missing) MissingPhoto(Modifier.align(Alignment.Center))
         RatingBadge(rating, Modifier.align(Alignment.TopEnd).padding(4.dp), flag, label)
     }
+}
+
+/** In place of a photo that cannot be shown, so its tile is not taken for one still loading. */
+@Composable
+private fun MissingPhoto(modifier: Modifier) {
+    Icon(
+        Icons.Outlined.ImageNotSupported,
+        contentDescription = stringResource(R.string.photo_not_shown),
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier,
+    )
 }
 
 /** One version of a recent photo; [count] is how many the photo has. */
@@ -944,9 +960,11 @@ private fun VersionTile(
     onClick: () -> Unit,
 ) {
     val context = LocalContext.current
+    var missing by remember(entry.uri, entry.version.id) { mutableStateOf(false) }
     val thumb: Bitmap? by produceState<Bitmap?>(null, entry.uri, entry.version.id) {
         value = EditedThumbnails.load(context, entry.uri, 384, entry.version.id)
             ?: withContext(Dispatchers.IO) { ImageLoader.thumbnail(context, entry.uri, 384) }
+        missing = value == null
     }
     Box(
         Modifier
@@ -963,6 +981,7 @@ private fun VersionTile(
                 modifier = Modifier.fillMaxSize(),
             )
         }
+        if (missing) MissingPhoto(Modifier.align(Alignment.Center))
         VersionBadge(entry.version, Modifier.align(Alignment.BottomStart).padding(4.dp))
         RatingBadge(rating, Modifier.align(Alignment.TopEnd).padding(4.dp), flag, label)
     }
