@@ -294,7 +294,7 @@ internal fun PhotoView(
                 onTransform = { centroid, panChange, zoomChange ->
                     val newZoom = (zoom * zoomChange).coerceIn(1f, 12f)
                     val factor = newZoom / zoom
-                    pan = (pan - (centroid - center)) * factor + (centroid - center) + panChange
+                    pan = clampPan((pan - (centroid - center)) * factor + (centroid - center) + panChange, newZoom)
                     zoom = newZoom
                     if (zoom == 1f) pan = Offset.Zero
                 },
@@ -303,7 +303,7 @@ internal fun PhotoView(
                         zoom = 1f; pan = Offset.Zero
                     } else {
                         zoom = 3f
-                        pan = (center - tap) * 2f
+                        pan = clampPan((center - tap) * 2f, 3f)
                     }
                 },
             )
@@ -729,6 +729,9 @@ internal fun PhotoView(
                                 val c = event.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
                                 if ((c.position - down.position).getDistance() > viewConfiguration.touchSlop) return@awaitEachGesture
                                 if (!c.pressed) {
+                                    // The tap ends here: the pick turns the eyedropper off, and the tap
+                                    // would then count as one that hides the controls.
+                                    c.consume()
                                     val (x, y) = sp.toSource(down.position)
                                     if (x in 0.0..1.0 && y in 0.0..1.0) viewModel.pickAt(x.toFloat(), y.toFloat())
                                     return@awaitEachGesture

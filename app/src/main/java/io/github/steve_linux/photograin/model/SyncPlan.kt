@@ -21,6 +21,11 @@ data class SyncedPhoto(
     val keywords: List<String> = emptyList(),
     val label: PhotoLibraryQuery.ColorLabel = PhotoLibraryQuery.ColorLabel.NONE,
 ) {
+    /** Whether there is anything to carry: a photo never touched has nothing. */
+    val hasContent: Boolean
+        get() = versions.isNotEmpty() || rating != 0 || flag != PhotoLibraryQuery.Flag.NONE ||
+            label != PhotoLibraryQuery.ColorLabel.NONE || keywords.isNotEmpty()
+
     /** Both sides changed: every edit of both is kept, each once, and keywords are joined. */
     fun mergedWith(other: SyncedPhoto): SyncedPhoto {
         val recipes = versions.map { it.recipe }.toSet()
@@ -45,9 +50,12 @@ data class SyncedAlbum(val id: String, val name: String, val photos: List<String
     fun mergedWith(other: SyncedAlbum): SyncedAlbum = copy(photos = (photos + other.photos).distinct())
 }
 
-/** The list of what the sync folder holds, item name to the checksum of its contents. */
+/**
+ * The list of what the sync folder holds, item name to the checksum of its contents. [id] is
+ * made with the list: another one means that the list was lost and started again since.
+ */
 @Serializable
-data class SyncIndex(val format: Int = 1, val items: Map<String, String> = emptyMap())
+data class SyncIndex(val format: Int = 1, val items: Map<String, String> = emptyMap(), val id: String = "")
 
 /**
  * A three-way comparison of the items on the phone, in the sync folder and as both were at
@@ -61,11 +69,16 @@ object SyncPlan {
      * What to do with each item. The maps go from item name to checksum; [base] is the state
      * of the last sync. Items for which [canDelete] is false are never deleted: missing on one
      * side means unknown there, not removed (a photo not on this phone keeps its edits).
+     *
+     * With [remoteLost] the folder's list is not the one of the last sync (it was emptied, or its
+     * list deleted): what it lacks was not removed on another phone, so it is sent again and
+     * nothing is deleted here.
      */
     fun plan(
         base: Map<String, String>,
         local: Map<String, String>,
         remote: Map<String, String>,
+        remoteLost: Boolean = false,
         canDelete: (String) -> Boolean = { true },
     ): Map<String, Action> = (local.keys + remote.keys).associateWith { key ->
         val l = local[key]
@@ -74,12 +87,15 @@ object SyncPlan {
         when {
             l == r -> Action.NONE
             l == null -> if (r == b && canDelete(key)) Action.DELETE_REMOTE else Action.DOWNLOAD
-            r == null -> if (l == b && canDelete(key)) Action.DELETE_LOCAL else Action.UPLOAD
+            r == null -> if (l == b && !remoteLost && canDelete(key)) Action.DELETE_LOCAL else Action.UPLOAD
             l == b -> Action.DOWNLOAD
             r == b -> Action.UPLOAD
             else -> Action.MERGE
         }
     }
+
+    /** Whether the folder's list, whose id is now [id], is another than the one seen at the last sync as [last]. */
+    fun isLost(last: String?, id: String?): Boolean = id == null || (!last.isNullOrEmpty() && id.isNotEmpty() && id != last)
 
     /** A photo's name in the sync folder, from its file name and size. */
     fun fingerprint(name: String, size: Long): String = hash("${name.lowercase(Locale.ROOT)}|$size").take(24)

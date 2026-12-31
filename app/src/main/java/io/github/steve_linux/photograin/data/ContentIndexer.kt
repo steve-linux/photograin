@@ -12,6 +12,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -69,35 +70,48 @@ object ContentIndexer {
                 _failed.update { it + todo.map(Uri::toString) }
                 return@launch
             }
-            todo.forEachIndexed { i, uri ->
-                if (!isActive) return@launch
-                _progress.value = Progress(i, todo.size)
-                val bitmap = thumbnail(app, uri)
-                if (bitmap == null) {
-                    Log.w("ContentIndexer", "Cannot read $uri")
-                    _failed.update { it + uri.toString() }
-                    return@forEachIndexed
-                }
-                try {
-                    val key = CatalogStore.keyOf(uri)
-                    if (version != null) {
-                        val concepts = ContentEmbedder.concepts(app, bitmap)
-                        store.update { it.setConcepts(key, uri.toString(), concepts, version) }
-                    } else {
-                        val tags = SceneSegmenter.classify(app, bitmap)
-                        store.update { it.setContent(key, uri.toString(), tags) }
+            var unsaved = 0
+            try {
+                todo.forEachIndexed { i, uri ->
+                    if (!isActive) return@launch
+                    _progress.value = Progress(i, todo.size)
+                    val bitmap = thumbnail(app, uri)
+                    if (bitmap == null) {
+                        Log.w("ContentIndexer", "Cannot read $uri")
+                        _failed.update { it + uri.toString() }
+                        return@forEachIndexed
                     }
-                    _failed.update { it - uri.toString() }
-                } catch (e: SceneSegmenter.MissingPack) {
-                    return@launch
-                } catch (e: ContentEmbedder.MissingPack) {
-                    return@launch
-                } catch (e: Exception) {
-                    Log.w("ContentIndexer", "Cannot analyze $uri", e)
-                    _failed.update { it + uri.toString() }
-                } finally {
-                    bitmap.recycle()
+                    try {
+                        val key = CatalogStore.keyOf(uri)
+                        if (version != null) {
+                            val concepts = ContentEmbedder.concepts(app, bitmap)
+                            store.update(save = false) { it.setConcepts(key, uri.toString(), concepts, version) }
+                        } else {
+                            val tags = SceneSegmenter.classify(app, bitmap)
+                            store.update(save = false) { it.setContent(key, uri.toString(), tags) }
+                        }
+                        _failed.update { it - uri.toString() }
+                        // The whole catalog is written each time: now and then is enough.
+                        if (++unsaved >= SAVE_EVERY) {
+                            store.save()
+                            unsaved = 0
+                        }
+                    } catch (e: SceneSegmenter.MissingPack) {
+                        return@launch
+                    } catch (e: ContentEmbedder.MissingPack) {
+                        return@launch
+                    } catch (e: Exception) {
+                        Log.w("ContentIndexer", "Cannot analyze $uri", e)
+                        _failed.update { it + uri.toString() }
+                    } catch (e: OutOfMemoryError) {
+                        Log.w("ContentIndexer", "Out of memory on $uri", e)
+                        _failed.update { it + uri.toString() }
+                    } finally {
+                        bitmap.recycle()
+                    }
                 }
+            } finally {
+                store.save()
             }
         }.also { it.invokeOnCompletion { finished(it) } }
     }
@@ -113,8 +127,9 @@ object ContentIndexer {
 
     @Synchronized
     fun cancel() {
-        job?.cancel()
-        job = null
+        // Every request, not only the last: those before it would go on otherwise. The last stays
+        // in [job], so that a new one still waits for what was running to stop.
+        scope.coroutineContext.cancelChildren()
         _progress.value = null
     }
 
@@ -127,6 +142,7 @@ object ContentIndexer {
     }
 
     private const val SIZE = 512
+    private const val SAVE_EVERY = 25
 
     /** What the search pack's model takes while it runs, with some margin. */
     private const val SEARCH_MEMORY = 450L shl 20

@@ -174,10 +174,14 @@ private fun People(modifier: Modifier, recents: List<Uri>, onOpen: (Uri) -> Unit
     }
     LaunchedEffect(sources) {
         val all = sources ?: return@LaunchedEffect
-        if (access == DevicePhotos.Access.FULL) {
-            // Photos deleted from the phone take their faces with them.
-            val keys = withContext(Dispatchers.Default) { all.mapTo(HashSet()) { RecipeStore.keyOf(it.toString()) } }
-            store.update { it.forgetPhotos(it.scanned - keys) }
+        // Photos deleted from the phone take their faces with them; those that only cannot be seen
+        // now (a list that fails to load, a memory card taken out) keep them and their names.
+        withContext(Dispatchers.IO) {
+            val present = DevicePhotos.allUris(context)
+            if (present != null && !store.isCardOut(context)) {
+                val keys = (present + all.map(Uri::toString)).mapTo(HashSet()) { RecipeStore.keyOf(it) }
+                store.update { it.forgetPhotos(it.scanned - keys) }
+            }
         }
         FaceIndexer.analyze(context, all)
     }

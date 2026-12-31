@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.steve_linux.photograin.ui.video
 
+import androidx.compose.ui.platform.LocalView
 import io.github.steve_linux.photograin.ui.editor.CompactSlider
 import io.github.steve_linux.photograin.ui.editor.photoMinHeight
 import io.github.steve_linux.photograin.ui.editor.PanelArea
@@ -128,6 +129,13 @@ private fun VideoWorkspace(viewModel: VideoViewModel, onClose: () -> Unit) {
     var holding by remember { mutableStateOf(false) }
 
     BackHandler(onBack = onClose)
+    // An export takes a while on a phone: the screen should not go dark meanwhile.
+    val view = LocalView.current
+    val exporting = state.exportProgress != null
+    DisposableEffect(exporting) {
+        view.keepScreenOn = exporting
+        onDispose { view.keepScreenOn = false }
+    }
 
     // --- Player and live view ---------------------------------------------------------------
     val player = remember { ExoPlayer.Builder(context).build() }

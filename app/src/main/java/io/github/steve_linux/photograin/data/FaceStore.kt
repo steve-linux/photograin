@@ -39,6 +39,19 @@ class FaceStore private constructor(context: Context) {
         _enabled.value = on
     }
 
+    /**
+     * Whether a memory card or drive seen in the last [CARD_DAYS] days is out: its photos are
+     * missing from the phone's list, but not deleted.
+     */
+    fun isCardOut(context: Context, now: Long = System.currentTimeMillis()): Boolean {
+        // One folder for each storage volume; null for those not mounted.
+        val mounted = context.getExternalFilesDirs(null).filterNotNull().mapTo(HashSet()) { KEY_VOLUME + it.path }
+        prefs.edit().apply { mounted.forEach { putLong(it, now) } }.apply()
+        return prefs.all.any { (key, seen) ->
+            key.startsWith(KEY_VOLUME) && key !in mounted && seen is Long && now - seen < CARD_DAYS * 24 * 60 * 60 * 1000L
+        }
+    }
+
     /** Changes the index; [save] writes it now, otherwise [save] must be called later. */
     @Synchronized
     fun update(save: Boolean = true, transform: (FaceIndex) -> FaceIndex) {
@@ -82,6 +95,10 @@ class FaceStore private constructor(context: Context) {
         /** The preferences file, left out of backups by res/xml/backup_rules.xml and data_extraction_rules.xml. */
         private const val PREFS = "faces"
         private const val KEY_ENABLED = "enabled"
+
+        /** When each storage volume was last there. */
+        private const val KEY_VOLUME = "volume "
+        private const val CARD_DAYS = 30
 
         @Volatile private var instance: FaceStore? = null
 

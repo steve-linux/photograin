@@ -137,6 +137,7 @@
     <string name="msg_copied">Adjustments copied</string>
     <string name="msg_pasted">Adjustments pasted</string>
     <string name="msg_out_of_memory">Not enough memory. Try a smaller export size.</string>
+    <string name="msg_recipe_unreadable">This photo\'s saved edit cannot be read: it is damaged, or was made by a newer version of Photograin. The photo opens unedited and the old edit is kept aside.</string>
 
     <string name="param_noise_reduction">Noise reduction</string>
     <string name="param_color_noise_reduction">Color noise reduction</string>
@@ -258,6 +259,7 @@
     <string name="batch_progress">%1$d of %2$d</string>
     <string name="batch_stop">Stop</string>
     <string name="batch_done">Done: %1$d saved, %2$d failed</string>
+    <string name="batch_stopped">Stopped: %1$d saved, %2$d failed, %3$d still to do</string>
     <string name="msg_exported_pictures">Photo saved to Pictures/Photograin</string>
     <string name="export_keep_metadata">Keep shooting data (EXIF)</string>
     <string name="export_metadata_hint">Tap a kind of information to leave it out of the saved photo.</string>
@@ -1024,6 +1026,7 @@
     <string name="settings_sync_stop">Stop syncing</string>
     <string name="settings_sync_done">Synced %1$s: %2$d sent, %3$d received, %4$d merged.</string>
     <string name="settings_sync_missing">%1$d photos with edits are not on this phone.</string>
+    <string name="settings_sync_unreadable">%1$d items in the folder cannot be read by this version of Photograin and were left as they are. Update Photograin on this phone.</string>
     <string name="settings_sync_failed">Sync failed %1$s: %2$s</string>
     <plurals name="album_add_title">
         <item quantity="one">Add %1$d photo to albums</item>
@@ -1361,4 +1364,13 @@
     <string name="hint_action_ev_down">−1 EV</string>
     <string name="hint_action_ev_up">+1 EV</string>
     <string name="hint_action_raw">RAW</string>
+
+    <!-- The notification while a long job goes on -->
+    <string name="work_channel">Work in progress</string>
+    <string name="work_export">Exporting the photo</string>
+    <string name="work_batch">Editing the photos</string>
+    <string name="work_video">Exporting the video</string>
+    <string name="work_merge">Merging the photos</string>
+    <string name="opened_while_busy">Still working: the photo opens when you leave this screen.</string>
+    <string name="video_while_busy">Still working: open the video again when it is done.</string>
 </resources>

@@ -11,9 +11,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.builtins.MapSerializer
@@ -94,7 +96,7 @@ object CullingAnalyzer {
                 val analysis = runCatching { measure(app, uri, faces) }
                     .onFailure { Log.w(TAG, "Cannot measure $uri", it) }
                     .getOrNull() ?: return@forEachIndexed
-                _analyses.value = _analyses.value + (CatalogStore.keyOf(uri) to analysis)
+                _analyses.update { it + (CatalogStore.keyOf(uri) to analysis) }
                 // Saved now and then, so a long run stopped halfway is not lost.
                 if (++unsaved >= 25) {
                     save(app)
@@ -112,8 +114,9 @@ object CullingAnalyzer {
 
     @Synchronized
     fun cancel() {
-        job?.cancel()
-        job = null
+        // Every request, not only the last: those before it would go on otherwise. The last stays
+        // in [job], so that a new one still waits for what was running to stop.
+        scope.coroutineContext.cancelChildren()
         _progress.value = null
     }
 
@@ -134,8 +137,9 @@ object CullingAnalyzer {
     fun forget(context: Context, uris: List<Uri>) {
         load(context)
         val keys = uris.map(CatalogStore::keyOf).toSet()
-        _analyses.value = _analyses.value - keys
-        scope.launch { save(context.applicationContext) }
+        _analyses.update { it - keys }
+        // Outside [scope], so that cancelling the analysis does not cancel this.
+        CoroutineScope(Dispatchers.IO).launch { save(context.applicationContext) }
     }
 
     private fun measure(context: Context, uri: Uri, faces: Boolean): ShotAnalysis? {

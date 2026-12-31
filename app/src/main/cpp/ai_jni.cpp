@@ -16,6 +16,7 @@
 
 #include "denoiser.h"
 #include "inpainter.h"
+#include "jni_memory.h"
 #include "mat.h"
 #include "segmenter.h"
 #include "selector.h"
@@ -175,10 +176,15 @@ Java_io_github_steve_1linux_photograin_data_AiUpscaler_nativeLoad(
     }
     auto* upscaler = new Upscaler();
     std::string error;
-    if (!upscaler->load(std::string(paramData.begin(), paramData.end()), std::move(modelData), weakData, denoise, gpu,
-                        &error)) {
+    bool ok = false;
+    const bool fits = photograin::fitsInMemory([&] {
+        ok = upscaler->load(
+            std::string(paramData.begin(), paramData.end()), std::move(modelData), weakData, denoise, gpu,
+            &error);
+    });
+    if (!ok) {
         delete upscaler;
-        throwIo(env, error);
+        if (fits) throwIo(env, error); else photograin::throwOutOfMemory(env);
         return 0;
     }
     return reinterpret_cast<jlong>(upscaler);
@@ -215,15 +221,21 @@ Java_io_github_steve_1linux_photograin_data_AiUpscaler_nativeRun(
     }
     std::string error;
     bool ok = outInfo.width == inInfo.width * Upscaler::kScale && outInfo.height == inInfo.height * Upscaler::kScale;
-    if (!ok) {
-        error = "Output bitmap has the wrong size";
-    } else {
+    const bool fits = photograin::fitsInMemory([&] {
+        if (!ok) {
+            error = "Output bitmap has the wrong size";
+            return;
+        }
         ok = reinterpret_cast<Upscaler*>(handle)->run(in, static_cast<int>(inInfo.width), static_cast<int>(inInfo.height),
                                                       static_cast<int>(inInfo.stride), out, static_cast<int>(outInfo.stride),
                                                       alpha, &gUpscaleCancel, &error);
-    }
+    });
     AndroidBitmap_unlockPixels(env, output);
     AndroidBitmap_unlockPixels(env, input);
+    if (!fits) {
+        photograin::throwOutOfMemory(env);
+        return;
+    }
     if (!ok) throwIo(env, error);
 }
 
@@ -235,9 +247,14 @@ Java_io_github_steve_1linux_photograin_data_SubjectSegmenter_nativeLoad(
     if (!readModel(env, assetManager, param, model, &paramData, &modelData)) return 0;
     auto* segmenter = new Segmenter();
     std::string error;
-    if (!segmenter->load(std::string(paramData.begin(), paramData.end()), std::move(modelData), &error)) {
+    bool ok = false;
+    const bool fits = photograin::fitsInMemory([&] {
+        ok = segmenter->load(
+            std::string(paramData.begin(), paramData.end()), std::move(modelData), &error);
+    });
+    if (!ok) {
         delete segmenter;
-        throwIo(env, error);
+        if (fits) throwIo(env, error); else photograin::throwOutOfMemory(env);
         return 0;
     }
     return reinterpret_cast<jlong>(segmenter);
@@ -263,12 +280,13 @@ Java_io_github_steve_1linux_photograin_data_SubjectSegmenter_nativeLoadFile(
     const char* paramPath = env->GetStringUTFChars(param, nullptr);
     const char* modelPath = env->GetStringUTFChars(model, nullptr);
     std::string error;
-    bool ok = segmenter->loadFiles(paramPath, modelPath, &error);
+    bool ok = false;
+    const bool fits = photograin::fitsInMemory([&] { ok = segmenter->loadFiles(paramPath, modelPath, &error); });
     env->ReleaseStringUTFChars(param, paramPath);
     env->ReleaseStringUTFChars(model, modelPath);
     if (!ok) {
         delete segmenter;
-        throwIo(env, error);
+        if (fits) throwIo(env, error); else photograin::throwOutOfMemory(env);
         return 0;
     }
     return reinterpret_cast<jlong>(segmenter);
@@ -288,11 +306,19 @@ Java_io_github_steve_1linux_photograin_data_SubjectSegmenter_nativeRun(
     uint8_t* in = lock(env, input, &info);
     if (in == nullptr) return nullptr;
     auto* segmenter = reinterpret_cast<Segmenter*>(handle);
-    std::vector<uint8_t> mask(static_cast<size_t>(segmenter->size()) * segmenter->size());
+    std::vector<uint8_t> mask;
     std::string error;
-    bool ok = segmenter->run(in, static_cast<int>(info.width), static_cast<int>(info.height),
-                                                        static_cast<int>(info.stride), mask.data(), &error);
+    bool ok = false;
+    const bool fits = photograin::fitsInMemory([&] {
+        mask.resize(static_cast<size_t>(segmenter->size()) * segmenter->size());
+        ok = segmenter->run(in, static_cast<int>(info.width), static_cast<int>(info.height),
+                            static_cast<int>(info.stride), mask.data(), &error);
+    });
     AndroidBitmap_unlockPixels(env, input);
+    if (!fits) {
+        photograin::throwOutOfMemory(env);
+        return nullptr;
+    }
     if (!ok) {
         throwIo(env, error);
         return nullptr;
@@ -312,9 +338,14 @@ Java_io_github_steve_1linux_photograin_data_SkySelector_nativeLoad(
     if (!readModel(env, assetManager, param, model, &paramData, &modelData)) return 0;
     auto* segmenter = new Segmenter(384, nullptr, nullptr, false);
     std::string error;
-    if (!segmenter->load(std::string(paramData.begin(), paramData.end()), std::move(modelData), &error)) {
+    bool ok = false;
+    const bool fits = photograin::fitsInMemory([&] {
+        ok = segmenter->load(
+            std::string(paramData.begin(), paramData.end()), std::move(modelData), &error);
+    });
+    if (!ok) {
         delete segmenter;
-        throwIo(env, error);
+        if (fits) throwIo(env, error); else photograin::throwOutOfMemory(env);
         return 0;
     }
     return reinterpret_cast<jlong>(segmenter);
@@ -340,9 +371,14 @@ Java_io_github_steve_1linux_photograin_data_ObjectRemover_nativeLoad(
     if (!readModel(env, assetManager, param, model, &paramData, &modelData)) return 0;
     auto* inpainter = new Inpainter();
     std::string error;
-    if (!inpainter->load(std::string(paramData.begin(), paramData.end()), std::move(modelData), &error)) {
+    bool ok = false;
+    const bool fits = photograin::fitsInMemory([&] {
+        ok = inpainter->load(
+            std::string(paramData.begin(), paramData.end()), std::move(modelData), &error);
+    });
+    if (!ok) {
         delete inpainter;
-        throwIo(env, error);
+        if (fits) throwIo(env, error); else photograin::throwOutOfMemory(env);
         return 0;
     }
     return reinterpret_cast<jlong>(inpainter);
@@ -371,16 +407,22 @@ Java_io_github_steve_1linux_photograin_data_ObjectRemover_nativeRun(
     if (pixels == nullptr) return;
     std::string error;
     bool ok = static_cast<int>(info.width) == n && static_cast<int>(info.height) == n;
-    if (!ok) {
-        error = "The image has the wrong size";
-    } else {
+    const bool fits = photograin::fitsInMemory([&] {
+        if (!ok) {
+            error = "The image has the wrong size";
+            return;
+        }
         std::vector<uint8_t> in(n * n * 4), out(n * n * 4), holes(n * n);
         for (int y = 0; y < n; y++) std::copy_n(pixels + y * info.stride, n * 4, in.data() + y * n * 4);
         env->GetByteArrayRegion(mask, 0, n * n, reinterpret_cast<jbyte*>(holes.data()));
         ok = reinterpret_cast<Inpainter*>(handle)->run(in.data(), holes.data(), out.data(), &error);
         if (ok) for (int y = 0; y < n; y++) std::copy_n(out.data() + y * n * 4, n * 4, pixels + y * info.stride);
-    }
+    });
     AndroidBitmap_unlockPixels(env, image);
+    if (!fits) {
+        photograin::throwOutOfMemory(env);
+        return;
+    }
     if (!ok) throwIo(env, error);
 }
 
@@ -400,10 +442,15 @@ Java_io_github_steve_1linux_photograin_data_ObjectSelector_nativeLoad(
     }
     auto* selector = new Selector();
     std::string error;
-    if (!selector->load(std::string(encParam.begin(), encParam.end()), std::move(encModel),
-                        std::string(decParam.begin(), decParam.end()), std::move(decModel), promptData, &error)) {
+    bool ok = false;
+    const bool fits = photograin::fitsInMemory([&] {
+        ok = selector->load(
+            std::string(encParam.begin(), encParam.end()), std::move(encModel),
+            std::string(decParam.begin(), decParam.end()), std::move(decModel), promptData, &error);
+    });
+    if (!ok) {
         delete selector;
-        throwIo(env, error);
+        if (fits) throwIo(env, error); else photograin::throwOutOfMemory(env);
         return 0;
     }
     return reinterpret_cast<jlong>(selector);
@@ -424,10 +471,15 @@ Java_io_github_steve_1linux_photograin_data_ObjectSelector_nativeLoadSam2(
     }
     auto* selector = new Selector();
     std::string error;
-    if (!selector->loadSam2(utf8(env, encoderParam), utf8(env, encoderModel), utf8(env, decoderParam),
-                            utf8(env, decoderModel), promptData, &error)) {
+    bool ok = false;
+    const bool fits = photograin::fitsInMemory([&] {
+        ok = selector->loadSam2(
+            utf8(env, encoderParam), utf8(env, encoderModel), utf8(env, decoderParam),
+            utf8(env, decoderModel), promptData, &error);
+    });
+    if (!ok) {
         delete selector;
-        throwIo(env, error);
+        if (fits) throwIo(env, error); else photograin::throwOutOfMemory(env);
         return 0;
     }
     return reinterpret_cast<jlong>(selector);
@@ -447,9 +499,16 @@ Java_io_github_steve_1linux_photograin_data_ObjectSelector_nativeEncode(
     uint8_t* pixels = lock(env, image, &info);
     if (pixels == nullptr) return;
     std::string error;
-    bool ok = reinterpret_cast<Selector*>(handle)->encode(pixels, static_cast<int>(info.width), static_cast<int>(info.height),
-                                                          static_cast<int>(info.stride), &error);
+    bool ok = false;
+    const bool fits = photograin::fitsInMemory([&] {
+        ok = reinterpret_cast<Selector*>(handle)->encode(pixels, static_cast<int>(info.width), static_cast<int>(info.height),
+                                                         static_cast<int>(info.stride), &error);
+    });
     AndroidBitmap_unlockPixels(env, image);
+    if (!fits) {
+        photograin::throwOutOfMemory(env);
+        return;
+    }
     if (!ok) throwIo(env, error);
 }
 
@@ -472,7 +531,15 @@ Java_io_github_steve_1linux_photograin_data_ObjectSelector_nativeSelect(
     env->GetIntArrayRegion(labels, 0, n, reinterpret_cast<jint*>(kinds.data()));
     std::vector<float> mask(Selector::kMaskSize * Selector::kMaskSize);
     std::string error;
-    if (!reinterpret_cast<Selector*>(handle)->select(xy.data(), kinds.data(), n, mask.data(), &error)) {
+    bool ok = false;
+    const bool fits = photograin::fitsInMemory([&] {
+        ok = reinterpret_cast<Selector*>(handle)->select(xy.data(), kinds.data(), n, mask.data(), &error);
+    });
+    if (!fits) {
+        photograin::throwOutOfMemory(env);
+        return nullptr;
+    }
+    if (!ok) {
         throwIo(env, error);
         return nullptr;
     }
@@ -489,12 +556,13 @@ Java_io_github_steve_1linux_photograin_data_AiDenoiser_nativeLoadFile(
     const char* paramPath = env->GetStringUTFChars(param, nullptr);
     const char* modelPath = env->GetStringUTFChars(model, nullptr);
     std::string error;
-    bool ok = denoiser->loadFiles(paramPath, modelPath, gpu, &error);
+    bool ok = false;
+    const bool fits = photograin::fitsInMemory([&] { ok = denoiser->loadFiles(paramPath, modelPath, gpu, &error); });
     env->ReleaseStringUTFChars(param, paramPath);
     env->ReleaseStringUTFChars(model, modelPath);
     if (!ok) {
         delete denoiser;
-        throwIo(env, error);
+        if (fits) throwIo(env, error); else photograin::throwOutOfMemory(env);
         return 0;
     }
     return reinterpret_cast<jlong>(denoiser);
@@ -524,19 +592,27 @@ Java_io_github_steve_1linux_photograin_data_AiDenoiser_nativeRun(
     AndroidBitmapInfo inInfo, outInfo;
     uint8_t* in = lockAny(env, input, &inInfo);
     if (in == nullptr) return JNI_FALSE;
-    std::vector<float> rgb = toFloats(in, inInfo);
+    std::vector<float> rgb;
+    bool fits = photograin::fitsInMemory([&] { rgb = toFloats(in, inInfo); });
     AndroidBitmap_unlockPixels(env, input);
 
     std::string error;
+    bool ok = false;
     // No bitmap stays locked while the model runs: the callback goes back into Kotlin.
-    bool ok = reinterpret_cast<Denoiser*>(handle)->run(
-            rgb.data(), static_cast<int>(inInfo.width), static_cast<int>(inInfo.height), rgb.data(),
-            [&](int done, int total) {
-                if (env->ExceptionCheck()) return false;
-                return env->CallBooleanMethod(progress, step, done, total) == JNI_TRUE && !env->ExceptionCheck();
-            },
-            &error);
+    fits = fits && photograin::fitsInMemory([&] {
+        ok = reinterpret_cast<Denoiser*>(handle)->run(
+                rgb.data(), static_cast<int>(inInfo.width), static_cast<int>(inInfo.height), rgb.data(),
+                [&](int done, int total) {
+                    if (env->ExceptionCheck()) return false;
+                    return env->CallBooleanMethod(progress, step, done, total) == JNI_TRUE && !env->ExceptionCheck();
+                },
+                &error);
+    });
     if (env->ExceptionCheck()) return JNI_FALSE;
+    if (!fits) {
+        photograin::throwOutOfMemory(env);
+        return JNI_FALSE;
+    }
     if (!ok) {
         if (!error.empty()) throwIo(env, error);
         return JNI_FALSE;
@@ -563,12 +639,21 @@ Java_io_github_steve_1linux_photograin_data_AiDenoiser_nativeBlend(
     AndroidBitmapInfo aInfo, bInfo, oInfo;
     uint8_t* a = lockAny(env, original, &aInfo);
     if (a == nullptr) return;
-    std::vector<float> from = toFloats(a, aInfo);
+    std::vector<float> from, to;
+    bool fits = photograin::fitsInMemory([&] { from = toFloats(a, aInfo); });
     AndroidBitmap_unlockPixels(env, original);
+    if (!fits) {
+        photograin::throwOutOfMemory(env);
+        return;
+    }
     uint8_t* b = lockAny(env, denoised, &bInfo);
     if (b == nullptr) return;
-    std::vector<float> to = toFloats(b, bInfo);
+    fits = photograin::fitsInMemory([&] { to = toFloats(b, bInfo); });
     AndroidBitmap_unlockPixels(env, denoised);
+    if (!fits) {
+        photograin::throwOutOfMemory(env);
+        return;
+    }
     if (!sameShape(aInfo, bInfo)) {
         throwIo(env, "The bitmaps to blend do not match");
         return;

@@ -12,6 +12,10 @@ import kotlinx.serialization.json.Json
 class Preferences(private val context: Context) {
     private val prefs = context.getSharedPreferences("photograin", Context.MODE_PRIVATE)
 
+    init {
+        SamePhoto.load(context)
+    }
+
     fun recents(): List<Uri> =
         prefs.getString(KEY_RECENTS, null)?.split('\n')?.filter { it.isNotBlank() }?.map(Uri::parse).orEmpty()
 
@@ -21,8 +25,8 @@ class Preferences(private val context: Context) {
             context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         // Kept in the catalog too, so sync still knows the photo once it leaves the recents.
-        CatalogStore.get(context).remember(uri)
-        val list = (listOf(uri) + recents().filter { it != uri }).take(MAX_RECENTS)
+        SamePhoto.remember(context, uri)
+        val list = (listOf(uri) + recents().filter { keyOf(it) != keyOf(uri) }).take(MAX_RECENTS)
         prefs.edit().putString(KEY_RECENTS, list.joinToString("\n")).apply()
     }
 
@@ -41,7 +45,21 @@ class Preferences(private val context: Context) {
         }.apply()
     }
 
-    private fun ratingKey(uri: Uri): String = "rating_" + RecipeStore.keyOf(uri.toString())
+    private fun keyOf(uri: Uri): String = RecipeStore.keyOf(uri.toString())
+
+    private fun ratingKey(uri: Uri): String = "rating_" + keyOf(uri)
+
+    /** The photo filed under the key [from] is the one under [to]: its rating, flag and label go there, unless it has its own. */
+    internal fun joinMarks(from: String, to: String) {
+        val all = prefs.all
+        prefs.edit().apply {
+            for (mark in listOf("rating_", "flag_", "label_")) {
+                val value = all[mark + from] ?: continue
+                if (mark + to !in all) if (value is Int) putInt(mark + to, value) else putString(mark + to, value as String)
+                remove(mark + from)
+            }
+        }.apply()
+    }
 
     /** Picked or rejected, like the rating shared by all versions of the photo. */
     fun flag(uri: Uri): PhotoLibraryQuery.Flag =
@@ -68,6 +86,14 @@ class Preferences(private val context: Context) {
     }
 
     private fun labelKey(uri: Uri): String = "label_" + RecipeStore.keyOf(uri.toString())
+
+    /** Whether the permission to notify was asked for. */
+    var notificationsAsked: Boolean
+        get() = prefs.getBoolean(KEY_NOTIFICATIONS, false)
+        set(value) = prefs.edit().putBoolean(KEY_NOTIFICATIONS, value).apply()
+
+    /** The copied adjustments as they are stored. */
+    val copiedText: String? get() = prefs.getString(KEY_COPIED, null)
 
     var copiedAdjustments: CopiedAdjustments?
         get() = prefs.getString(KEY_COPIED, null)?.let {
@@ -104,6 +130,7 @@ class Preferences(private val context: Context) {
         const val KEY_SCOPE_X = "scope_x"
         const val KEY_SCOPE_Y = "scope_y"
         const val KEY_SCOPE_SIZE = "scope_size"
+        const val KEY_NOTIFICATIONS = "notifications_asked"
         const val KEY_RECENTS = "recents"
         const val KEY_COPIED = "copied_adjustments"
         const val KEY_PRESET_TIP = "preset_tip_dismissed"

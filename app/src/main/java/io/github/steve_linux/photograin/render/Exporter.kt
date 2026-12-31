@@ -122,6 +122,16 @@ object Exporter {
         return if (maxLongEdge == null || full.longEdge <= maxLongEdge) 1.0 else maxLongEdge.toDouble() / full.longEdge
     }
 
+    /** Takes the photo as it is rendered: the first [rows] rows of [band] are those from [top] on. The bitmap is reused. */
+    fun interface Band {
+        fun write(band: Bitmap, top: Int, rows: Int)
+    }
+
+    /** Whether [edit] can be rendered in bands: nothing is drawn over or around the whole photo at the end. */
+    fun canBand(edit: EditState): Boolean = edit.frame.style == FrameStyle.NONE && edit.shapes.isEmpty() && edit.texts.isEmpty()
+
+    private fun largestTile(source: RegionSource) = if (source is AiUpscaleSource || source is AiDenoiseSource) AI_TILE else TILE
+
     /**
      * Renders [edit] of [source]. [subjects] is what its subject masks cover (see
      * SubjectSegmenter.forEdit). With [opaque], for formats without transparency, what a
@@ -130,6 +140,7 @@ object Exporter {
      * cutout whose background is a photo (see Backdrops.forEdit). With [gainMap], an edit in HDR
      * also gets its gain map attached (see [UltraHdr]), where this Android supports it, so a JPEG
      * of it is saved as Ultra HDR; without it, or elsewhere, the export is the SDR picture.
+     * With [onBand] the bitmap returned is only the last band, to recycle.
      */
     fun render(
         source: RegionSource,
@@ -148,8 +159,11 @@ object Exporter {
         /** The table of an imported profile (see LookLibrary.profileLut); built-in ones need none. */
         profileLut: CubeLut? = null,
         gainMap: Boolean = false,
+        /** See [Band]: given, the photo is handed over in bands and never held whole in memory. */
+        onBand: Band? = null,
         onProgress: (Float) -> Unit,
     ): Bitmap {
+        require(onBand == null || canBand(edit) && opaque && !gainMap)
         val mapper = GeometryMapper(source.width, source.height, base, edit.geometry, LocalAdjustment.subjectPlacement(edit.masks))
         val lens = edit.lensCorrection(lensCorrection)?.mapping(source.width, source.height)
         val full = mapper.outputSize
@@ -172,7 +186,9 @@ object Exporter {
             val config = if (halfFloat) Bitmap.Config.RGBA_F16 else Bitmap.Config.ARGB_8888
             val bytesPerPixel = if (halfFloat) 8 else 4
             val resultHasAlpha = !opaque && edit.frame.style == FrameStyle.NONE
-            val result = Bitmap.createBitmap(layout.size.width, layout.size.height, config, resultHasAlpha, colorSpace)
+            // In bands, one row of tiles: they can only get smaller than this (see below).
+            val resultHeight = if (onBand == null) layout.size.height else min(largestTile(source), layout.size.height)
+            val result = Bitmap.createBitmap(layout.size.width, resultHeight, config, resultHasAlpha, colorSpace)
             val canvas = Canvas(result)
             // The gain map, at a quarter of the pixels; where there is no photo (the frame) it adds nothing.
             val gainScale = Hdr.GAIN_MAP_SCALE
@@ -188,18 +204,21 @@ object Exporter {
             val gainCanvas = gain?.let(::Canvas)
             val gainPaint = Paint(Paint.FILTER_BITMAP_FLAG)
             // Colors given in sRGB are converted to the bitmap's space by the canvas.
-            if (edit.frame.style != FrameStyle.NONE) {
-                canvas.drawColor(edit.frame.color)
-            } else if (opaque) {
-                canvas.drawColor(Color.WHITE)
+            fun paintBackground() {
+                if (edit.frame.style != FrameStyle.NONE) {
+                    canvas.drawColor(edit.frame.color)
+                } else if (opaque) {
+                    canvas.drawColor(Color.WHITE)
+                }
             }
+            paintBackground()
             try {
                 val margin = ShaderParams.tileMarginPx(out.longEdge, edit.masks, edit.adjustments)
                 val maxTex = pipeline.maxTextureSize
                 // Decoding at a lower sample size is enough when the export itself is downscaled.
                 var sample = 1
                 while (sample * 2 <= 1.0 / scale) sample *= 2
-                var tile = if (source is AiUpscaleSource || source is AiDenoiseSource) AI_TILE else TILE
+                var tile = largestTile(source)
                 val stretch = mapper.perspectiveStretch()
                 fun fitsTexture(tileSize: Int): Boolean {
                     if (lens == null) return regionSpan(tileSize, margin, scale, sample) * stretch <= maxTex
@@ -233,6 +252,7 @@ object Exporter {
                 val patches = HashMap<RetouchSpot, Retoucher.Patch>()
 
                 for (row in 0 until rows) for (col in 0 until cols) {
+                    if (onBand != null && col == 0 && row > 0) paintBackground()
                     val tx = col * tile
                     val ty = row * tile
                     val tw = min(tile, out.width - tx)
@@ -321,7 +341,8 @@ object Exporter {
                     // A raw copy: setPixels() would treat the values as sRGB and convert them.
                     pixels.position(0)
                     tileBitmap.copyPixelsFromBuffer(pixels)
-                    canvas.drawBitmap(tileBitmap, (tx + layout.imageLeft).toFloat(), (ty + layout.imageTop).toFloat(), null)
+                    canvas.drawBitmap(tileBitmap, (tx + layout.imageLeft).toFloat(), if (onBand == null) (ty + layout.imageTop).toFloat() else 0f, null)
+                    if (col == cols - 1) onBand?.write(result, ty, th)
                     if (gainCanvas != null) {
                         // The same tile once more, as gain: drawn smaller, it is averaged down to the map's size.
                         gainTarget.bind(tw, th)

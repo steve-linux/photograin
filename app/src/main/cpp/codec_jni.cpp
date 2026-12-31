@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "image_codec.h"
+#include "jni_memory.h"
 
 using namespace photograin;
 
@@ -48,12 +49,13 @@ extern "C" {
 JNIEXPORT jbyteArray JNICALL
 Java_io_github_steve_1linux_photograin_data_ImageCodecs_nativeEncode(
         JNIEnv* env, jobject, jint format, jobject bitmap, jint quality, jint profile, jbyteArray exif,
-        jbyteArray icc) {
+        jbyteArray icc, jbyteArray xmp) {
     EncodeOptions options;
     options.quality = quality;
     options.profile = static_cast<Profile>(profile);
     options.exif = bytes(env, exif);
     options.icc = bytes(env, icc);
+    options.xmp = bytes(env, xmp);
 
     AndroidBitmapInfo info;
     uint8_t* pixels = lock(env, bitmap, &info);
@@ -61,8 +63,15 @@ Java_io_github_steve_1linux_photograin_data_ImageCodecs_nativeEncode(
     Pixels in{pixels, static_cast<int>(info.width), static_cast<int>(info.height), info.stride};
     std::vector<uint8_t> out;
     std::string error;
-    bool ok = format == 0 ? encodeJxl(in, options, &out, &error) : encodeAvif(in, options, &out, &error);
+    bool ok = false;
+    const bool fits = fitsInMemory([&] {
+        ok = format == 0 ? encodeJxl(in, options, &out, &error) : encodeAvif(in, options, &out, &error);
+    });
     AndroidBitmap_unlockPixels(env, bitmap);
+    if (!fits) {
+        photograin::throwOutOfMemory(env);
+        return nullptr;
+    }
     if (!ok) {
         throwIo(env, error);
         return nullptr;
@@ -77,10 +86,18 @@ Java_io_github_steve_1linux_photograin_data_ImageCodecs_nativeEncode(
 /** Returns {width, height, profile}. */
 JNIEXPORT jintArray JNICALL
 Java_io_github_steve_1linux_photograin_data_ImageCodecs_nativeProbeJxl(JNIEnv* env, jobject, jbyteArray file) {
-    std::vector<uint8_t> data = bytes(env, file);
     JxlInfo info;
     std::string error;
-    if (!probeJxl(data.data(), data.size(), &info, &error)) {
+    bool ok = false;
+    const bool fits = fitsInMemory([&] {
+        std::vector<uint8_t> data = bytes(env, file);
+        ok = probeJxl(data.data(), data.size(), &info, &error);
+    });
+    if (!fits) {
+        photograin::throwOutOfMemory(env);
+        return nullptr;
+    }
+    if (!ok) {
         throwIo(env, error);
         return nullptr;
     }
@@ -93,15 +110,22 @@ Java_io_github_steve_1linux_photograin_data_ImageCodecs_nativeProbeJxl(JNIEnv* e
 JNIEXPORT void JNICALL
 Java_io_github_steve_1linux_photograin_data_ImageCodecs_nativeDecodeJxl(
         JNIEnv* env, jobject, jbyteArray file, jint profile, jobject bitmap) {
-    std::vector<uint8_t> data = bytes(env, file);
     AndroidBitmapInfo info;
     uint8_t* pixels = lock(env, bitmap, &info);
     if (pixels == nullptr) return;
     std::string error;
-    bool ok = decodeJxl(data.data(), data.size(), static_cast<Profile>(profile), pixels, info.stride,
-                        static_cast<size_t>(info.stride) * info.height, &error);
+    bool ok = false;
+    const bool fits = fitsInMemory([&] {
+        std::vector<uint8_t> data = bytes(env, file);
+        ok = decodeJxl(data.data(), data.size(), static_cast<Profile>(profile), pixels, info.stride,
+                       static_cast<size_t>(info.stride) * info.height, &error);
+    });
     AndroidBitmap_unlockPixels(env, bitmap);
-    if (!ok) throwIo(env, error);
+    if (!fits) {
+        throwOutOfMemory(env);
+    } else if (!ok) {
+        throwIo(env, error);
+    }
 }
 
 }  // extern "C"

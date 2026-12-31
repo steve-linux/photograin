@@ -171,6 +171,12 @@ add_library(ai_core STATIC upscaler.cpp segmenter.cpp inpainter.cpp selector.cpp
             gemm_conv.cpp scene.cpp)
 target_link_libraries(ai_core PUBLIC ncnn)
 target_compile_options(ai_core PRIVATE -Wall -O2)
+# ncnn turns exceptions off in whatever links it; ours catch running out of memory (jni_memory.h).
+# Options of the files come after those of the targets.
+set_source_files_properties(
+    upscaler.cpp segmenter.cpp inpainter.cpp selector.cpp denoiser.cpp gemm_conv.cpp scene.cpp
+    ai_jni.cpp scene_jni.cpp
+    PROPERTIES COMPILE_OPTIONS "-fexceptions")
 
 if(ANDROID)
     # One library for every model, so ncnn is linked in once.

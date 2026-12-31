@@ -19,7 +19,8 @@ object ImageCodecs {
 
     /**
      * Encodes an opaque ARGB_8888 [bitmap] whose pixels are already in [profile].
-     * [exif] is TIFF-form EXIF; [icc] describes [profile] where AVIF has no code for it.
+     * [exif] is TIFF-form EXIF; [icc] describes [profile] where AVIF has no code for it;
+     * [xmp] is an XMP packet in UTF-8.
      */
     fun encode(
         format: ExportFormat,
@@ -28,6 +29,7 @@ object ImageCodecs {
         profile: ColorProfile,
         exif: ByteArray?,
         icc: ByteArray?,
+        xmp: ByteArray? = null,
     ): ByteArray {
         val code = when (format) {
             ExportFormat.JXL -> 0
@@ -35,7 +37,7 @@ object ImageCodecs {
             else -> throw IllegalArgumentException("$format is encoded by Android")
         }
         check()
-        return nativeEncode(code, bitmap, quality, profile.ordinal, exif, icc)
+        return nativeEncode(code, bitmap, quality, profile.ordinal, exif, icc, xmp)
             ?: throw IOException("Encoding failed")
     }
 
@@ -58,7 +60,7 @@ object ImageCodecs {
         context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: throw IOException("Cannot open $uri")
 
     @JvmStatic private external fun nativeEncode(
-        format: Int, bitmap: Bitmap, quality: Int, profile: Int, exif: ByteArray?, icc: ByteArray?,
+        format: Int, bitmap: Bitmap, quality: Int, profile: Int, exif: ByteArray?, icc: ByteArray?, xmp: ByteArray?,
     ): ByteArray?
     @JvmStatic private external fun nativeProbeJxl(file: ByteArray): IntArray?
     @JvmStatic private external fun nativeDecodeJxl(file: ByteArray, profile: Int, bitmap: Bitmap)

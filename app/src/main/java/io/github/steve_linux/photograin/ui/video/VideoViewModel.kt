@@ -19,6 +19,8 @@ import io.github.steve_linux.photograin.model.Preset
 import io.github.steve_linux.photograin.model.ToolGroup
 import io.github.steve_linux.photograin.model.VideoEdit
 import io.github.steve_linux.photograin.model.VideoTrim
+import io.github.steve_linux.photograin.work.Work
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -58,11 +60,20 @@ class VideoViewModel(app: Application) : AndroidViewModel(app) {
     private val recipes = VideoRecipeStore(app)
     private val exporter = VideoExporter(app)
     private var saveJob: Job? = null
+    private var loadJob: Job? = null
+
+    /** Where the export under way will go: it is removed if the export is cancelled. */
+    private var target: Uri? = null
+
+    /** The finished file is being copied to its place: the next export has to wait for it. */
+    private var publishing = false
 
     fun open(uri: Uri) {
         if (_state.value.uri == uri) return
+        // Another video opened from outside: this one's edit is saved and its export stopped.
+        close()
         _state.value = VideoUiState(uri = uri, loading = true)
-        viewModelScope.launch {
+        loadJob = viewModelScope.launch {
             try {
                 val (duration, saved, luts, presets) = withContext(Dispatchers.IO) {
                     val duration = MediaMetadataRetriever().run {
@@ -83,6 +94,8 @@ class VideoViewModel(app: Application) : AndroidViewModel(app) {
                     )
                 }
                 loadLut(saved.adjustments.look)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.w(TAG, "Cannot open video $uri", e)
                 _state.value = VideoUiState(message = VideoMessage.OPEN_FAILED)
@@ -91,8 +104,11 @@ class VideoViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun close() {
-        if (exporter.running) exporter.cancel()
-        saveNow()
+        loadJob?.cancel()
+        saveJob?.cancel()
+        dropExport()
+        // While loading there is no edit yet: saving would replace the stored one with none.
+        if (!_state.value.loading) saveNow()
         _state.value = VideoUiState()
     }
 
@@ -209,9 +225,11 @@ class VideoViewModel(app: Application) : AndroidViewModel(app) {
     fun export(target: Uri? = null): Boolean {
         val s = _state.value
         val uri = s.uri ?: return true
-        if (exporter.running) return true
+        if (exporter.running || this.target != null || publishing) return true
         val app = getApplication<Application>()
         val destination = target ?: VideoExporter.createInMovies(app, VideoExporter.fileName()) ?: return false
+        this.target = destination
+        exportWork = Work.begin(app, Work.Kind.VIDEO)
         saveNow()
         _state.update { it.copy(exportProgress = 0f, exported = null) }
         val work = VideoExporter.workFile(app)
@@ -221,18 +239,32 @@ class VideoViewModel(app: Application) : AndroidViewModel(app) {
             durationMs = s.durationMs,
             lut = s.lut,
             output = work,
-            onProgress = { p -> _state.update { it.copy(exportProgress = p.coerceIn(0f, 1f)) } },
+            onProgress = { p ->
+                exportWork?.progress(p.coerceIn(0f, 1f))
+                _state.update { it.copy(exportProgress = p.coerceIn(0f, 1f)) }
+            },
             onDone = { error ->
                 if (error != null) {
                     Log.w(TAG, "Video export failed", error)
+                    this.target = null
+                    endWork()
                     VideoExporter.discard(app, destination)
                     _state.update { it.copy(exportProgress = null, message = VideoMessage.EXPORT_FAILED) }
                 } else {
+                    publishing = true
                     viewModelScope.launch {
                         val ok = withContext(Dispatchers.IO) {
                             runCatching { VideoExporter.publish(app, work, destination) }
                                 .onFailure { Log.w(TAG, "Cannot save the video", it) }.isSuccess
                         }
+                        publishing = false
+                        endWork()
+                        if (this@VideoViewModel.target != destination) {
+                            // Cancelled, or the video closed, while it was copied to its place.
+                            withContext(Dispatchers.IO) { VideoExporter.discard(app, destination, written = ok) }
+                            return@launch
+                        }
+                        this@VideoViewModel.target = null
                         _state.update {
                             it.copy(
                                 exportProgress = null,
@@ -248,8 +280,28 @@ class VideoViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun cancelExport() {
-        exporter.cancel()
+        dropExport()
         _state.update { it.copy(exportProgress = null) }
+    }
+
+    private var exportWork: Work.Task? = null
+
+    private fun endWork() {
+        exportWork?.close()
+        exportWork = null
+    }
+
+    /** Stops the export under way, if any, and removes what it had started. */
+    private fun dropExport() {
+        val destination = target ?: return
+        target = null
+        // Not running with a target set: it is being copied to its place, and is removed after that.
+        if (!exporter.running) return
+        exporter.cancel()
+        endWork()
+        val app = getApplication<Application>()
+        VideoExporter.workFile(app).delete()
+        VideoExporter.discard(app, destination)
     }
 
     // --- Saving ------------------------------------------------------------------------------
@@ -277,7 +329,8 @@ class VideoViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
-        if (exporter.running) exporter.cancel()
+        dropExport()
+        endWork()
     }
 
     private data class Loaded(val duration: Long, val edit: VideoEdit, val luts: List<LutEntry>, val presets: List<Preset>)

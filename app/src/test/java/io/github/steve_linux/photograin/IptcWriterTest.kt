@@ -229,4 +229,28 @@ class IptcWriterTest {
 
     private fun indexOf(b: ByteArray, part: ByteArray): Int =
         (0..b.size - part.size).first { i -> part.indices.all { b[i + it] == part[it] } }
+
+    @Test
+    fun aPlainWebpBecomesAnExtendedOne() {
+        fun le32(v: Int) = byteArrayOf(v.toByte(), (v ushr 8).toByte(), (v ushr 16).toByte(), (v ushr 24).toByte())
+        // A lossy file: frame tag, start code, 640 x 480; and a lossless one of 7 x 5 with alpha.
+        val lossy = byteArrayOf(0x30, 1, 0, 0x9D.toByte(), 1, 0x2A, 0x80.toByte(), 2, 0xE0.toByte(), 1, 9, 9)
+        val lossless = byteArrayOf(0x2F) + le32(6 or (4 shl 14) or (1 shl 28)) + byteArrayOf(1, 2, 3, 4, 5, 6, 7)
+        for ((type, data, flags, w, h) in listOf(Webp("VP8 ", lossy, 0x04, 640, 480), Webp("VP8L", lossless, 0x14, 7, 5))) {
+            val plain = "RIFF".toByteArray() + le32(4 + 8 + data.size) + "WEBP".toByteArray() + type.toByteArray() + le32(data.size) + data
+            val out = IptcWriter.intoWebp(plain, info)
+            assertEquals(out.size - 8, le32At(out, 4))
+            assertEquals("VP8X", String(out, 12, 4, Charsets.ISO_8859_1))
+            assertEquals(10, le32At(out, 16))
+            assertEquals(flags, out[20].toInt())
+            assertEquals(w - 1, le32At(out, 24) and 0xFFFFFF)
+            assertEquals(h - 1, le32At(out, 26) ushr 8)
+            // The image follows unchanged, then the packet.
+            assertEquals(type, String(out, 30, 4, Charsets.ISO_8859_1))
+            assertTrue(data.contentEquals(out.copyOfRange(38, 38 + data.size)))
+            assertEquals("XMP ", String(out, 38 + data.size, 4, Charsets.ISO_8859_1))
+        }
+    }
+
+    private data class Webp(val type: String, val data: ByteArray, val flags: Int, val width: Int, val height: Int)
 }

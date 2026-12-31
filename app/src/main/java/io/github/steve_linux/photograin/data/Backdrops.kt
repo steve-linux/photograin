@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ColorSpace
 import android.net.Uri
+import android.util.Log
 import io.github.steve_linux.photograin.model.Background
 import io.github.steve_linux.photograin.model.EditState
 import io.github.steve_linux.photograin.model.LocalAdjustment
@@ -69,6 +70,31 @@ object Backdrops {
         val cutout = edit.masks.getOrNull(LocalAdjustment.cutoutIndex(edit.masks)) ?: return null
         return cutout.backgroundImage?.takeIf { cutout.background == Background.IMAGE }
     }
+
+    /**
+     * Deletes the copies that no edit, preset or copied adjustment names any more. Call it when
+     * the app starts: later the editor's history may name one that no file does. Those copied in
+     * the last day are left, whatever names them.
+     */
+    fun clean(context: Context, now: Long = System.currentTimeMillis()) {
+        runCatching {
+            val old = dir(context).listFiles().orEmpty().filter { now - it.lastModified() > DAY_MS }
+            if (old.isEmpty()) return
+            val used = HashSet<String>()
+            // Read as text: also the edits this release cannot read keep their pictures.
+            synchronized(RecipeStore.lock) {
+                val files = File(context.filesDir, "recipes").listFiles().orEmpty().toList() + File(context.filesDir, "presets.json")
+                for (f in files) if (f.isFile) f.useLines { lines -> lines.forEach { used += idsIn(it) } }
+            }
+            Preferences(context).copiedText?.let { used += idsIn(it) }
+            for (f in old) if (f.name.substringBefore('.') !in used) f.delete()
+        }.onFailure { Log.w("Backdrops", "Cannot clean up", it) }
+    }
+
+    /** Everything in [text] that looks like the id of a backdrop. */
+    internal fun idsIn(text: String): Set<String> = ID.findAll(text).mapTo(HashSet()) { it.value }
+
+    private const val DAY_MS = 24 * 60 * 60 * 1000L
 
     private val ID = Regex("[0-9a-f-]{36}")
 }

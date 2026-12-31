@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "jni_memory.h"
 #include "scene.h"
 
 using photograin::SceneModel;
@@ -80,12 +81,13 @@ jlong load(JNIEnv* env, jstring param, jstring model, jint size, jfloatArray mea
     const char* paramPath = env->GetStringUTFChars(param, nullptr);
     const char* modelPath = env->GetStringUTFChars(model, nullptr);
     std::string error;
-    bool ok = scene->loadFiles(paramPath, modelPath, &error);
+    bool ok = false;
+    const bool fits = photograin::fitsInMemory([&] { ok = scene->loadFiles(paramPath, modelPath, &error); });
     env->ReleaseStringUTFChars(param, paramPath);
     env->ReleaseStringUTFChars(model, modelPath);
     if (!ok) {
         delete scene;
-        throwIo(env, error);
+        if (fits) throwIo(env, error); else photograin::throwOutOfMemory(env);
         return 0;
     }
     return reinterpret_cast<jlong>(scene);
@@ -106,9 +108,16 @@ jobjectArray run(JNIEnv* env, jlong handle, jobject input) {
     auto* scene = reinterpret_cast<SceneModel*>(handle);
     std::vector<std::vector<float>> outputs;
     std::string error;
-    bool ok = scene->run(static_cast<const uint8_t*>(pixels), static_cast<int>(info.width), static_cast<int>(info.height),
-                         static_cast<int>(info.stride), &outputs, &error);
+    bool ok = false;
+    const bool fits = photograin::fitsInMemory([&] {
+        ok = scene->run(static_cast<const uint8_t*>(pixels), static_cast<int>(info.width), static_cast<int>(info.height),
+                        static_cast<int>(info.stride), &outputs, &error);
+    });
     AndroidBitmap_unlockPixels(env, input);
+    if (!fits) {
+        photograin::throwOutOfMemory(env);
+        return nullptr;
+    }
     if (!ok) {
         throwIo(env, error);
         return nullptr;

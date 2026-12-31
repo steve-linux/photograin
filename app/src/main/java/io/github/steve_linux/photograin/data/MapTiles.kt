@@ -23,6 +23,7 @@ import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Locale
 
 /** Where the map's tiles come from. */
 enum class MapLayer {
@@ -163,7 +164,7 @@ object OsmTiles {
         trimOnce(context)
         connections.withPermit {
             try {
-                val conn = URL(URL_TEMPLATE.format(key.z, key.x, key.y)).openConnection() as HttpURLConnection
+                val conn = URL(URL_TEMPLATE.format(Locale.ROOT, key.z, key.x, key.y)).openConnection() as HttpURLConnection
                 conn.connectTimeout = 10_000
                 conn.readTimeout = 15_000
                 conn.useCaches = false
