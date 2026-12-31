@@ -126,7 +126,26 @@ class Preferences(private val context: Context) {
         get() = prefs.getBoolean(KEY_PRESET_TIP, false)
         set(value) = prefs.edit().putBoolean(KEY_PRESET_TIP, value).apply()
 
+    /** The vectorscope floating over the photo in the editor: shown or not, where it is and how big. */
+    var scopeFloating: Boolean
+        get() = prefs.getBoolean(KEY_SCOPE_ON, false)
+        set(value) = prefs.edit().putBoolean(KEY_SCOPE_ON, value).apply()
+
+    /** Its place, each axis 0..1 across the room the photo area leaves it. */
+    var scopePlace: Pair<Float, Float>
+        get() = prefs.getFloat(KEY_SCOPE_X, 1f) to prefs.getFloat(KEY_SCOPE_Y, 0f)
+        set(value) = prefs.edit().putFloat(KEY_SCOPE_X, value.first).putFloat(KEY_SCOPE_Y, value.second).apply()
+
+    /** Its side, in dp. */
+    var scopeSize: Float
+        get() = prefs.getFloat(KEY_SCOPE_SIZE, 0f)
+        set(value) = prefs.edit().putFloat(KEY_SCOPE_SIZE, value).apply()
+
     private companion object {
+        const val KEY_SCOPE_ON = "scope_floating"
+        const val KEY_SCOPE_X = "scope_x"
+        const val KEY_SCOPE_Y = "scope_y"
+        const val KEY_SCOPE_SIZE = "scope_size"
         const val KEY_NOTIFICATIONS = "notifications_asked"
         const val KEY_RECENTS = "recents"
         const val KEY_COPIED = "copied_adjustments"

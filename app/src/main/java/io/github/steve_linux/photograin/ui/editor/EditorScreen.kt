@@ -15,7 +15,6 @@ import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.foundation.layout.Box
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
@@ -90,6 +89,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.steve_linux.photograin.R
 import io.github.steve_linux.photograin.data.ExportOptions
 import io.github.steve_linux.photograin.data.ObjectRemover
+import io.github.steve_linux.photograin.data.Preferences
 import io.github.steve_linux.photograin.data.SettingsStore
 import io.github.steve_linux.photograin.model.EditedTools
 import io.github.steve_linux.photograin.model.HslControl
@@ -158,8 +158,16 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
     var hdrPreview by rememberSaveable { mutableStateOf(true) }
     // The small histogram over the photo, in every tool; a two-finger tap on the photo shows or hides it.
     var histogramOverlay by rememberSaveable { mutableStateOf(false) }
-    // The vectorscope beside the histogram, in the Light panel and over the photo.
+    // The vectorscope beside the histogram in the Light panel.
     var showVectorscope by rememberSaveable { mutableStateOf(false) }
+    // The vectorscope on its own over the photo, moved and sized at will; it stays on from one photo to the next.
+    val scopePrefs = remember(context) { Preferences(context) }
+    var floatingScope by remember { mutableStateOf(scopePrefs.scopeFloating) }
+    val setFloatingScope: (Boolean) -> Unit = { floatingScope = it; scopePrefs.scopeFloating = it }
+    // A two-finger tap on the photo hides the histogram and the vectorscope over it, and another brings them back.
+    var overlaysHidden by rememberSaveable { mutableStateOf(false) }
+    // Where the photo shows in the preview, so the vectorscope stays on it and off the bands around it.
+    var photoBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     // A second finger on the screen while a Light slider moves: the clipping shows on the photo meanwhile.
     var clippingPeek by remember { mutableStateOf(false) }
     val peekArea = remember { PeekArea() }
@@ -334,18 +342,21 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                                 leadingIcon = { Icon(Icons.Outlined.BarChart, null) },
                                 trailingIcon = { if (histogramOverlay) Icon(Icons.Outlined.Check, null) },
                                 enabled = state.image != null,
-                                onClick = { menuOpen = false; histogramOverlay = !histogramOverlay },
+                                onClick = {
+                                    menuOpen = false
+                                    histogramOverlay = !(histogramOverlay && !overlaysHidden)
+                                    overlaysHidden = false
+                                },
                             )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.vectorscope)) },
                                 leadingIcon = { Icon(Icons.Outlined.Adjust, null) },
-                                trailingIcon = { if (showVectorscope && histogramOverlay) Icon(Icons.Outlined.Check, null) },
+                                trailingIcon = { if (floatingScope) Icon(Icons.Outlined.Check, null) },
                                 enabled = state.image != null,
                                 onClick = {
                                     menuOpen = false
-                                    val show = !(showVectorscope && histogramOverlay)
-                                    showVectorscope = show
-                                    histogramOverlay = show || histogramOverlay
+                                    setFloatingScope(!(floatingScope && !overlaysHidden))
+                                    overlaysHidden = false
                                 },
                             )
                             DropdownMenuItem(
@@ -402,7 +413,11 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
         },
     ) { padding ->
         val photo: @Composable (Modifier) -> Unit = { boxModifier ->
-            Box(boxModifier.twoFingerTap { histogramOverlay = !histogramOverlay }, contentAlignment = Alignment.Center) {
+            val twoFingerTap = {
+                if (histogramOverlay || floatingScope) overlaysHidden = !overlaysHidden
+                else { histogramOverlay = true; overlaysHidden = false }
+            }
+            Box(boxModifier.twoFingerTap(twoFingerTap), contentAlignment = Alignment.Center) {
                 if (state.image == null) {
                     CircularProgressIndicator()
                 } else {
@@ -410,7 +425,10 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                     val previewState = if (showActions) state.copy(tool = ToolGroup.LOOK, picker = Picker.NONE) else state
                     val diagnostics = previewState.tool == ToolGroup.LIGHT && histogramOpen && !fullPhoto
                     // In Crop the histogram moves below the photo, off the frame's handles.
-                    val overlayOnPhoto = histogramOverlay && !diagnostics && previewState.tool != ToolGroup.CROP
+                    val histogramShown = histogramOverlay && !overlaysHidden
+                    val overlayOnPhoto = histogramShown && !diagnostics && previewState.tool != ToolGroup.CROP
+                    // Not twice: the open Light histogram already shows it beside the graph.
+                    val scopeOnPhoto = floatingScope && !overlaysHidden && !(diagnostics && showVectorscope)
                     // As in Lightroom, a tap on the photo hides the controls and another brings them
                     // back, in the tools where a tap on the photo means nothing else.
                     val tapShowsPhoto = previewState.picker == Picker.NONE && previewState.split == null && when (previewState.tool) {
@@ -421,26 +439,33 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                     PhotoView(
                         previewState, viewModel, bg,
                         hslControl = hslControl,
-                        onHistogram = receiveHistogram.takeIf { diagnostics || histogramOverlay || clippingPeek },
-                        showClipping = clippingPeek || ((diagnostics || histogramOverlay) && showClipping),
+                        onHistogram = receiveHistogram.takeIf { diagnostics || histogramShown || scopeOnPhoto || clippingPeek },
+                        showClipping = clippingPeek || ((diagnostics || histogramShown) && showClipping),
                         onTap = { fullPhoto = !fullPhoto }.takeIf { tapShowsPhoto },
                         hdrPreview = hdrPreview,
+                        onPhotoBounds = { photoBounds = it },
                     )
                     if (overlayOnPhoto) {
                         histogram.value?.let { h ->
-                            Row(
-                                Modifier.align(Alignment.TopStart).padding(12.dp),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                HistogramGraph(
-                                    h,
-                                    Modifier.size(OVERLAY_WIDTH, OVERLAY_HEIGHT),
-                                    showClipping = showClipping,
-                                    onClippingChange = setClipping,
-                                )
-                                if (showVectorscope) VectorscopeGraph(h.vectorscope, Modifier.size(OVERLAY_HEIGHT))
-                            }
+                            HistogramGraph(
+                                h,
+                                Modifier.align(Alignment.TopStart).padding(OVERLAY_MARGIN).size(OVERLAY_WIDTH, OVERLAY_HEIGHT),
+                                showClipping = showClipping,
+                                onClippingChange = setClipping,
+                            )
                         }
+                    }
+                    if (scopeOnPhoto) {
+                        val density = LocalDensity.current
+                        // The histogram's corner, with a gap: the vectorscope slides along it instead of covering it.
+                        val avoid = with(density) {
+                            androidx.compose.ui.geometry.Rect(
+                                0f, 0f,
+                                (OVERLAY_MARGIN + OVERLAY_WIDTH + 6.dp).toPx(),
+                                (OVERLAY_MARGIN + OVERLAY_HEIGHT + 6.dp).toPx(),
+                            )
+                        }.takeIf { overlayOnPhoto && histogram.value != null }
+                        FloatingVectorscope(histogram.value?.vectorscope, area = photoBounds, avoid = avoid)
                     }
                     // With the bars hidden, this is the way back.
                     if (fullPhoto) {
@@ -659,19 +684,13 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                     )
                 }
             } else if (state.tool == ToolGroup.CROP) {
-                if (histogramOverlay) {
-                    Row(
-                        Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        HistogramGraph(
-                            histogram.value,
-                            Modifier.weight(1f).height(OVERLAY_HEIGHT),
-                            showClipping = showClipping,
-                            onClippingChange = setClipping,
-                        )
-                        if (showVectorscope) VectorscopeGraph(histogram.value?.vectorscope, Modifier.size(OVERLAY_HEIGHT))
-                    }
+                if (histogramOverlay && !overlaysHidden) {
+                    HistogramGraph(
+                        histogram.value,
+                        Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().height(OVERLAY_HEIGHT),
+                        showClipping = showClipping,
+                        onClippingChange = setClipping,
+                    )
                 }
                 CropPanel(
                     geometry = state.edit.geometry,
@@ -1074,6 +1093,7 @@ private val SIDE_PANEL_WIDTH = 340.dp
 
 /** Size of the histogram over the photo. */
 private val OVERLAY_WIDTH = 132.dp
+private val OVERLAY_MARGIN = 12.dp
 private val OVERLAY_HEIGHT = 68.dp
 
 /** Where the tool panels sit, in window coordinates, and where the touch container starts. */
