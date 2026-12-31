@@ -2,7 +2,7 @@
 """Genera il sito di Photograin (italiano in website/, inglese in website/en/) da un unico modello.
 Per cambiare un testo modifica il dizionario della lingua e rilancia:  python3 genera-sito.py
 Le immagini vengono copiate da img/ in website/img/.
-Netlify lo esegue da solo a ogni push su GitHub che tocca la cartella site/ o la versione dell'app (vedi netlify.toml).
+Lo pubblica su GitHub Pages il workflow .github/workflows/sito.yml, solo quando lo avvii a mano da GitHub (Actions › Sito › Run workflow).
 Il giorno in cui Photograin è su F-Droid basta mettere FDROID = True."""
 import pathlib
 import re
@@ -10,7 +10,7 @@ import shutil
 
 BASE = pathlib.Path(__file__).resolve().parent
 OUT = BASE / "website"
-SITE = "https://photograin.netlify.app"
+SITE = "https://steve-linux.github.io/photograin"
 REPO = "https://github.com/steve-linux/photograin"
 # La versione è quella dell'app (versionName in app/build.gradle.kts), così il sito non resta indietro
 VERSION = re.search(r'versionName\s*=\s*"([^"]+)"',
