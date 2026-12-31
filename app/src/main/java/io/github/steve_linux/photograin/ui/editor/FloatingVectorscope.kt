@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.OpenInFull
@@ -107,6 +108,8 @@ internal fun BoxScope.FloatingVectorscope(scope: Vectorscope?, area: Rect? = nul
             Modifier
                 .offset { IntOffset(x.roundToInt(), y.roundToInt()) }
                 .size(side.dp)
+                // Against the screen's edge a drag on it must not also be the system's Back gesture.
+                .systemGestureExclusion()
                 .semantics {
                     customActions = listOf(
                         CustomAccessibilityAction(biggerLabel) { resize(sideDp * 1.25f); save(); true },
@@ -136,6 +139,8 @@ internal fun BoxScope.FloatingVectorscope(scope: Vectorscope?, area: Rect? = nul
                 Modifier
                     .align(Alignment.BottomEnd)
                     .size(HANDLE)
+                    // Android excludes at most 200 dp of each edge: the handle first, since it sits by the edge.
+                    .systemGestureExclusion()
                     .semantics { customActions = listOf(CustomAccessibilityAction(resizeLabel) { resize(sideDp * 1.25f); save(); true }) }
                     .pointerInput(Unit) {
                         detectDragGestures(onDragEnd = { save() }, onDragCancel = { save() }) { change, drag ->
