@@ -50,7 +50,8 @@ IT = {
     "d1_title": "Regolazioni",
     "d1_intro": "La pipeline gira tutta sulla GPU (OpenGL ES 3.0): anteprima ed esportazione usano lo stesso codice, così il file salvato è identico a quello che vedi.",
     "d1_list": [
-        ("Luce:", "esposizione, contrasto, luci, ombre, bianchi e neri, curve, istogramma e vettorscopio; con l'interruttore HDR le luci vanno oltre il bianco invece di bruciare."),
+        ("Luce:", "esposizione, contrasto, luci, ombre, bianchi e neri e curve; con l'interruttore HDR le luci vanno oltre il bianco invece di bruciare."),
+        ("Istogramma e vettorscopio:", "restano sulla foto e si aggiornano mentre modifichi. Il vettorscopio si sposta e si ridimensiona con le dita e resta acceso da una foto all'altra."),
         ("Colore:", "bilanciamento del bianco con contagocce (sui RAW come in fotocamera), vividezza, saturazione, miscelatore HSL, color grading e calibrazione."),
         ("Dettagli:", "nitidezza, texture, chiarezza, rimozione della foschia e riduzione del rumore, anche con l'IA."),
         ("Ottica:", "distorsione, aberrazione cromatica e vignettatura con i profili Lensfun di 1.580 obiettivi, e frange colorate tolte anche in automatico."),
@@ -175,7 +176,8 @@ EN = {
     "d1_title": "Adjustments",
     "d1_intro": "The whole pipeline runs on the GPU (OpenGL ES 3.0): preview and export share the same code, so the saved file matches what you see.",
     "d1_list": [
-        ("Light:", "exposure, contrast, highlights, shadows, whites and blacks, curves, histogram and vectorscope; with the HDR switch, highlights go beyond white instead of clipping."),
+        ("Light:", "exposure, contrast, highlights, shadows, whites and blacks, and curves; with the HDR switch, highlights go beyond white instead of clipping."),
+        ("Histogram and vectorscope:", "stay on the photo and update as you edit. The vectorscope moves and resizes with your fingers and stays on from one photo to the next."),
         ("Color:", "white balance with an eyedropper (on RAW files, as in the camera), vibrance, saturation, HSL mixer, color grading and calibration."),
         ("Detail:", "sharpening, texture, clarity, dehaze and noise reduction, with AI too."),
         ("Optics:", "distortion, chromatic aberration and vignetting with Lensfun profiles for 1,580 lenses, and color fringes removed, automatically too."),
