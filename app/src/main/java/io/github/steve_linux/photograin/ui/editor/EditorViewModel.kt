@@ -2046,11 +2046,11 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 } catch (e: OutOfMemoryError) {
                     Log.e(TAG, "Cannot apply the style", e)
-                    _state.update { it.copy(message = Message.STYLE_MEMORY) }
+                    _state.update { it.copy(message = Message.STYLE_MEMORY, styledPreview = null) }
                     null
                 } catch (e: IOException) {
                     Log.e(TAG, "Cannot apply the style", e)
-                    _state.update { it.copy(message = Message.STYLE_FAILED) }
+                    _state.update { it.copy(message = Message.STYLE_FAILED, styledPreview = null) }
                     null
                 } finally {
                     _state.update { it.copy(styleProgress = null) }
@@ -2064,8 +2064,14 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             _state.map { s ->
                 val a = s.edit.adjustments
                 val styled = s.styled?.takeIf { it.of === s.image?.preview && it.key == StyleKey.of(a) && a.artStyleAmount > 0f }
-                Triple(styled, s.denoisedPreview ?: s.image?.preview, a.artStyleAmount)
-            }.distinctUntilChanged().collectLatest { (styled, base, amount) ->
+                // A style is chosen but its maps are still being worked out: the preview keeps the
+                // last one meanwhile, rather than flashing the photo without a style.
+                val key = StyleKey.of(a)
+                val pending = styled == null && key != null && a.artStyleAmount > 0f && (!key.style.needsPack || s.stylesPack)
+                Pair(Triple(styled, s.denoisedPreview ?: s.image?.preview, a.artStyleAmount), pending)
+            }.distinctUntilChanged().collectLatest { (wanted, pending) ->
+                val (styled, base, amount) = wanted
+                if (pending) return@collectLatest
                 if (styled == null || base == null) {
                     _state.update { it.copy(styledPreview = null) }
                     return@collectLatest

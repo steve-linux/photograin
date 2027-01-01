@@ -61,48 +61,6 @@ fun ArtStylePanel(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 4.dp),
     ) {
-        Title(R.string.art_style_classic)
-        StyleRow {
-            FilterChip(selected = selected == null, onClick = { onSelect(null) }, label = { Text(stringResource(R.string.look_none)) })
-            for (style in ArtStyle.entries.filter { it.kind == ArtStyle.Kind.FILTER }) StyleChip(style, selected, enabled = true, onSelect)
-        }
-        Title(R.string.art_style_cartoon)
-        StyleRow {
-            for (style in ArtStyle.entries.filter { it.kind == ArtStyle.Kind.CARTOON }) StyleChip(style, selected, stylesPack, onSelect)
-        }
-        Title(R.string.art_style_painting)
-        StyleRow {
-            for (style in ArtStyle.entries.filter { it.kind == ArtStyle.Kind.PAINTING }) StyleChip(style, selected, stylesPack, onSelect)
-        }
-        Title(R.string.art_style_from_image_title)
-        StyleRow {
-            FilterChip(
-                selected = selected == ArtStyle.FROM_IMAGE,
-                enabled = stylesPack,
-                onClick = { if (hasPicture) onSelect(ArtStyle.FROM_IMAGE) else pickPicture() },
-                label = { Text(stringResource(R.string.art_style_from_image)) },
-            )
-            if (selected == ArtStyle.FROM_IMAGE || hasPicture) {
-                OutlinedButton(onClick = { pickPicture() }, enabled = stylesPack) {
-                    Text(stringResource(R.string.art_style_pick_image))
-                }
-            }
-        }
-        if (!stylesPack) {
-            Hint(R.string.art_style_pack_missing, error = true)
-        } else if (selected?.kind == ArtStyle.Kind.CARTOON && !facesPack) {
-            Hint(R.string.art_style_faces_hint)
-        } else if (selected == ArtStyle.FROM_IMAGE) {
-            Hint(if (hasPicture) R.string.art_style_from_image_hint else R.string.art_style_from_image_missing)
-        }
-        if (progress != null) {
-            Text(
-                stringResource(R.string.art_style_working, (progress * 100).roundToInt()),
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(top = 8.dp),
-            )
-            LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
-        }
         if (selected != null && (!selected.needsPack || stylesPack)) {
             ParamSlider(
                 label = stringResource(R.string.art_style_amount),
@@ -134,8 +92,50 @@ fun ArtStylePanel(
                     onReset = { onOptions(null, selected.defaultB); onChangeFinished() },
                 )
             }
-            Hint(R.string.art_style_hint)
         }
+        Title(R.string.art_style_classic)
+        StyleRow {
+            FilterChip(selected = selected == null, onClick = { onSelect(null) }, label = { Text(stringResource(R.string.look_none)) })
+            for (style in ArtStyle.entries.filter { it.kind == ArtStyle.Kind.FILTER }) StyleChip(style, selected, enabled = true, onSelect)
+        }
+        Title(R.string.art_style_cartoon)
+        StyleRow {
+            for (style in ArtStyle.entries.filter { it.kind == ArtStyle.Kind.CARTOON }) StyleChip(style, selected, stylesPack, onSelect)
+        }
+        Title(R.string.art_style_painting)
+        StyleRow {
+            for (style in ArtStyle.entries.filter { it.kind == ArtStyle.Kind.PAINTING }) StyleChip(style, selected, stylesPack, onSelect)
+        }
+        Title(R.string.art_style_from_image_title)
+        StyleRow {
+            FilterChip(
+                selected = selected == ArtStyle.FROM_IMAGE,
+                enabled = stylesPack,
+                onClick = { if (hasPicture) onSelect(ArtStyle.FROM_IMAGE) else pickPicture() },
+                label = { Text(stringResource(R.string.art_style_from_image)) },
+            )
+            if (selected == ArtStyle.FROM_IMAGE || hasPicture) {
+                OutlinedButton(onClick = { pickPicture() }, enabled = stylesPack) {
+                    Text(stringResource(if (hasPicture) R.string.art_style_change_image else R.string.art_style_pick_image))
+                }
+            }
+        }
+        if (!stylesPack) {
+            Hint(R.string.art_style_pack_missing, error = true)
+        } else if (selected?.kind == ArtStyle.Kind.CARTOON && !facesPack) {
+            Hint(R.string.art_style_faces_hint)
+        } else if (selected == ArtStyle.FROM_IMAGE) {
+            Hint(if (hasPicture) R.string.art_style_from_image_hint else R.string.art_style_from_image_missing)
+        }
+        if (progress != null) {
+            Text(
+                stringResource(R.string.art_style_working, (progress * 100).roundToInt()),
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+        }
+        if (selected != null) Hint(R.string.art_style_hint)
     }
 }
 

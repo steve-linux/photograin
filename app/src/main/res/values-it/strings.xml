@@ -1382,6 +1382,7 @@
     <string name="art_style_pick_image">Scegli immagine…</string>
     <string name="art_style_from_image_hint">I colori e le pennellate dell\'immagine scelta (un dipinto, una trama, un manifesto) vengono copiati sulla foto. La modifica conserva solo lo stile, non l\'immagine.</string>
     <string name="art_style_from_image_missing">Scegli l\'immagine di cui copiare lo stile.</string>
+    <string name="art_style_change_image">Cambia immagine…</string>
     <string name="art_style_anime">Anime</string>
     <string name="art_style_3d">3D</string>
     <string name="art_style_handdrawn">Disegno a mano</string>
