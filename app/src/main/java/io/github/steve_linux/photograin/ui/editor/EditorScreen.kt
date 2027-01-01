@@ -106,13 +106,24 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 @Composable
-fun EditorScreen(viewModel: EditorViewModel, onClose: () -> Unit, onGuide: (topic: Int) -> Unit) {
-    PhotoWorkspaceTheme { PhotoWorkspace(viewModel, onClose, onGuide) }
+fun EditorScreen(
+    viewModel: EditorViewModel,
+    onClose: () -> Unit,
+    onGuide: (topic: Int) -> Unit,
+    /** Opens the settings over the editor, as for importing a model pack. */
+    onSettings: () -> Unit = {},
+) {
+    PhotoWorkspaceTheme { PhotoWorkspace(viewModel, onClose, onGuide, onSettings) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGuide: (topic: Int) -> Unit) {
+private fun PhotoWorkspace(
+    viewModel: EditorViewModel,
+    onClose: () -> Unit,
+    onGuide: (topic: Int) -> Unit,
+    onSettings: () -> Unit,
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
@@ -567,6 +578,7 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                     onAmount = viewModel::setArtStyleAmount,
                     onOptions = { first, second -> viewModel.setArtStyleOptions(first, second) },
                     onChangeFinished = viewModel::commit,
+                    onOpenModels = onSettings,
                 )
             } else if (state.tool == ToolGroup.LOOK) {
                 WorkspaceModeTabs(listOf(R.string.profile_title, R.string.tool_look, R.string.art_style_title), lookMode) { lookMode = it }

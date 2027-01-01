@@ -1268,7 +1268,7 @@
         <item quantity="other">%1$d photos</item>
     </plurals>
     <string name="settings_model_faces">Faces (YuNet and SFace)</string>
-    <string name="settings_model_faces_desc">Finds the faces in your photos and groups them by person, for the People view. Used only once you turn People on. %1$s</string>
+    <string name="settings_model_faces_desc">Finds the faces in your photos: it groups them by person for the People view (used only once you turn People on), and lets the cartoon styles in Looks → Artistic draw faces with a model of their own, keeping their features. %1$s</string>
     <string name="settings_model_search">AI search (CLIP)</string>
     <string name="settings_model_search_desc">Finds photos in the Gallery by what they show: a dog, a little girl, the sea, a sunset… in Italian or English. Replaces the content found by the masks pack. %1$s</string>
     <string name="settings_people">People</string>
@@ -1398,6 +1398,7 @@
     <string name="art_style_from_image_missing">Choose the picture whose style to copy.</string>
     <string name="art_style_change_image">Change picture…</string>
     <string name="art_style_working_short">Applying the style…</string>
+    <string name="art_style_open_models">Open AI models</string>
     <string name="art_style_anime">Anime</string>
     <string name="art_style_3d">3D</string>
     <string name="art_style_handdrawn">Hand-drawn</string>
@@ -1413,7 +1414,7 @@
     <string name="art_style_comic_colors">Colours</string>
     <string name="art_style_working">Applying the style… %1$d%%</string>
     <string name="art_style_pack_missing">The AI styles (cartoon, painting, from a picture) need their model pack: download photograin-styles.zip with the browser and import it in Settings → AI models. The styles without AI work without it.</string>
-    <string name="art_style_faces_hint">With the faces pack installed, the cartoon styles also draw faces with a model of their own, as in a portrait.</string>
+    <string name="art_style_faces_hint">Faces keep their features better with the Faces pack: the cartoon styles then draw them with a model of their own, as in a portrait. Import it in Settings → AI models.</string>
     <string name="art_style_hint">The style is worked out on the phone, offline, and applied before the other edits: light, colour and effects still work on top of it.</string>
     <string name="msg_style_failed">Could not apply the style</string>
     <string name="msg_style_memory">Not enough free memory for the style: close other apps and try again</string>

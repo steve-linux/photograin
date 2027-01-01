@@ -17,8 +17,11 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -46,6 +49,8 @@ fun ArtStylePanel(
     onAmount: (Float) -> Unit,
     onOptions: (first: Float?, second: Float?) -> Unit,
     onChangeFinished: () -> Unit,
+    /** Opens the settings, where the model packs are imported. */
+    onOpenModels: () -> Unit = {},
 ) {
     val selected = ArtStyle.byId(adjustments.artStyle)
     val hasPicture = ArtStyle.decodeCode(adjustments.artStyleCode) != null
@@ -61,6 +66,12 @@ fun ArtStylePanel(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 4.dp),
     ) {
+        // What a pack would add, first, where it is seen: with a way to the settings that import it.
+        if (!stylesPack) {
+            PackNotice(R.string.art_style_pack_missing, error = true, onOpenModels)
+        } else if (selected?.kind == ArtStyle.Kind.CARTOON && !facesPack) {
+            PackNotice(R.string.art_style_faces_hint, error = false, onOpenModels)
+        }
         if (progress != null) {
             Text(
                 if (progress > 0f && progress < 1f) {
@@ -137,14 +148,30 @@ fun ArtStylePanel(
                 }
             }
         }
-        if (!stylesPack) {
-            Hint(R.string.art_style_pack_missing, error = true)
-        } else if (selected?.kind == ArtStyle.Kind.CARTOON && !facesPack) {
-            Hint(R.string.art_style_faces_hint)
-        } else if (selected == ArtStyle.FROM_IMAGE) {
+        if (selected == ArtStyle.FROM_IMAGE && stylesPack) {
             Hint(if (hasPicture) R.string.art_style_from_image_hint else R.string.art_style_from_image_missing)
         }
         if (selected != null) Hint(R.string.art_style_hint)
+    }
+}
+
+@Composable
+private fun PackNotice(@StringRes text: Int, error: Boolean, onOpenModels: () -> Unit) {
+    Surface(
+        color = if (error) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer,
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+    ) {
+        Column(Modifier.padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 2.dp)) {
+            Text(
+                stringResource(text),
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (error) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSecondaryContainer,
+            )
+            TextButton(onClick = onOpenModels, modifier = Modifier.align(Alignment.End)) {
+                Text(stringResource(R.string.art_style_open_models))
+            }
+        }
     }
 }
 

@@ -238,6 +238,7 @@ class MainActivity : ComponentActivity() {
                             guideFocus = topic
                             showGuide = true
                         },
+                        onSettings = { showSettings = true },
                     )
                 } else {
                     state.locked?.let { locked ->

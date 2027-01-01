@@ -1254,7 +1254,7 @@
         <item quantity="other">%1$d foto</item>
     </plurals>
     <string name="settings_model_faces">Volti (YuNet e SFace)</string>
-    <string name="settings_model_faces_desc">Trova i volti nelle foto e li raggruppa per persona, per la vista Persone. Usato solo se attivi Persone. %1$s</string>
+    <string name="settings_model_faces_desc">Trova i volti nelle foto: li raggruppa per persona nella vista Persone (usato solo se attivi Persone) e permette agli stili cartoon di Stili → Artistici di disegnare i volti con un modello tutto loro, che ne conserva i tratti. %1$s</string>
     <string name="settings_model_search">Ricerca IA (CLIP)</string>
     <string name="settings_model_search_desc">Trova le foto della Galleria per ciò che mostrano: un cane, una bambina, il mare, un tramonto… in italiano o in inglese. Sostituisce il contenuto trovato dal pacchetto maschere. %1$s</string>
     <string name="settings_people">Persone</string>
@@ -1384,6 +1384,7 @@
     <string name="art_style_from_image_missing">Scegli l\'immagine di cui copiare lo stile.</string>
     <string name="art_style_change_image">Cambia immagine…</string>
     <string name="art_style_working_short">Applicazione dello stile…</string>
+    <string name="art_style_open_models">Apri Modelli IA</string>
     <string name="art_style_anime">Anime</string>
     <string name="art_style_3d">3D</string>
     <string name="art_style_handdrawn">Disegno a mano</string>
@@ -1399,7 +1400,7 @@
     <string name="art_style_comic_colors">Colori</string>
     <string name="art_style_working">Applicazione dello stile… %1$d%%</string>
     <string name="art_style_pack_missing">Gli stili con IA (cartoon, pittura, da un\'immagine) richiedono il loro pacchetto: scarica photograin-styles.zip col browser e importalo in Impostazioni → Modelli IA. Gli stili senza IA funzionano anche senza.</string>
-    <string name="art_style_faces_hint">Con il pacchetto Volti installato, gli stili cartoon disegnano anche i volti con un modello tutto loro, come in un ritratto.</string>
+    <string name="art_style_faces_hint">I volti conservano meglio i loro tratti con il pacchetto Volti: gli stili cartoon li disegnano con un modello tutto loro, come in un ritratto. Importalo in Impostazioni → Modelli IA.</string>
     <string name="art_style_hint">Lo stile è calcolato sul telefono, senza internet, e applicato prima delle altre modifiche: luce, colore ed effetti continuano a funzionare sopra.</string>
     <string name="msg_style_failed">Impossibile applicare lo stile</string>
     <string name="msg_style_memory">Memoria libera insufficiente per lo stile: chiudi altre app e riprova</string>
