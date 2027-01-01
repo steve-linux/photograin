@@ -13,6 +13,8 @@ import android.opengl.GLES30
 import io.github.steve_linux.photograin.data.AiDenoiseSource
 import io.github.steve_linux.photograin.data.DenoiseCache
 import io.github.steve_linux.photograin.data.AiDenoiser
+import io.github.steve_linux.photograin.data.AiStyleSource
+import io.github.steve_linux.photograin.data.AiStylizer
 import io.github.steve_linux.photograin.data.AiUpscaleSource
 import io.github.steve_linux.photograin.data.ColorSpaces
 import io.github.steve_linux.photograin.data.ExportOptions
@@ -21,6 +23,7 @@ import io.github.steve_linux.photograin.data.RegionSource
 import io.github.steve_linux.photograin.data.Retoucher
 import io.github.steve_linux.photograin.math.Affine
 import io.github.steve_linux.photograin.math.Homography
+import io.github.steve_linux.photograin.model.ArtStyle
 import io.github.steve_linux.photograin.model.LensCorrection
 import io.github.steve_linux.photograin.model.lensCorrection
 import io.github.steve_linux.photograin.model.LensMapping
@@ -88,7 +91,8 @@ object Exporter {
 
     /**
      * The source to render and the options to render it with: [original] without its noise when
-     * the edit asks for the AI noise reduction (and its pack is installed), and for an AI
+     * the edit asks for the AI noise reduction (and its pack is installed), in the edit's artistic
+     * style when it has one (see [AiStyleSource]), and for an AI
      * enlargement already enlarged by Real-ESRGAN, rendered at its own size. With [uri], the
      * photo [original] was opened from, the noise reduction is kept on disk for the next export.
      */
@@ -102,10 +106,18 @@ object Exporter {
     ): Pair<RegionSource, ExportOptions> {
         // The AI noise reduction comes first: the enlargement and every edit start from its result.
         val amount = edit.adjustments.aiDenoise
-        val source = if (amount > 0f && AiDenoiser.isAvailable(context)) {
+        val denoised = if (amount > 0f && AiDenoiser.isAvailable(context)) {
             AiDenoiseSource(context, original, amount, uri?.let { DenoiseCache.folder(context, it) })
         } else {
             original
+        }
+        // Then the artistic style, which every other edit starts from.
+        val a = edit.adjustments
+        val style = ArtStyle.of(a)
+        val source = if (style != null && a.artStyleAmount > 0f && AiStylizer.isAvailable(context, style)) {
+            AiStyleSource(context, denoised, base, style, a.artStyleAmount, a.artStyleA, a.artStyleB, a.artStyleCode)
+        } else {
+            denoised
         }
         if (!options.aiUpscale || options.upscale <= 1) return source to options
         val full = GeometryMapper(source.width, source.height, base, edit.geometry).outputSize

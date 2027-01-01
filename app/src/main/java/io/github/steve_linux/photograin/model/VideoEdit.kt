@@ -75,7 +75,7 @@ object VideoAdjustments {
     val parameterIds: Set<String> = Params.all.map { it.id }.toSet() - "aiDenoise" - Hdr.SLIDERS - DEPTH_SLIDERS
 
     /** [adjustments] without what a video cannot use. */
-    fun sanitize(adjustments: Adjustments): Adjustments = adjustments.copy(aiDenoise = 0f, hdr = false, fog = 0f, relight = 0f)
+    fun sanitize(adjustments: Adjustments): Adjustments = adjustments.copy(aiDenoise = 0f, artStyle = "", hdr = false, fog = 0f, relight = 0f)
 
     fun neutral(adjustments: Adjustments): Boolean = sanitize(adjustments).copy(look = Look()) == Adjustments() &&
         !adjustments.look.isActive

@@ -24,10 +24,11 @@ object EditReplay {
     /**
      * The states of the video: [final] without any change but its crop and frame, then with each
      * step's changes added in turn, skipping the steps it has none of. The last stage is [final]
-     * itself, without the AI noise reduction, which the video leaves out (it needs a full export).
+     * itself, without the AI noise reduction and the artistic style, which the video leaves out
+     * (they need a full export).
      */
     fun stages(final: EditState): List<Stage> {
-        val target = final.copy(adjustments = final.adjustments.copy(aiDenoise = 0f))
+        val target = final.copy(adjustments = final.adjustments.copy(aiDenoise = 0f, artStyle = ""))
         var edit = EditState(geometry = target.geometry, frame = target.frame)
         val out = mutableListOf(Stage(null, edit))
         for (step in Step.entries) {

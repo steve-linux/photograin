@@ -100,6 +100,8 @@ class MainActivity : ComponentActivity() {
                 var minimumRating by rememberSaveable { mutableStateOf(0) }
                 var showTip by remember { mutableStateOf(!prefs.presetTipDismissed) }
                 var showSettings by rememberSaveable { mutableStateOf(false) }
+                // The settings opened from the editor to import a model pack start at the AI models.
+                var settingsAtModels by rememberSaveable { mutableStateOf(false) }
                 var showGuide by rememberSaveable { mutableStateOf(false) }
                 var guideFocus by rememberSaveable { mutableStateOf<Int?>(null) }
                 // A quick action picked on the home screen waits here for its photo.
@@ -163,7 +165,11 @@ class MainActivity : ComponentActivity() {
                     GuideScreen(onClose = { showGuide = false }, focus = guideFocus)
                 } else if (showSettings) {
                     SettingsScreen(
-                        onClose = { showSettings = false },
+                        onClose = {
+                            showSettings = false
+                            settingsAtModels = false
+                        },
+                        atModels = settingsAtModels,
                         onShowTips = {
                             prefs.presetTipDismissed = false
                             showTip = true
@@ -238,6 +244,10 @@ class MainActivity : ComponentActivity() {
                             guideFocus = topic
                             showGuide = true
                         },
+                        onSettings = {
+                            settingsAtModels = true
+                            showSettings = true
+                        },
                     )
                 } else {
                     state.locked?.let { locked ->
@@ -275,7 +285,10 @@ class MainActivity : ComponentActivity() {
                             prefs.presetTipDismissed = true
                             showTip = false
                         },
-                        onSettings = { showSettings = true },
+                        onSettings = {
+                            settingsAtModels = true
+                            showSettings = true
+                        },
                         onGuide = { topic ->
                             guideFocus = topic
                             showGuide = true

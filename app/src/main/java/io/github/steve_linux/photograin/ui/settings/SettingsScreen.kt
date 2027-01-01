@@ -50,6 +50,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -110,8 +112,24 @@ private val LIBRARIES = listOf(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(onClose: () -> Unit, onShowTips: () -> Unit) {
+fun SettingsScreen(
+    onClose: () -> Unit,
+    onShowTips: () -> Unit,
+    /** Opens at the AI models, as from the editor's notice about a missing pack. */
+    atModels: Boolean = false,
+) {
     val context = LocalContext.current
+    val scroll = rememberScrollState()
+    // Where the AI models start in the page, once laid out: scrolled to once when [atModels].
+    var modelsTop by remember { mutableStateOf<Int?>(null) }
+    var scrolledToModels by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(atModels, modelsTop) {
+        val top = modelsTop
+        if (atModels && top != null && !scrolledToModels) {
+            scrolledToModels = true
+            scroll.scrollTo(top)
+        }
+    }
     val store = remember { SettingsStore.get(context) }
     val settings by store.state.collectAsStateWithLifecycle()
     var showLibraries by rememberSaveable { mutableStateOf(false) }
@@ -143,7 +161,7 @@ fun SettingsScreen(onClose: () -> Unit, onShowTips: () -> Unit) {
         },
     ) { padding ->
         Column(
-            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
+            Modifier.fillMaxSize().padding(padding).verticalScroll(scroll).padding(bottom = 24.dp),
         ) {
             Section(R.string.settings_save)
             val picturesAvailable = Build.VERSION.SDK_INT >= 29
@@ -234,7 +252,7 @@ fun SettingsScreen(onClose: () -> Unit, onShowTips: () -> Unit) {
                 },
             )
 
-            ModelsSection()
+            Column(Modifier.onGloballyPositioned { modelsTop = it.positionInParent().y.toInt() }) { ModelsSection() }
 
             MaskQualitySection(
                 settings.subjectQuality,
@@ -347,6 +365,7 @@ private fun ModelsSection() {
             ModelPack.SEARCH -> R.string.settings_model_search to R.string.settings_model_search_desc
             ModelPack.SAM2_TINY -> R.string.settings_model_sam2_tiny to R.string.settings_model_sam2_tiny_desc
             ModelPack.SAM2_SMALL -> R.string.settings_model_sam2_small to R.string.settings_model_sam2_small_desc
+            ModelPack.STYLES -> R.string.settings_model_styles to R.string.settings_model_styles_desc
             else -> R.string.settings_model_isnet to R.string.settings_model_isnet_desc
         }
         InfoRow(

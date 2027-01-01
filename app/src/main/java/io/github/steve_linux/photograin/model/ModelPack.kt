@@ -121,7 +121,22 @@ data class ModelPack(
             files = listOf("clip.ncnn.param", "clip.ncnn.bin", "concepts.bin"),
         )
 
-        val all = listOf(ISNET, SAM2_TINY, SAM2_SMALL, DENOISE, MASKS, FACES, DEPTH, SEARCH)
+        /**
+         * The AI styles: the cartoons of DCT-Net (anime, 3D, hand-drawn, sketch, art) and the paintings of Fast Neural Style (see [ArtStyle]).
+         */
+        val STYLES = ModelPack(
+            id = "styles",
+            fileName = "photograin-styles.zip",
+            sha256 = "f7fea13bb9905fe78dfab414a44cdd2ab398d69c52c5c990bd748d7bebed6908",
+            bytes = 42_569_247,
+            files = listOf(
+                "dct.ncnn.param", "fns.ncnn.param", "ast.ncnn.param", ArtStyle.HEAD_MASK, ArtStyle.CODE_PARAM,
+                ArtStyle.CODE_MODEL,
+            ) +
+                ArtStyle.entries.flatMap { listOfNotNull(it.model, it.head) }.distinct(),
+        )
+
+        val all = listOf(ISNET, SAM2_TINY, SAM2_SMALL, DENOISE, MASKS, FACES, DEPTH, SEARCH, STYLES)
 
         /** The pack whose file has checksum [sha256], or null if the file is not a known pack. */
         fun bySha256(sha256: String): ModelPack? = all.firstOrNull { it.sha256.equals(sha256, ignoreCase = true) }

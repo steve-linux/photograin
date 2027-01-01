@@ -140,7 +140,9 @@ set(NCNN_LAYERS Input Convolution PReLU PixelShuffle Interp BinaryOp Split Pooli
                 HardSigmoid Mish ELU Eltwise Concat
                 GELU LayerNorm MatMul Permute Slice Softmax Squeeze
                 MultiHeadAttention  # Depth Anything V2 (depth pack)
-                SDPA)  # SCUNet's window attention, on the GPU as well
+                SDPA  # SCUNet's window attention, on the GPU as well
+                InstanceNorm  # Fast Neural Style (styles pack)
+                UnaryOp)  # the style transfer of Magenta (styles pack)
 file(STRINGS ncnn/src/CMakeLists.txt NCNN_LAYER_LINES REGEX "^ncnn_add_layer\\(")
 foreach(line ${NCNN_LAYER_LINES})
     string(REGEX REPLACE "^ncnn_add_layer\\(([A-Za-z0-9_]+).*" "\\1" layer "${line}")
@@ -168,13 +170,13 @@ add_subdirectory(ncnn EXCLUDE_FROM_ALL)
 
 # Portable core, like raw_core.
 add_library(ai_core STATIC upscaler.cpp segmenter.cpp inpainter.cpp selector.cpp denoiser.cpp
-            gemm_conv.cpp scene.cpp)
+            gemm_conv.cpp scene.cpp stylizer.cpp)
 target_link_libraries(ai_core PUBLIC ncnn)
 target_compile_options(ai_core PRIVATE -Wall -O2)
 # ncnn turns exceptions off in whatever links it; ours catch running out of memory (jni_memory.h).
 # Options of the files come after those of the targets.
 set_source_files_properties(
-    upscaler.cpp segmenter.cpp inpainter.cpp selector.cpp denoiser.cpp gemm_conv.cpp scene.cpp
+    upscaler.cpp segmenter.cpp inpainter.cpp selector.cpp denoiser.cpp gemm_conv.cpp scene.cpp stylizer.cpp
     ai_jni.cpp scene_jni.cpp
     PROPERTIES COMPILE_OPTIONS "-fexceptions")
 

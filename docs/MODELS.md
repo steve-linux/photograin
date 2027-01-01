@@ -586,6 +586,123 @@ in più gruppi (si uniscono con «Unisci») o, più di rado, due persone simili 
 (si separano con «Non è questa persona»). YuNet vede volti da circa 10 a 300 pixel nel suo quadrato:
 in una foto di gruppo molto ampia i volti lontani possono sfuggire.
 
+## Stili artistici (DCT-Net, Fast Neural Style, Magenta)
+
+`photograin-styles.zip` contiene i modelli degli stili artistici di Stili → Artistici
+([`ArtStyle`](../app/src/main/java/io/github/steve_linux/photograin/model/ArtStyle.kt)), convertiti
+per ncnn con pesi in fp16 da [`tools/styles/convert.sh`](../tools/styles/convert.sh). Lo stile
+«Fumetto» non è nel pacchetto: è un filtro scritto per Photograin (`comicFilter` in
+`app/src/main/cpp/stylizer.cpp`): levigatura bilaterale che conserva i bordi, luminosità divisa in
+bande morbide e contorni da una differenza di gaussiane, come in Winnemöller, Olsen e Gooch,
+«Real-Time Video Abstraction», SIGGRAPH 2006. Nello stesso file, senza modelli né dati esterni:
+«Pop art» (`popArtFilter`: bande di luminosità in colori saturi, retino a punti a 45° nelle ombre,
+contorni), «Pixel art» (`pixelArtFilter`: media a blocchi e pochi livelli per canale, portata sulla
+foto col pixel più vicino), «Acquerello» (`watercolorFilter`: velature spostate da un rumore
+frattale, pigmento che si accumula sui bordi, grana della carta) e «Pittura a olio»
+(`oilPaintFilter`: filtro di Kuwahara, Kuwahara et al. 1976, e rilievo illuminato da sinistra in
+alto). Questi quattro, che hanno trame proprie, sono portati sulla foto così come sono
+(`directMaps`) invece che col filtro guidato, che farebbe riaffiorare i dettagli della foto.
+
+- **DCT-Net** (Yifang Men et al., «DCT-Net: Domain-Calibrated Translation for Portrait
+  Stylization», SIGGRAPH 2022), Alibaba DAMO Academy: cinque stili cartoon, Anime, 3D, Disegno a
+  mano, Schizzo e Artistico. Ognuno è una U-Net di 1,5 milioni di parametri per la foto intera
+  (`cartoon_bg`) e, per Anime e Disegno a mano, una seconda per i volti (`cartoon_h`; negli altri
+  stili è la stessa).
+  - **Esclusi**: gli stili `sd-design` e `sd-illustration`, benché ModelScope li dia come
+    Apache-2.0: gli autori li hanno addestrati su immagini generate con Stable Diffusion, e la sua
+    licenza CreativeML OpenRAIL-M considera «derivato» anche un modello addestrato su dati sintetici
+    prodotti dal modello, con i suoi limiti d'uso, che non sono una licenza libera.
+  - **Licenza**: Apache-2.0, come il [codice](https://github.com/menyifang/DCT-Net) e i modelli su
+    ModelScope (`damo/cv_unet_person-image-cartoon*_compound-models`, licenza «Apache License 2.0»).
+    Il testo della licenza è nel pacchetto (`LICENSE-DCT-Net.txt`).
+  - **Originali**: i grafi TensorFlow congelati `cartoon_bg.pb` e `cartoon_h.pb` (per Anime
+    `cartoon_anime_bg.pb` e `cartoon_anime_h.pb`) e la maschera `alpha.jpg` dei modelli di ModelScope,
+    con gli SHA-256 in `convert.sh`.
+  - **Conversione**: [`export_dct.py`](../tools/styles/export_dct.py) legge i pesi dal grafo e
+    ricostruisce il generatore in PyTorch come lo esegue TensorFlow: padding «SAME» (una riga e una
+    colonna dopo, per le convoluzioni con passo 2) e ingrandimento bilineare 2× senza centri a metà
+    pixel, scritto come una deconvoluzione per canale con pesi fissi. Differisce dal grafo di al più
+    2·10⁻⁵. Il filtro guidato finale del grafo (raggio 1, eps 0,005) è fatto in C++ nell'app.
+  - **Nell'app** (`Stylizer` in `stylizer.cpp`): BGR in -1..1, bianco oltre la foto fino a un
+    multiplo di 16 come nella pipeline di DCT-Net; su una copia di 1280 pixel sul lato lungo, a
+    tasselli di 512 pixel con 64 di margine (il modello è tutto convolutivo e la sua portata è minore),
+    che danno lo stesso risultato della foto intera. Con il pacchetto Volti, YuNet trova i volti
+    (occhi distanti almeno 20 pixel); ognuno è allineato sui suoi cinque punti nel quadrato di
+    288 pixel della pipeline di DCT-Net (`warp_and_crop_face`, rapporto 0,75), passa dal modello dei
+    volti e torna al suo posto sfumato con la maschera del pacchetto.
+- **Fast Neural Style** (Justin Johnson et al., «Perceptual Losses for Real-Time Style Transfer
+  and Super-Resolution», ECCV 2016), l'implementazione di
+  [pytorch/examples](https://github.com/pytorch/examples/tree/main/fast_neural_style) con
+  instance norm: cinque dipinti, Caramella (candy), Mosaico, Puntinismo, Colori di pioggia
+  (rain princess) e Udnie (dal quadro di Francis Picabia, 1913).
+  - **Licenza**: BSD-3-Clause, come pytorch/examples con cui sono pubblicati i pesi; la versione
+    ONNX dell'[ONNX Model Zoo](https://huggingface.co/onnxmodelzoo) è Apache-2.0. Il testo della
+    licenza BSD è nel pacchetto (`LICENSE-fast-neural-style.txt`).
+  - **Originali**: `candy-9.onnx`, `mosaic-9.onnx`, `pointilism-9.onnx`, `rain-princess-9.onnx`,
+    `udnie-9.onnx` dell'ONNX Model Zoo su Hugging Face, con gli SHA-256 in `convert.sh`.
+  - **Conversione**: [`export_fns.py`](../tools/styles/export_fns.py) ricostruisce la TransformerNet
+    dai pesi dell'ONNX (differenza da onnxruntime al più 0,001 su 0..255).
+  - **Nell'app**: RGB 0..255 sulla copia intera di 1024 pixel sul lato lungo in una volta sola,
+    perché le instance norm vedono tutta la foto; rispecchiata fino a un multiplo di 4.
+- **Stile di un'immagine** (Magenta, Golnaz Ghiasi et al., «Exploring the structure of a
+  real-time, arbitrary neural artistic stylization network», BMVC 2017), nella versione distillata
+  per telefoni di TensorFlow Hub (`google/magenta/arbitrary-image-stylization-v1-256`, varianti
+  TFLite fp16-prediction e fp16-transfer): una rete di previsione (MobileNet) trasforma un'immagine
+  a scelta di 256 × 256 pixel in un codice di 100 numeri, e una rete di trasferimento con instance
+  norm condizionate dipinge la foto in quello stile.
+  - **Licenza**: Apache-2.0, come il [codice di Magenta](https://github.com/magenta/magenta) e i
+    modelli su TensorFlow Hub / Kaggle Models (`google/arbitrary-image-stylization-v1`, licenza
+    «Apache 2.0»). Il testo della licenza è nel pacchetto (`LICENSE-magenta.txt`). Addestrata su
+    Painter by Numbers, DTD e ImageNet; a differenza degli stili esclusi di DCT-Net, nessun dato
+    viene da un modello con licenza non libera.
+  - **Originali**: `magenta_arbitrary-image-stylization-v1-256_fp16_prediction_1.tflite` e
+    `..._fp16_transfer_1.tflite` da `storage.googleapis.com/download.tensorflow.org`, con gli SHA-256
+    in `convert.sh`.
+  - **Conversione**: [`export_ast.py`](../tools/styles/export_ast.py) passa i due TFLite a ONNX con
+    tf2onnx, libera altezza e larghezza della rete di trasferimento (il suo grafo non contiene misure)
+    e li confronta con l'interprete TFLite (codice al più 1·10⁻⁶, immagine al più 0,002 livelli su
+    255), poi pnnx in fp16. Nell'app, ncnn differisce da onnxruntime di al più 0,12 livelli. L'ordine
+    degli strati che pnnx scrive in `ast.ncnn.*` può cambiare da una conversione all'altra, con lo
+    stesso risultato.
+  - **Nell'app**: il codice si calcola una volta dal quadrato centrale dell'immagine scelta e resta
+    nella modifica (`artStyleCode`, Base64 dei 100 float), non l'immagine: la ricetta funziona da
+    sola, anche copiata su altre foto. La foto passa in una volta sola (le instance norm vedono
+    tutta l'immagine) sulla copia di 1024 pixel, rispecchiata fino a un multiplo di 4.
+- **Dalla copia alla foto**: lo stile si calcola una volta su una copia piccola, come vuole il
+  modello (la misura dei tratti dipende dalla risoluzione), e poi `styleMaps` ne ricava un filtro
+  guidato (He, Sun e Tang, 2010; raggio 2, eps 0,001 sulla copia): per ogni pixel e canale, a e b
+  con stile ≈ a · foto + b. `applyStyleMaps` li legge con interpolazione bilineare per qualsiasi
+  parte della foto a qualsiasi dimensione, così l'anteprima e l'esportazione a piena risoluzione (a
+  tasselli, anche in serie) hanno lo stesso stile con i bordi netti della foto grande. La copia
+  viene dalla foto senza la riduzione rumore IA, sia nell'anteprima sia nell'esportazione.
+- **Descrizioni**: tutti gli stili di una famiglia hanno la stessa descrizione ncnn, quindi il
+  pacchetto ne ha una per famiglia (`dct.ncnn.param`, `fns.ncnn.param`) e un `.bin` per stile;
+  Magenta ha le sue due reti (`ast_code.ncnn.param`/`ast_code.bin`, `ast.ncnn.param`/`ast.bin`).
+- **File prodotti**:
+  - `dct.ncnn.param` SHA-256 `e18843f39170d0d81a0890b12a09153d82ff3e643ff8f6212ccc828c06c62152`
+  - `fns.ncnn.param` SHA-256 `496893cabcb6b0af874efc479717375b50bd3341943581553333a60fcf8da5ad`
+  - `ast_code.ncnn.param` SHA-256 `de8eaf1f4f56a29cc61faf25708f15eae57f54b18cddd56bac7a6bd8466509ba`
+  - `photograin-styles.zip` (42,6 MB) SHA-256 `f7fea13bb9905fe78dfab414a44cdd2ab398d69c52c5c990bd748d7bebed6908`
+
+Per rigenerarlo, con tensorflow-cpu 2.15.1, torch 2.9.0, pnnx 20260526, onnx, onnxruntime e pillow
+(`pip install tensorflow-cpu==2.15.1 torch==2.9.0 pnnx==20260526 onnx onnxruntime pillow "numpy<2"`,
+con Python 3.11):
+
+```sh
+cd tools/styles
+sh convert.sh
+```
+
+e caricare `photograin-styles.zip` nella release `models-1`. La conversione è riproducibile: due
+esecuzioni danno gli stessi file.
+
+**Verifica** ([`tools/styles/verify.py`](../tools/styles/verify.py), con `style_probe` compilato da
+[`tools/styles/CMakeLists.txt`](../tools/styles/CMakeLists.txt), cioè lo stesso `stylizer.cpp`
+dell'app con il suo ncnn, sulla CPU in fp32 con pesi fp16): DCT-Net differisce dal grafo
+TensorFlow originale di al più 1,4 livelli su 255 (media 0,1), sia in un solo passaggio (720×720)
+sia a tasselli (1154×720 e 1763×1100); Fast Neural Style differisce da onnxruntime di al più 0,2
+livelli.
+
 ## Ricerca IA (CLIP, ricerca per contenuto)
 
 Pacchetto `photograin-search.zip`, importato dalle Impostazioni come gli altri. Serve alla
