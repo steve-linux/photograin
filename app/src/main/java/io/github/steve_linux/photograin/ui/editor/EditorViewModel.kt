@@ -458,7 +458,8 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         loadJob?.cancel()
         _state.update {
             EditorUiState(loading = true, hasCopiedAdjustments = it.hasCopiedAdjustments, luts = it.luts, userPresets = it.userPresets,
-                denoiseAvailable = it.denoiseAvailable, masksPack = it.masksPack, depthPack = it.depthPack)
+                denoiseAvailable = it.denoiseAvailable, masksPack = it.masksPack, depthPack = it.depthPack,
+                stylesPack = it.stylesPack, facesPack = it.facesPack)
         }
         // From here on the sync leaves this photo's edit alone.
         RecipeStore.openPhoto = uri.toString()
@@ -552,7 +553,8 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         loadJob?.cancel()
         _state.update {
             EditorUiState(hasCopiedAdjustments = it.hasCopiedAdjustments, luts = it.luts, userPresets = it.userPresets,
-                denoiseAvailable = it.denoiseAvailable, masksPack = it.masksPack, depthPack = it.depthPack)
+                denoiseAvailable = it.denoiseAvailable, masksPack = it.masksPack, depthPack = it.depthPack,
+                stylesPack = it.stylesPack, facesPack = it.facesPack)
         }
         // These kept the closed photo's preview alive until the next photo was analyzed.
         subjectFor = null
