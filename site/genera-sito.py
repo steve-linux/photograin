@@ -41,7 +41,7 @@ IT = {
     "c1_h": "Non distruttivo, con versioni", "c1_p": "Le modifiche sono una «ricetta» salvata a parte, con annulla e ripeti illimitati. Tieni più versioni della stessa foto e confrontale a schermo intero, come nella camera oscura di Darktable.",
     "c2_h": "Anteprima in tempo reale", "c2_p": "Luce, curve, colore, HSL, color grading, nitidezza, chiarezza, foschia, rumore, ottica, effetti e grana: tutto calcolato sulla GPU mentre muovi il cursore, anche in HDR.",
     "c3_h": "RAW e colori ampi", "c3_p": "DNG, CR2, CR3, NEF, ARW, RAF, ORF, RW2 e altri, sviluppati a 16 bit per canale con LibRaw e gli algoritmi di RawTherapee, con profili fotocamera DCP e correzione dell'obiettivo Lensfun.",
-    "c4_h": "Stili, LUT e preset", "c4_p": "Dieci LUT creativi di Photograin inclusi e altri 34 da scaricare, preset con intensità regolabile, preset adattivi che agiscono solo su cielo, soggetto o sfondo, e l'importazione di LUT .cube e preset di Lightroom. In arrivo con la prossima versione: gli stili artistici, per trasformare la foto in fumetto, cartoon o dipinto con l'IA sul telefono.",
+    "c4_h": "Stili, LUT e preset", "c4_p": "Dieci LUT creativi di Photograin inclusi e altri 34 da scaricare, preset con intensità regolabile, preset adattivi che agiscono solo su cielo, soggetto o sfondo, e l'importazione di LUT .cube e preset di Lightroom. E gli stili artistici: la foto diventa fumetto, cartoon o dipinto.",
     "c5_h": "Maschere locali e IA", "c5_p": "Cielo, soggetto, persone, paesaggio e profondità trovati dall'IA, più sfumature, pennello e intervalli di luce o colore: scurisci solo il cielo o fai risaltare il soggetto.",
     "c6_h": "Modifica in serie", "c6_p": "Scegli più foto, applica a tutte un preset o le regolazioni copiate, maschere IA comprese, ed esportale in una cartella in un colpo solo.",
     "c7_h": "HDR, panorama e focus stacking", "c7_p": "Unisci scatti a esposizioni diverse, cuci un panorama fino a 360° o fondi foto messe a fuoco a distanze diverse: tutto sul telefono, anche dai RAW.",
@@ -69,6 +69,15 @@ IT = {
         ("Esportazione:", "in sRGB, Display P3 o Adobe RGB con il profilo incorporato, in JPEG Ultra HDR, o come DNG dalle unioni HDR e panorama."),
     ],
     "d3_note": "<strong>Formati RAW:</strong> DNG, CR2, CR3, NEF, ARW, RAF, ORF, RW2 e gli altri supportati da LibRaw 0.22.",
+    "d6_title": "Stili artistici",
+    "d6_intro": "In Stili › Artistici la foto diventa un fumetto, un cartoon o un dipinto, prima di ogni altra regolazione e con l'intensità regolabile. Tutto gira sul telefono, senza connessione.",
+    "d6_list": [
+        ("Senza IA:", "Fumetto, Pop art, Pixel art, Acquerello e Pittura a olio, sempre disponibili, ognuno con due cursori."),
+        ("Cartoon:", "Anime, 3D, Disegno a mano, Schizzo e Artistico (DCT-Net). Con il pacchetto Volti anche i visi sono disegnati con un modello apposito."),
+        ("Dipinti:", "Caramella, Mosaico, Puntinismo, Colori di pioggia e Udnie (Fast Neural Style)."),
+        ("Stile di un'immagine:", "scegli un quadro, una trama o un manifesto e la foto ne prende lo stile (Magenta)."),
+    ],
+    "d6_note": "<strong>In arrivo con la prossima versione</strong>: l'APK 0.4.0 non li contiene ancora. Cartoon, dipinti e stile di un'immagine usano il pacchetto facoltativo <code>photograin-styles.zip</code> (43 MB), già sulla <a href=\"https://github.com/steve-linux/photograin/releases/tag/models-1\" rel=\"noopener\">pagina dei modelli</a>.",
     "d5_title": "Maschere locali",
     "d5_intro": "Con Maschere regoli solo una parte della foto, con tutti i cursori di luce, colore, dettaglio ed effetti. Le maschere si combinano tra loro e si rifiniscono col pennello.",
     "d5_list": [
@@ -86,8 +95,8 @@ IT = {
     "ai2_h": "Cancella oggetto", "ai2_p": "Dipingi sopra una persona, un cartello o un'auto: l'IA ricostruisce lo sfondo. «Rimuovi persone» trova da solo chi passa sullo sfondo.",
     "ai3_h": "Maschere intelligenti", "ai3_p": "Cielo, soggetto, persone e paesaggio selezionati in un attimo, e i preset adattivi che li usano: Cielo drammatico, Soggetto in risalto, Sfoca sfondo.",
     "ai4_h": "Rumore e qualità", "ai4_p": "Riduzione del rumore IA per le foto scattate con poca luce, e ingrandimento 2× o 4× che ricostruisce i dettagli delle foto piccole o vecchie.",
-    "ai_note": "Alcuni strumenti usano pacchetti facoltativi da importare in Impostazioni › Modelli IA: maschere per persone e paesaggio, riduzione del rumore, profondità, volti, ricerca per contenuto e uno scontorno più preciso. Li scarichi col browser dalla <a href=\"https://github.com/steve-linux/photograin/releases/tag/models-1\" rel=\"noopener\">pagina dei modelli</a>: l'app non li scarica da sola.",
-    "ai_models": "Inclusi: U²-Net, MI-GAN, MobileSAM, Real-ESRGAN. Nei pacchetti: IS-Net, SAM 2.1, SCUNet, Depth Anything V2, MediaPipe, DeepLab, YuNet, SFace e CLIP. Tutti con licenze libere.",
+    "ai_note": "Alcuni strumenti usano pacchetti facoltativi da importare in Impostazioni › Modelli IA: maschere per persone e paesaggio, riduzione del rumore, profondità, volti, ricerca per contenuto, stili artistici e uno scontorno più preciso. Li scarichi col browser dalla <a href=\"https://github.com/steve-linux/photograin/releases/tag/models-1\" rel=\"noopener\">pagina dei modelli</a>: l'app non li scarica da sola.",
+    "ai_models": "Inclusi: U²-Net, MI-GAN, MobileSAM, Real-ESRGAN. Nei pacchetti: IS-Net, SAM 2.1, SCUNet, Depth Anything V2, MediaPipe, DeepLab, YuNet, SFace, CLIP, DCT-Net, Fast Neural Style e Magenta. Tutti con licenze libere.",
     "g_ia_sfondo": "Rimuovi sfondo", "g_ia_sfondo_alt": "Ritratto con lo sfondo rimosso e reso trasparente",
     "g_ia_oggetto": "Cancella oggetto", "g_ia_oggetto_alt": "Pennello Rimuovi su un masso da cancellare in una foto di montagna",
     "g_versioni": "Versioni", "g_versioni_alt": "Due versioni della stessa foto, una in bianco e nero e una a colori",
@@ -174,7 +183,7 @@ EN = {
     "c1_h": "Non-destructive, with versions", "c1_p": "Edits are a recipe saved separately, with unlimited undo and redo. Keep several versions of the same photo and compare them full screen, like Darktable's darkroom.",
     "c2_h": "Real-time preview", "c2_p": "Light, curves, color, HSL, color grading, sharpening, clarity, dehaze, noise, optics, effects and grain: all computed on the GPU as you move the slider, in HDR too.",
     "c3_h": "RAW and wide color", "c3_p": "DNG, CR2, CR3, NEF, ARW, RAF, ORF, RW2 and more, developed at 16 bits per channel with LibRaw and RawTherapee's algorithms, with DCP camera profiles and Lensfun lens correction.",
-    "c4_h": "Looks, LUTs and presets", "c4_p": "Ten creative Photograin LUTs built in and 34 more to download, presets with adjustable strength, adaptive presets that touch only the sky, subject or background, and import of .cube LUTs and Lightroom presets. Coming in the next version: artistic styles, to turn a photo into a comic, a cartoon or a painting with on-device AI.",
+    "c4_h": "Looks, LUTs and presets", "c4_p": "Ten creative Photograin LUTs built in and 34 more to download, presets with adjustable strength, adaptive presets that touch only the sky, subject or background, and import of .cube LUTs and Lightroom presets. And artistic styles: turn a photo into a comic, a cartoon or a painting.",
     "c5_h": "Local and AI masks", "c5_p": "Sky, subject, people, landscape and depth found by AI, plus gradients, brush and light or color ranges: darken just the sky or make your subject stand out.",
     "c6_h": "Batch editing", "c6_p": "Pick several photos, apply a preset or copied adjustments to all of them, AI masks included, and export them to a folder in one go.",
     "c7_h": "HDR, panorama and focus stacking", "c7_p": "Merge shots at different exposures, stitch a panorama up to 360° or blend photos focused at different distances: all on the phone, from RAW files too.",
@@ -202,6 +211,15 @@ EN = {
         ("Export:", "in sRGB, Display P3 or Adobe RGB with the profile embedded, as Ultra HDR JPEG, or as DNG from HDR and panorama merges."),
     ],
     "d3_note": "<strong>RAW formats:</strong> DNG, CR2, CR3, NEF, ARW, RAF, ORF, RW2 and the others supported by LibRaw 0.22.",
+    "d6_title": "Artistic styles",
+    "d6_intro": "In Looks › Artistic, the photo becomes a comic, a cartoon or a painting, before any other adjustment and with adjustable strength. Everything runs on the phone, offline.",
+    "d6_list": [
+        ("Without AI:", "Comic, Pop art, Pixel art, Watercolour and Oil painting, always available, each with two sliders."),
+        ("Cartoon:", "Anime, 3D, Hand-drawn, Sketch and Art (DCT-Net). With the Faces pack, faces are drawn by a dedicated model."),
+        ("Paintings:", "Candy, Mosaic, Pointillism, Rainy colours and Udnie (Fast Neural Style)."),
+        ("Style of a picture:", "pick a painting, a texture or a poster and the photo takes on its style (Magenta)."),
+    ],
+    "d6_note": "<strong>Coming in the next version</strong>: the 0.4.0 APK does not include them yet. Cartoons, paintings and the style of a picture use the optional <code>photograin-styles.zip</code> pack (43 MB), already on the <a href=\"https://github.com/steve-linux/photograin/releases/tag/models-1\" rel=\"noopener\">models page</a>.",
     "d5_title": "Local masks",
     "d5_intro": "Masks let you adjust just part of the photo, with every light, color, detail and effects slider. Masks combine with each other and can be refined with the brush.",
     "d5_list": [
@@ -219,8 +237,8 @@ EN = {
     "ai2_h": "Erase objects", "ai2_p": "Paint over a person, a sign or a car: AI rebuilds the background. Remove people finds passers-by in the background on its own.",
     "ai3_h": "Smart masks", "ai3_p": "Sky, subject, people and landscape selected in a moment, and the adaptive presets that use them: Dramatic sky, Subject pop, Blur background.",
     "ai4_h": "Noise and quality", "ai4_p": "AI noise reduction for photos taken in low light, and 2× or 4× upscaling that rebuilds the detail of small or old photos.",
-    "ai_note": "Some tools use optional packs you import in Settings › AI models: masks for people and landscape, noise reduction, depth, faces, content search and a finer cutout. Download them with your browser from the <a href=\"https://github.com/steve-linux/photograin/releases/tag/models-1\" rel=\"noopener\">models page</a>: the app does not download them by itself.",
-    "ai_models": "Built in: U²-Net, MI-GAN, MobileSAM, Real-ESRGAN. In the packs: IS-Net, SAM 2.1, SCUNet, Depth Anything V2, MediaPipe, DeepLab, YuNet, SFace and CLIP. All under free licenses.",
+    "ai_note": "Some tools use optional packs you import in Settings › AI models: masks for people and landscape, noise reduction, depth, faces, content search, artistic styles and a finer cutout. Download them with your browser from the <a href=\"https://github.com/steve-linux/photograin/releases/tag/models-1\" rel=\"noopener\">models page</a>: the app does not download them by itself.",
+    "ai_models": "Built in: U²-Net, MI-GAN, MobileSAM, Real-ESRGAN. In the packs: IS-Net, SAM 2.1, SCUNet, Depth Anything V2, MediaPipe, DeepLab, YuNet, SFace, CLIP, DCT-Net, Fast Neural Style and Magenta. All under free licenses.",
     "g_ia_sfondo": "Remove background", "g_ia_sfondo_alt": "Portrait with the background removed and made transparent",
     "g_ia_oggetto": "Erase objects", "g_ia_oggetto_alt": "Remove brush over a rock to erase in a mountain photo",
     "g_versioni": "Versions", "g_versioni_alt": "Two versions of the same photo, one black and white and one in color",
@@ -692,6 +710,7 @@ def page(t):
         <div class="ico"><svg class="icon"><use href="#i-palette"/></svg></div>
         <h3>{t['c4_h']}</h3>
         <p>{t['c4_p']}</p>
+        <button class="more" data-open="d-art">{t['details']} <svg class="icon"><use href="#i-right"/></svg></button>
       </article>
       <article class="card" style="--accent:var(--green)">
         <div class="ico"><svg class="icon"><use href="#i-mask"/></svg></div>
@@ -841,6 +860,8 @@ def page(t):
 {dialog("d-adj", "--pink", "i-sliders", t['d1_title'], t['d1_intro'], t['d1_list'], t['d1_note'], t['close'])}
 
 {dialog("d-raw", "--blue", "i-aperture", t['d3_title'], t['d3_intro'], t['d3_list'], t['d3_note'], t['close'])}
+
+{dialog("d-art", "--violet", "i-palette", t['d6_title'], t['d6_intro'], t['d6_list'], t['d6_note'], t['close'])}
 
 {dialog("d-mask", "--green", "i-mask", t['d5_title'], t['d5_intro'], t['d5_list'], t['d5_note'], t['close'])}
 
