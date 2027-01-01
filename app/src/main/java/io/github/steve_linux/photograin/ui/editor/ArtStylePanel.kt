@@ -156,8 +156,6 @@ internal fun styleLabel(style: ArtStyle): Int = when (style) {
     ArtStyle.HAND_DRAWN -> R.string.art_style_handdrawn
     ArtStyle.SKETCH -> R.string.art_style_sketch
     ArtStyle.ART -> R.string.art_style_art
-    ArtStyle.DESIGN -> R.string.art_style_design
-    ArtStyle.ILLUSTRATION -> R.string.art_style_illustration
     ArtStyle.CANDY -> R.string.art_style_candy
     ArtStyle.MOSAIC -> R.string.art_style_mosaic
     ArtStyle.POINTILLISM -> R.string.art_style_pointillism

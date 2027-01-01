@@ -122,14 +122,13 @@ data class ModelPack(
         )
 
         /**
-         * The AI styles: the cartoons of DCT-Net (anime, 3D, hand-drawn, sketch, art, design,
-         * illustration) and the paintings of Fast Neural Style (see [ArtStyle]).
+         * The AI styles: the cartoons of DCT-Net (anime, 3D, hand-drawn, sketch, art) and the paintings of Fast Neural Style (see [ArtStyle]).
          */
         val STYLES = ModelPack(
             id = "styles",
             fileName = "photograin-styles.zip",
-            sha256 = "c75bd1f0bf802191072d7922f0df2f54ae2078a38c2c1fc7198681eba1e049ff",
-            bytes = 46_279_131,
+            sha256 = "48445bfd819473a278837d97f47deb871032de447f0afe68c1b089560ae0266e",
+            bytes = 37_461_683,
             files = listOf("dct.ncnn.param", "fns.ncnn.param", ArtStyle.HEAD_MASK) +
                 ArtStyle.entries.flatMap { listOfNotNull(it.model, it.head) }.distinct(),
         )

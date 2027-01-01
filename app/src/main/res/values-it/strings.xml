@@ -1374,8 +1374,6 @@
     <string name="art_style_handdrawn">Disegno a mano</string>
     <string name="art_style_sketch">Schizzo</string>
     <string name="art_style_art">Artistico</string>
-    <string name="art_style_design">Design</string>
-    <string name="art_style_illustration">Illustrazione</string>
     <string name="art_style_candy">Caramella</string>
     <string name="art_style_mosaic">Mosaico</string>
     <string name="art_style_pointillism">Puntinismo</string>
@@ -1391,5 +1389,5 @@
     <string name="msg_style_failed">Impossibile applicare lo stile</string>
     <string name="msg_style_memory">Memoria libera insufficiente per lo stile: chiudi altre app e riprova</string>
     <string name="settings_model_styles">Stili artistici IA (DCT-Net, Fast Neural Style)</string>
-    <string name="settings_model_styles_desc">Trasforma la foto in un cartoon (anime, 3D, disegno a mano, schizzo, artistico, design, illustrazione) o in un dipinto (caramella, mosaico, puntinismo, colori di pioggia, Udnie), in Stili → Artistici. Pochi secondi per foto. %1$s</string>
+    <string name="settings_model_styles_desc">Trasforma la foto in un cartoon (anime, 3D, disegno a mano, schizzo, artistico) o in un dipinto (caramella, mosaico, puntinismo, colori di pioggia, Udnie), in Stili → Artistici. Pochi secondi per foto. %1$s</string>
 </resources>

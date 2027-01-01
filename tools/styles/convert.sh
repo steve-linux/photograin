@@ -32,9 +32,9 @@ fetch "$(ms -handdrawn cartoon_bg.pb)" handdrawn_bg.pb fc1553a316698b1e7fa85a286
 fetch "$(ms -handdrawn cartoon_h.pb)" handdrawn_h.pb b5c8c54cfc96420feacdde140c7c81c3b8e6612162d58bc70a6fd4d35b340ce2
 fetch "$(ms -sketch cartoon_bg.pb)" sketch_bg.pb a6acab53c080318a6c8f0571e8db0f7922ad6bd84005ae30115a4dc6c89ed90f
 fetch "$(ms -artstyle cartoon_bg.pb)" artstyle_bg.pb 34ceb2100f1fcb665afa9af44d2bd49f280a4a031fc74681370303e61993bec9
-fetch "$(ms -sd-design cartoon_bg.pb)" design_bg.pb 45f2fcb2421d9f288c53e7bba21c7d6e14adfc077ea36295da7fbeb5d7bb1c7a
-fetch "$(ms -sd-design cartoon_h.pb)" design_h.pb a9f0ebcdce3152429b1169d3c5501ffd8b3ab7614622a5f420620056fb50f1cf
-fetch "$(ms -sd-illustration cartoon_bg.pb)" illustration_bg.pb 17e2103006c5fb289ce4e109c255f588a1ae19645cc459fa31474586fb8084a6
+# Not the sd-design and sd-illustration styles: they were trained on pictures made with Stable
+# Diffusion, and its CreativeML OpenRAIL-M licence counts a model trained on its outputs as a
+# derivative, with its use restrictions, which are not a free licence.
 # The mask that blends a stylized head back into the photo.
 fetch "$(ms "" alpha.jpg)" alpha.jpg cfde5c765d2ade4a4e968bbe4149682c2557d5e84f5ae48e9e20f48499faac2e
 fetch https://raw.githubusercontent.com/menyifang/DCT-Net/master/LICENSE LICENSE-DCT-Net.txt \
@@ -50,7 +50,7 @@ fetch https://raw.githubusercontent.com/pytorch/examples/main/LICENSE LICENSE-fa
     7e5dc9b5cf276166c4a0678d33e53b14e3d7ef47eee9356ab786c4ba45414efd
 
 cd out
-for m in anime_bg anime_h 3d_bg handdrawn_bg handdrawn_h sketch_bg artstyle_bg design_bg design_h illustration_bg; do
+for m in anime_bg anime_h 3d_bg handdrawn_bg handdrawn_h sketch_bg artstyle_bg; do
     python3 ../export_dct.py ../downloads/$m.pb dct_$m.pt
 done
 for m in candy mosaic pointilism rain_princess udnie; do
@@ -66,8 +66,7 @@ import zipfile
 files = {"dct.ncnn.param": "out/dct_anime_bg.ncnn.param", "fns.ncnn.param": "out/fns_candy.ncnn.param",
          "dct_head_mask.jpg": "downloads/alpha.jpg", "LICENSE-DCT-Net.txt": "downloads/LICENSE-DCT-Net.txt",
          "LICENSE-fast-neural-style.txt": "downloads/LICENSE-fast-neural-style.txt"}
-for m in ["anime_bg", "anime_h", "3d_bg", "handdrawn_bg", "handdrawn_h", "sketch_bg", "artstyle_bg",
-          "design_bg", "design_h", "illustration_bg"]:
+for m in ["anime_bg", "anime_h", "3d_bg", "handdrawn_bg", "handdrawn_h", "sketch_bg", "artstyle_bg"]:
     files[f"dct_{m}.bin"] = f"out/dct_{m}.ncnn.bin"
 for m in ["candy", "mosaic", "pointilism", "rain_princess", "udnie"]:
     files[f"fns_{m}.bin"] = f"out/fns_{m}.ncnn.bin"

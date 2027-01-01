@@ -141,9 +141,9 @@ Editor fotografico non distruttivo per Android, libero (GPL-3.0-or-later) e pens
 - **Stili artistici**: in Stili → Artistici la foto diventa un fumetto, un cartoon o un dipinto,
   prima di ogni altra regolazione, con l'intensità regolabile. «Fumetto» (colori piatti e contorni
   neri, con cursori Contorni e Colori) non usa modelli ed è sempre disponibile. Con il pacchetto
-  `photograin-styles.zip` (46 MB) dalle [release](https://github.com/steve-linux/photograin/releases/tag/models-1)
-  arrivano sette cartoon di [DCT-Net](https://github.com/menyifang/DCT-Net) (Anime, 3D, Disegno a
-  mano, Schizzo, Artistico, Design, Illustrazione; Apache-2.0), che col pacchetto Volti disegnano i
+  `photograin-styles.zip` (37 MB) dalle [release](https://github.com/steve-linux/photograin/releases/tag/models-1)
+  arrivano cinque cartoon di [DCT-Net](https://github.com/menyifang/DCT-Net) (Anime, 3D, Disegno a
+  mano, Schizzo, Artistico; Apache-2.0), che col pacchetto Volti disegnano i
   volti con un modello apposito, e cinque dipinti di Fast Neural Style di
   [pytorch/examples](https://github.com/pytorch/examples/tree/main/fast_neural_style) (Caramella,
   Mosaico, Puntinismo, Colori di pioggia, Udnie; BSD-3-Clause), eseguiti da ncnn sul telefono.

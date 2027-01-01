@@ -27,8 +27,6 @@ enum class ArtStyle(
     HAND_DRAWN("handdrawn", Kind.CARTOON, "dct_handdrawn_bg.bin", "dct_handdrawn_h.bin"),
     SKETCH("sketch", Kind.CARTOON, "dct_sketch_bg.bin"),
     ART("artstyle", Kind.CARTOON, "dct_artstyle_bg.bin"),
-    DESIGN("design", Kind.CARTOON, "dct_design_bg.bin", "dct_design_h.bin"),
-    ILLUSTRATION("illustration", Kind.CARTOON, "dct_illustration_bg.bin"),
     CANDY("candy", Kind.PAINTING, "fns_candy.bin"),
     MOSAIC("mosaic", Kind.PAINTING, "fns_mosaic.bin"),
     POINTILLISM("pointillism", Kind.PAINTING, "fns_pointilism.bin"),

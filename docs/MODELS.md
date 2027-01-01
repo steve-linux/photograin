@@ -597,11 +597,14 @@ bande morbide e contorni da una differenza di gaussiane, come in Winnemöller, O
 «Real-Time Video Abstraction», SIGGRAPH 2006.
 
 - **DCT-Net** (Yifang Men et al., «DCT-Net: Domain-Calibrated Translation for Portrait
-  Stylization», SIGGRAPH 2022), Alibaba DAMO Academy: sette stili cartoon, Anime, 3D, Disegno a mano,
-  Schizzo, Artistico, Design e Illustrazione. Ognuno è una U-Net di 1,5 milioni di parametri per
-  la foto intera (`cartoon_bg`) e, per Anime, Disegno a mano e Design, una seconda per i volti
-  (`cartoon_h`; negli altri stili è la stessa). Design e Illustrazione sono stati addestrati dagli
-  autori su esempi generati con Stable Diffusion; i pesi sono pubblicati come gli altri.
+  Stylization», SIGGRAPH 2022), Alibaba DAMO Academy: cinque stili cartoon, Anime, 3D, Disegno a
+  mano, Schizzo e Artistico. Ognuno è una U-Net di 1,5 milioni di parametri per la foto intera
+  (`cartoon_bg`) e, per Anime e Disegno a mano, una seconda per i volti (`cartoon_h`; negli altri
+  stili è la stessa).
+  - **Esclusi**: gli stili `sd-design` e `sd-illustration`, benché ModelScope li dia come
+    Apache-2.0: gli autori li hanno addestrati su immagini generate con Stable Diffusion, e la sua
+    licenza CreativeML OpenRAIL-M considera «derivato» anche un modello addestrato su dati sintetici
+    prodotti dal modello, con i suoi limiti d'uso, che non sono una licenza libera.
   - **Licenza**: Apache-2.0, come il [codice](https://github.com/menyifang/DCT-Net) e i modelli su
     ModelScope (`damo/cv_unet_person-image-cartoon*_compound-models`, licenza «Apache License 2.0»).
     Il testo della licenza è nel pacchetto (`LICENSE-DCT-Net.txt`).
@@ -646,7 +649,7 @@ bande morbide e contorni da una differenza di gaussiane, come in Winnemöller, O
 - **File prodotti**:
   - `dct.ncnn.param` SHA-256 `e18843f39170d0d81a0890b12a09153d82ff3e643ff8f6212ccc828c06c62152`
   - `fns.ncnn.param` SHA-256 `496893cabcb6b0af874efc479717375b50bd3341943581553333a60fcf8da5ad`
-  - `photograin-styles.zip` (46,3 MB) SHA-256 `c75bd1f0bf802191072d7922f0df2f54ae2078a38c2c1fc7198681eba1e049ff`
+  - `photograin-styles.zip` (37,5 MB) SHA-256 `48445bfd819473a278837d97f47deb871032de447f0afe68c1b089560ae0266e`
 
 Per rigenerarlo, con tensorflow-cpu 2.15.1, torch 2.9.0, pnnx 20260526, onnx, onnxruntime e pillow
 (`pip install tensorflow-cpu==2.15.1 torch==2.9.0 pnnx==20260526 onnx onnxruntime pillow "numpy<2"`,

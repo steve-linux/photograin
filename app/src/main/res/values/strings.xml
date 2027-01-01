@@ -1388,8 +1388,6 @@
     <string name="art_style_handdrawn">Hand-drawn</string>
     <string name="art_style_sketch">Sketch</string>
     <string name="art_style_art">Art</string>
-    <string name="art_style_design">Design</string>
-    <string name="art_style_illustration">Illustration</string>
     <string name="art_style_candy">Candy</string>
     <string name="art_style_mosaic">Mosaic</string>
     <string name="art_style_pointillism">Pointillism</string>
@@ -1405,5 +1403,5 @@
     <string name="msg_style_failed">Could not apply the style</string>
     <string name="msg_style_memory">Not enough free memory for the style: close other apps and try again</string>
     <string name="settings_model_styles">Artistic AI styles (DCT-Net, Fast Neural Style)</string>
-    <string name="settings_model_styles_desc">Turns the photo into a cartoon (anime, 3D, hand-drawn, sketch, art, design, illustration) or a painting (candy, mosaic, pointillism, rainy colours, Udnie), in Looks → Artistic. A few seconds per photo. %1$s</string>
+    <string name="settings_model_styles_desc">Turns the photo into a cartoon (anime, 3D, hand-drawn, sketch, art) or a painting (candy, mosaic, pointillism, rainy colours, Udnie), in Looks → Artistic. A few seconds per photo. %1$s</string>
 </resources>
