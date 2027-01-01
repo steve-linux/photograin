@@ -342,8 +342,11 @@ data class EditorUiState(
 /** [full] is [of], a preview, with all of its noise removed by the AI. */
 class DenoisedPreview(val of: Bitmap, val full: Bitmap)
 
-/** The artistic style [key] worked out on the preview [of], as the maps that carry it over the preview. */
-class StyledPreview(val of: Bitmap, val key: StyleKey, val maps: AiStylizer.Maps)
+/**
+ * The artistic style [key] worked out on the preview [of], as the maps that carry it over the
+ * preview; [faces] is whether the faces pack was there, which changes the cartoons' faces.
+ */
+class StyledPreview(val of: Bitmap, val key: StyleKey, val maps: AiStylizer.Maps, val faces: Boolean = false)
 
 /**
  * What the maps of an artistic style depend on: the style, for the filters their sliders, for the
@@ -2018,9 +2021,11 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                     _state.update { it.copy(styled = null, styleProgress = null) }
                     return@collectLatest
                 }
-                val (image, key, _) = wanted
+                val (image, key, faces) = wanted
                 val current = _state.value.styled
-                if (current != null && current.of === image.preview && current.key == key) return@collectLatest
+                // The faces pack only changes the cartoons: a new one draws their faces again.
+                val sameFaces = key.style.kind != ArtStyle.Kind.CARTOON || current?.faces == faces
+                if (current != null && current.of === image.preview && current.key == key && sameFaces) return@collectLatest
                 // The sliders of the filters move it often: work only once they rest for a moment.
                 if (current?.key?.style == key.style) delay(STYLE_DELAY_MS)
                 _state.update { it.copy(styleProgress = 0f) }
@@ -2056,7 +2061,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                     _state.update { it.copy(styleProgress = null) }
                 }
                 if (maps != null) {
-                    _state.update { if (it.image === image) it.copy(styled = StyledPreview(image.preview, key, maps)) else it }
+                    _state.update { if (it.image === image) it.copy(styled = StyledPreview(image.preview, key, maps, faces)) else it }
                 }
             }
         }
