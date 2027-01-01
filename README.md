@@ -139,8 +139,11 @@ Editor fotografico non distruttivo per Android, libero (GPL-3.0-or-later) e pens
   `photograin-denoise.zip` (39 MB) dalle [release](https://github.com/steve-linux/photograin/releases/tag/models-1).
   Nessuna connessione.
 - **Stili artistici**: in Stili → Artistici la foto diventa un fumetto, un cartoon o un dipinto,
-  prima di ogni altra regolazione, con l'intensità regolabile. «Fumetto» (colori piatti e contorni
-  neri, con cursori Contorni e Colori) non usa modelli ed è sempre disponibile. Con il pacchetto
+  prima di ogni altra regolazione, con l'intensità regolabile. Cinque stili non usano modelli e
+  sono sempre disponibili, ciascuno con due cursori: Fumetto (colori piatti e contorni neri), Pop
+  art (colori saturi, retino a punti e contorni), Pixel art (blocchi con pochi colori, che restano
+  netti a ogni risoluzione), Acquerello (velature chiare, pigmento sui bordi, grana della carta) e
+  Pittura a olio (filtro di Kuwahara e rilievo del colore). Con il pacchetto
   `photograin-styles.zip` (37 MB) dalle [release](https://github.com/steve-linux/photograin/releases/tag/models-1)
   arrivano cinque cartoon di [DCT-Net](https://github.com/menyifang/DCT-Net) (Anime, 3D, Disegno a
   mano, Schizzo, Artistico; Apache-2.0), che col pacchetto Volti disegnano i

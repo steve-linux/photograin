@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 
 #include "net.h"
 #include "ncnn_cpu.h"
@@ -127,6 +128,85 @@ void bilateralPass(const float* src, int w, int h, bool columns, float sigmaSpac
 }
 
 float luma(const float* p) { return 0.299f * p[0] + 0.587f * p[1] + 0.114f * p[2]; }
+
+/** A hash of the cell (x, y) and [seed] to 0..1: the same everywhere, in the preview and the export. */
+float cellHash(int x, int y, int seed) {
+    uint32_t h = static_cast<uint32_t>(x) * 374761393u + static_cast<uint32_t>(y) * 668265263u +
+                 static_cast<uint32_t>(seed) * 2246822519u;
+    h = (h ^ (h >> 13)) * 1274126177u;
+    h ^= h >> 16;
+    return (h & 0xFFFFFF) / 16777216.f;
+}
+
+/** Smooth value noise at ([x], [y]) in cells, 0..1. */
+float valueNoise(float x, float y, int seed) {
+    const int xi = static_cast<int>(std::floor(x)), yi = static_cast<int>(std::floor(y));
+    float fx = x - xi, fy = y - yi;
+    fx = fx * fx * (3.f - 2.f * fx);
+    fy = fy * fy * (3.f - 2.f * fy);
+    const float a = cellHash(xi, yi, seed), b = cellHash(xi + 1, yi, seed);
+    const float c = cellHash(xi, yi + 1, seed), d = cellHash(xi + 1, yi + 1, seed);
+    return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+}
+
+/** Fractal noise of [octaves] octaves from cells of [cell] pixels, 0..1. */
+float fractalNoise(float x, float y, float cell, int octaves, int seed) {
+    float sum = 0.f, weight = 0.f, amp = 1.f, f = 1.f / cell;
+    for (int o = 0; o < octaves; o++) {
+        sum += amp * valueNoise(x * f, y * f, seed + o * 17);
+        weight += amp;
+        amp *= 0.5f;
+        f *= 2.f;
+    }
+    return sum / weight;
+}
+
+/** [passes] passes of the bilateral filter over the RGB floats [a], in place. */
+void smoothKeepingEdges(std::vector<float>& a, int w, int h, int passes, float sigmaSpace, float sigmaColor) {
+    std::vector<float> b(a.size());
+    for (int pass = 0; pass < passes; pass++) {
+        bilateralPass(a.data(), w, h, false, sigmaSpace, sigmaColor, b.data());
+        bilateralPass(b.data(), w, h, true, sigmaSpace, sigmaColor, a.data());
+    }
+}
+
+/** How dark a contour is at each pixel (1 none, 0 black), from a difference of Gaussians of [light]. */
+std::vector<float> contours(const std::vector<float>& light, int w, int h, float sigma, float sharpness) {
+    const size_t n = light.size();
+    std::vector<float> soft(n), wide(n), edge(n);
+    gaussian(light.data(), w, h, sigma, soft.data());
+    gaussian(light.data(), w, h, sigma * 1.6f, wide.data());
+    for (size_t i = 0; i < n; i++) {
+        const float d = soft[i] - 0.98f * wide[i];
+        edge[i] = d > 0.f ? 1.f : 1.f + std::tanh(sharpness * d);
+    }
+    return edge;
+}
+
+/** RGB 0..1 to hue (0..6), saturation and value, and back. */
+void toHsv(const float* p, float* hue, float* sat, float* val) {
+    const float mx = std::max({p[0], p[1], p[2]}), mn = std::min({p[0], p[1], p[2]});
+    const float d = mx - mn;
+    *val = mx;
+    *sat = mx > 1e-5f ? d / mx : 0.f;
+    if (d < 1e-5f) {
+        *hue = 0.f;
+    } else if (mx == p[0]) {
+        *hue = std::fmod((p[1] - p[2]) / d + 6.f, 6.f);
+    } else if (mx == p[1]) {
+        *hue = (p[2] - p[0]) / d + 2.f;
+    } else {
+        *hue = (p[0] - p[1]) / d + 4.f;
+    }
+}
+
+void fromHsv(float hue, float sat, float val, float* p) {
+    const int i = static_cast<int>(std::floor(hue)) % 6;
+    const float f = hue - std::floor(hue);
+    const float a = val * (1.f - sat), b = val * (1.f - sat * f), c = val * (1.f - sat * (1.f - f));
+    const float table[6][3] = {{val, c, a}, {b, val, a}, {a, val, c}, {a, b, val}, {c, a, val}, {val, a, b}};
+    for (int k = 0; k < 3; k++) p[k] = table[i][k];
+}
 
 }  // namespace
 
@@ -336,6 +416,191 @@ void comicFilter(const float* rgb, int w, int h, float* out, float lines, float 
     }
 }
 
+void popArtFilter(const float* rgb, int w, int h, float* out, float lines, float colors) {
+    const size_t n = static_cast<size_t>(w) * h;
+    const float scale = std::max(w, h) / 1280.f;
+    std::vector<float> a(rgb, rgb + n * 3);
+    for (float& v : a) v = std::clamp(v, 0.f, 1.f);
+    smoothKeepingEdges(a, w, h, 3, 3.f * scale, 0.14f);
+    std::vector<float> light(n);
+    for (size_t i = 0; i < n; i++) light[i] = luma(&a[i * 3]);
+    const std::vector<float> edge = contours(light, w, h, std::max(1.f, 1.8f * scale), 300.f);
+    const int bands = 2 + static_cast<int>(std::lround(std::clamp(colors, 0.f, 1.f) * 4.f));
+    const float strength = std::clamp(lines, 0.f, 1.f);
+    // Halftone dots on a grid turned by 45 degrees, a few pixels apart.
+    const float period = std::max(4.f, 7.f * scale);
+    const float k = 3.14159265f * 2.f / period;
+    for (int y = 0; y < h; y++) {
+        for (int x = 0; x < w; x++) {
+            const size_t i = static_cast<size_t>(y) * w + x;
+            float hue, sat, val;
+            toHsv(&a[i * 3], &hue, &sat, &val);
+            const float l = light[i];
+            const int band = std::min(bands - 1, static_cast<int>(l * bands));
+            const float level = (band + 1.f) / bands;
+            float p[3];
+            fromHsv(hue, std::clamp(sat * 2.2f, 0.f, 1.f), 0.4f + 0.6f * level, p);
+            // Dots where the band is dark: larger the darker.
+            const float u = (x + y) * 0.7071f * k, v = (x - y) * 0.7071f * k;
+            const float pattern = 0.5f + 0.25f * (std::cos(u) + std::cos(v));
+            const float ink = std::clamp((0.75f - l) * 1.6f, 0.f, 1.f);
+            const float dot = pattern < ink ? 0.72f : 1.f;
+            const float dark = 1.f - strength * (1.f - edge[i]);
+            for (int c = 0; c < 3; c++) out[i * 3 + c] = std::clamp(p[c] * dot * dark, 0.f, 1.f);
+        }
+    }
+}
+
+void pixelArtFilter(const float* rgb, int w, int h, float* out, float size, float colors) {
+    const int block = std::max(2, static_cast<int>(std::lround(std::max(w, h) / (200.f - 150.f * std::clamp(size, 0.f, 1.f)))));
+    const float levels = 2.f + std::lround(std::clamp(colors, 0.f, 1.f) * 6.f);
+    for (int by = 0; by < h; by += block) {
+        for (int bx = 0; bx < w; bx += block) {
+            const int ex = std::min(w, bx + block), ey = std::min(h, by + block);
+            float sum[3] = {0.f, 0.f, 0.f};
+            for (int y = by; y < ey; y++) {
+                for (int x = bx; x < ex; x++) {
+                    for (int c = 0; c < 3; c++) sum[c] += std::clamp(rgb[(static_cast<size_t>(y) * w + x) * 3 + c], 0.f, 1.f);
+                }
+            }
+            const float count = static_cast<float>((ex - bx) * (ey - by));
+            float p[3];
+            for (int c = 0; c < 3; c++) p[c] = sum[c] / count;
+            // A little more saturated and contrasted, as a palette of few colours would be.
+            const float l = luma(p);
+            for (int c = 0; c < 3; c++) {
+                float v = l + (p[c] - l) * 1.25f;
+                v = 0.5f + (v - 0.5f) * 1.1f;
+                p[c] = std::round(std::clamp(v, 0.f, 1.f) * (levels - 1.f)) / (levels - 1.f);
+            }
+            for (int y = by; y < ey; y++) {
+                for (int x = bx; x < ex; x++) {
+                    for (int c = 0; c < 3; c++) out[(static_cast<size_t>(y) * w + x) * 3 + c] = p[c];
+                }
+            }
+        }
+    }
+}
+
+void watercolorFilter(const float* rgb, int w, int h, float* out, float brush, float paper) {
+    const size_t n = static_cast<size_t>(w) * h;
+    const float scale = std::max(w, h) / 1280.f;
+    const float b = std::clamp(brush, 0.f, 1.f);
+    std::vector<float> a(rgb, rgb + n * 3);
+    for (float& v : a) v = std::clamp(v, 0.f, 1.f);
+    smoothKeepingEdges(a, w, h, 3, (2.f + 5.f * b) * scale, 0.16f);
+    // The washes a brush leaves: the colours a little wobbly, as water spreads them.
+    std::vector<float> wash(n * 3);
+    const float wobble = (1.5f + 2.5f * b) * scale;
+    for (int y = 0; y < h; y++) {
+        for (int x = 0; x < w; x++) {
+            const float dx = (fractalNoise(x, y, 40.f * scale, 3, 11) - 0.5f) * 2.f * wobble;
+            const float dy = (fractalNoise(x, y, 40.f * scale, 3, 23) - 0.5f) * 2.f * wobble;
+            const int sx = std::clamp(static_cast<int>(std::lround(x + dx)), 0, w - 1);
+            const int sy = std::clamp(static_cast<int>(std::lround(y + dy)), 0, h - 1);
+            for (int c = 0; c < 3; c++) wash[(static_cast<size_t>(y) * w + x) * 3 + c] = a[(static_cast<size_t>(sy) * w + sx) * 3 + c];
+        }
+    }
+    std::vector<float> light(n), blurred(n);
+    for (size_t i = 0; i < n; i++) light[i] = luma(&wash[i * 3]);
+    gaussian(light.data(), w, h, std::max(0.8f, 1.2f * scale), blurred.data());
+    const float grain = std::clamp(paper, 0.f, 1.f);
+    for (int y = 0; y < h; y++) {
+        for (int x = 0; x < w; x++) {
+            const size_t i = static_cast<size_t>(y) * w + x;
+            // Pigment gathers where the wash changes, at its edges.
+            const float gx = blurred[y * static_cast<size_t>(w) + std::min(w - 1, x + 1)] - blurred[y * static_cast<size_t>(w) + std::max(0, x - 1)];
+            const float gy = blurred[std::min(h - 1, y + 1) * static_cast<size_t>(w) + x] - blurred[std::max(0, y - 1) * static_cast<size_t>(w) + x];
+            const float g = std::sqrt(gx * gx + gy * gy);
+            const float t = std::clamp((g - 0.01f) / 0.08f, 0.f, 1.f);
+            float density = 0.8f * (1.f + 0.9f * t * t * (3.f - 2.f * t));
+            // Uneven within, and the grain of the paper.
+            density *= 1.f + grain * 0.5f * (fractalNoise(x, y, 90.f * scale, 4, 5) - 0.5f);
+            density *= 1.f + grain * 0.6f * (fractalNoise(x, y, 2.5f * scale, 2, 7) - 0.5f);
+            for (int c = 0; c < 3; c++) {
+                // Colour as the light the pigment takes away from the white paper.
+                const float absorbed = (1.f - wash[i * 3 + c]) * density;
+                out[i * 3 + c] = std::clamp(1.f - absorbed, 0.f, 1.f);
+            }
+        }
+    }
+}
+
+void oilPaintFilter(const float* rgb, int w, int h, float* out, float brush, float relief) {
+    const size_t n = static_cast<size_t>(w) * h;
+    const float scale = std::max(w, h) / 1280.f;
+    const int r = std::max(2, static_cast<int>(std::lround((3.f + 6.f * std::clamp(brush, 0.f, 1.f)) * scale)));
+    // Summed-area tables of R, G, B and of the lightness and its square, for every box at once.
+    const size_t stride = static_cast<size_t>(w) + 1;
+    std::vector<double> sums(stride * (h + 1) * 5, 0.0);
+    auto at = [&](int x, int y, int k) -> double& { return sums[(static_cast<size_t>(y) * stride + x) * 5 + k]; };
+    for (int y = 0; y < h; y++) {
+        double row[5] = {0, 0, 0, 0, 0};
+        for (int x = 0; x < w; x++) {
+            const float* p = rgb + (static_cast<size_t>(y) * w + x) * 3;
+            float c[3] = {std::clamp(p[0], 0.f, 1.f), std::clamp(p[1], 0.f, 1.f), std::clamp(p[2], 0.f, 1.f)};
+            const float l = luma(c);
+            const double v[5] = {c[0], c[1], c[2], l, static_cast<double>(l) * l};
+            for (int k = 0; k < 5; k++) {
+                row[k] += v[k];
+                at(x + 1, y + 1, k) = at(x + 1, y, k) + row[k];
+            }
+        }
+    }
+    auto box = [&](int x0, int y0, int x1, int y1, int k) {  // [x0, x1) x [y0, y1)
+        return at(x1, y1, k) - at(x0, y1, k) - at(x1, y0, k) + at(x0, y0, k);
+    };
+    std::vector<float> paint(n * 3), height(n);
+    for (int y = 0; y < h; y++) {
+        for (int x = 0; x < w; x++) {
+            // Of the four boxes that meet at the pixel, the one of the most even colour.
+            double best = 1e30;
+            float colour[3] = {0, 0, 0};
+            for (int q = 0; q < 4; q++) {
+                const int x0 = std::max(0, (q & 1) ? x : x - r), x1 = std::min(w, (q & 1) ? x + r + 1 : x + 1);
+                const int y0 = std::max(0, (q & 2) ? y : y - r), y1 = std::min(h, (q & 2) ? y + r + 1 : y + 1);
+                const double count = static_cast<double>((x1 - x0) * (y1 - y0));
+                const double mean = box(x0, y0, x1, y1, 3) / count;
+                const double variance = box(x0, y0, x1, y1, 4) / count - mean * mean;
+                if (variance < best) {
+                    best = variance;
+                    for (int c = 0; c < 3; c++) colour[c] = static_cast<float>(box(x0, y0, x1, y1, c) / count);
+                }
+            }
+            const size_t i = static_cast<size_t>(y) * w + x;
+            const float l = luma(colour);
+            for (int c = 0; c < 3; c++) paint[i * 3 + c] = std::clamp(l + (colour[c] - l) * 1.15f, 0.f, 1.f);
+            // The paint is thicker where it is lighter, with the grain of the brush.
+            height[i] = l + 0.15f * fractalNoise(x * 0.35f, y * 1.f, 3.f * scale, 2, 3);
+        }
+    }
+    std::vector<float> smooth(n);
+    gaussian(height.data(), w, h, std::max(0.7f, 1.f * scale), smooth.data());
+    const float k = std::clamp(relief, 0.f, 1.f) * 6.f / std::max(1.f, scale);
+    for (int y = 0; y < h; y++) {
+        for (int x = 0; x < w; x++) {
+            const size_t i = static_cast<size_t>(y) * w + x;
+            const float dx = smooth[y * static_cast<size_t>(w) + std::min(w - 1, x + 1)] - smooth[y * static_cast<size_t>(w) + std::max(0, x - 1)];
+            const float dy = smooth[std::min(h - 1, y + 1) * static_cast<size_t>(w) + x] - smooth[std::max(0, y - 1) * static_cast<size_t>(w) + x];
+            // Lit from the top left: a slope facing it is lighter, one facing away darker.
+            const float nx = -dx * k, ny = -dy * k;
+            const float shade = (-0.577f * nx - 0.577f * ny + 0.577f) / std::sqrt(nx * nx + ny * ny + 1.f) / 0.577f;
+            const float light = 1.f + 0.6f * (shade - 1.f);
+            for (int c = 0; c < 3; c++) out[i * 3 + c] = std::clamp(paint[i * 3 + c] * light, 0.f, 1.f);
+        }
+    }
+}
+
+void directMaps(const float* styled, int w, int h, float* maps) {
+    const size_t n = static_cast<size_t>(w) * h;
+    for (size_t i = 0; i < n; i++) {
+        for (int c = 0; c < 3; c++) {
+            maps[i * 6 + c] = 0.f;
+            maps[i * 6 + 3 + c] = styled[i * 3 + c];
+        }
+    }
+}
+
 void styleMaps(const float* guide, const float* styled, int w, int h, int radius, float eps, float* maps) {
     const size_t n = static_cast<size_t>(w) * h;
     std::vector<float> g(n), p(n), a(n), b(n);
@@ -353,18 +618,20 @@ void styleMaps(const float* guide, const float* styled, int w, int h, int radius
 }
 
 void applyStyleMaps(const float* maps, int mw, int mh, float* rgb, int w, int h, double x0, double y0, double sx,
-                    double sy, float amount) {
+                    double sy, float amount, bool nearest) {
     const float t = std::clamp(amount, 0.f, 1.f);
     std::vector<int> xa(w), xb(w);
     std::vector<float> xf(w);
     for (int x = 0; x < w; x++) {
-        const double mx = std::clamp(x0 + x * sx, 0.0, static_cast<double>(mw - 1));
+        double mx = std::clamp(x0 + x * sx, 0.0, static_cast<double>(mw - 1));
+        if (nearest) mx = std::floor(mx + 0.5);
         xa[x] = static_cast<int>(mx);
         xb[x] = std::min(mw - 1, xa[x] + 1);
         xf[x] = static_cast<float>(mx - xa[x]);
     }
     for (int y = 0; y < h; y++) {
-        const double my = std::clamp(y0 + y * sy, 0.0, static_cast<double>(mh - 1));
+        double my = std::clamp(y0 + y * sy, 0.0, static_cast<double>(mh - 1));
+        if (nearest) my = std::floor(my + 0.5);
         const int ya = static_cast<int>(my);
         const int yb = std::min(mh - 1, ya + 1);
         const float fy = static_cast<float>(my - ya);

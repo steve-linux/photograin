@@ -40,10 +40,16 @@ data class Adjustments(
     val artStyle: String = "",
     /** How much of [artStyle] (0..1): below 1 the photo shows through. */
     val artStyleAmount: Float = 1f,
-    /** How dark the contours of the comic style are (0..1). */
-    val comicLines: Float = 0.6f,
-    /** How many bands of colour the comic style has (0..1, from 3 to 12). */
-    val comicColors: Float = 0.4f,
+    /**
+     * The first slider of a filter style (0..1; ArtStyle.defaultA when it is chosen): the contours
+     * of the comic and of pop art, the pixels' size, the brush of watercolour and oil painting.
+     */
+    val artStyleA: Float = 0.6f,
+    /**
+     * The second slider of a filter style (0..1): the colours of the comic, pop art and pixel art,
+     * the paper of watercolour, the relief of oil painting.
+     */
+    val artStyleB: Float = 0.4f,
     // Effects
     val vignette: Float = 0f,
     val grain: Float = 0f,

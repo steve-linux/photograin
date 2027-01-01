@@ -751,10 +751,14 @@ Java_io_github_steve_1linux_photograin_data_AiStylizer_nativeRun(
     return JNI_TRUE;
 }
 
-/** The comic filter (photograin::comicFilter) of [input] into [output], of the same size and format. */
+/**
+ * One of the filters without a model of [input] into [output], of the same size and format:
+ * [filter] 0 comic, 1 pop art, 2 pixel art, 3 watercolour, 4 oil painting (ArtStyle.filter),
+ * with its two sliders [a] and [b].
+ */
 JNIEXPORT void JNICALL
-Java_io_github_steve_1linux_photograin_data_AiStylizer_nativeComic(
-        JNIEnv* env, jobject, jobject input, jobject output, jfloat lines, jfloat colors) {
+Java_io_github_steve_1linux_photograin_data_AiStylizer_nativeFilter(
+        JNIEnv* env, jobject, jobject input, jobject output, jint filter, jfloat a, jfloat b) {
     AndroidBitmapInfo inInfo, outInfo;
     uint8_t* in = lockAny(env, input, &inInfo);
     if (in == nullptr) return;
@@ -762,8 +766,16 @@ Java_io_github_steve_1linux_photograin_data_AiStylizer_nativeComic(
     bool fits = photograin::fitsInMemory([&] { rgb = toFloats(in, inInfo); });
     AndroidBitmap_unlockPixels(env, input);
     fits = fits && photograin::fitsInMemory([&] {
-        photograin::comicFilter(rgb.data(), static_cast<int>(inInfo.width), static_cast<int>(inInfo.height), rgb.data(),
-                                lines, colors);
+        const int w = static_cast<int>(inInfo.width), h = static_cast<int>(inInfo.height);
+        std::vector<float> styled(rgb.size());
+        switch (filter) {
+            case 1: photograin::popArtFilter(rgb.data(), w, h, styled.data(), a, b); break;
+            case 2: photograin::pixelArtFilter(rgb.data(), w, h, styled.data(), a, b); break;
+            case 3: photograin::watercolorFilter(rgb.data(), w, h, styled.data(), a, b); break;
+            case 4: photograin::oilPaintFilter(rgb.data(), w, h, styled.data(), a, b); break;
+            default: photograin::comicFilter(rgb.data(), w, h, styled.data(), a, b); break;
+        }
+        rgb.swap(styled);
     });
     if (!fits) {
         photograin::throwOutOfMemory(env);
@@ -854,11 +866,12 @@ Java_io_github_steve_1linux_photograin_data_AiStylizer_nativeBlendHead(
 
 /**
  * The guided maps (photograin::styleMaps) that take [guide] to [styled], both of the same size:
- * 6 floats a pixel. Null after throwing.
+ * 6 floats a pixel; with [direct], maps that give [styled] itself (photograin::directMaps). Null
+ * after throwing.
  */
 JNIEXPORT jfloatArray JNICALL
 Java_io_github_steve_1linux_photograin_data_AiStylizer_nativeMaps(
-        JNIEnv* env, jobject, jobject guide, jobject styled, jint radius, jfloat eps) {
+        JNIEnv* env, jobject, jobject guide, jobject styled, jint radius, jfloat eps, jboolean direct) {
     AndroidBitmapInfo gInfo, sInfo;
     uint8_t* g = lockAny(env, guide, &gInfo);
     if (g == nullptr) return nullptr;
@@ -877,7 +890,11 @@ Java_io_github_steve_1linux_photograin_data_AiStylizer_nativeMaps(
     const int w = static_cast<int>(gInfo.width), h = static_cast<int>(gInfo.height);
     fits = fits && photograin::fitsInMemory([&] {
         maps.resize(static_cast<size_t>(w) * h * 6);
-        photograin::styleMaps(from.data(), to.data(), w, h, radius, eps, maps.data());
+        if (direct) {
+            photograin::directMaps(to.data(), w, h, maps.data());
+        } else {
+            photograin::styleMaps(from.data(), to.data(), w, h, radius, eps, maps.data());
+        }
     });
     if (!fits) {
         photograin::throwOutOfMemory(env);
@@ -890,12 +907,13 @@ Java_io_github_steve_1linux_photograin_data_AiStylizer_nativeMaps(
 
 /**
  * Applies [maps] ([mw] x [mh], from nativeMaps) to [bitmap] (ARGB_8888 or RGBA_F16, mutable), in
- * place, as photograin::applyStyleMaps does with the same [x0], [y0], [sx], [sy] and [amount].
+ * place, as photograin::applyStyleMaps does with the same [x0], [y0], [sx], [sy], [amount] and
+ * [nearest].
  */
 JNIEXPORT void JNICALL
 Java_io_github_steve_1linux_photograin_data_AiStylizer_nativeApply(
         JNIEnv* env, jobject, jfloatArray maps, jint mw, jint mh, jobject bitmap, jdouble x0, jdouble y0, jdouble sx,
-        jdouble sy, jfloat amount) {
+        jdouble sy, jfloat amount, jboolean nearest) {
     if (env->GetArrayLength(maps) != static_cast<jsize>(mw) * mh * 6) {
         throwIo(env, "The maps do not match their size");
         return;
@@ -908,7 +926,7 @@ Java_io_github_steve_1linux_photograin_data_AiStylizer_nativeApply(
     if (fits) {
         jfloat* m = env->GetFloatArrayElements(maps, nullptr);
         photograin::applyStyleMaps(m, mw, mh, rgb.data(), static_cast<int>(info.width), static_cast<int>(info.height),
-                                   x0, y0, sx, sy, amount);
+                                   x0, y0, sx, sy, amount, nearest == JNI_TRUE);
         env->ReleaseFloatArrayElements(maps, m, JNI_ABORT);
         fromFloats(rgb.data(), pixels, info);
     }

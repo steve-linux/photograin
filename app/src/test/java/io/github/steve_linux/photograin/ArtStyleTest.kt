@@ -26,10 +26,20 @@ class ArtStyleTest {
     }
 
     @Test
-    fun onlyTheComicNeedsNoPack() {
-        assertFalse(ArtStyle.COMIC.needsPack)
-        for (style in ArtStyle.entries - ArtStyle.COMIC) {
+    fun onlyTheFiltersNeedNoPack() {
+        val filters = ArtStyle.entries.filter { it.kind == ArtStyle.Kind.FILTER }
+        assertEquals(listOf("comic", "popart", "pixel", "watercolor", "oil"), filters.map { it.id })
+        for (style in filters) {
+            assertFalse(style.needsPack)
+            assertNull(style.model)
+            assertTrue(style.hasOptions)
+        }
+        // Each filter has its own number in stylizer.h.
+        assertEquals(listOf(0, 1, 2, 3, 4), filters.map { it.filter })
+        for (style in ArtStyle.entries - filters.toSet()) {
             assertTrue(style.needsPack)
+            assertFalse(style.hasOptions)
+            assertEquals(ArtStyle.Mapping.GUIDED, style.mapping)
             assertTrue(style.model in ModelPack.STYLES.files)
             style.head?.let { assertTrue(it in ModelPack.STYLES.files) }
         }
@@ -61,11 +71,19 @@ class ArtStyleTest {
     }
 
     @Test
-    fun onlyTheComicSlidersChangeWhatIsWorkedOut() {
+    fun onlyTheSlidersOfTheFiltersChangeWhatIsWorkedOut() {
         assertNull(StyleKey.of(Adjustments()))
         val anime = Adjustments(artStyle = ArtStyle.ANIME.id)
-        assertEquals(StyleKey.of(anime), StyleKey.of(anime.copy(comicLines = 0.1f, artStyleAmount = 0.3f)))
+        assertEquals(StyleKey.of(anime), StyleKey.of(anime.copy(artStyleA = 0.1f, artStyleAmount = 0.3f)))
         val comic = Adjustments(artStyle = ArtStyle.COMIC.id)
-        assertFalse(StyleKey.of(comic) == StyleKey.of(comic.copy(comicLines = 0.1f)))
+        assertFalse(StyleKey.of(comic) == StyleKey.of(comic.copy(artStyleA = 0.1f)))
+        val oil = Adjustments(artStyle = ArtStyle.OIL.id)
+        assertFalse(StyleKey.of(oil) == StyleKey.of(oil.copy(artStyleB = 0.9f)))
+    }
+
+    @Test
+    fun pixelArtKeepsItsBlocksSharp() {
+        assertEquals(ArtStyle.Mapping.NEAREST, ArtStyle.PIXEL_ART.mapping)
+        assertEquals(ArtStyle.Mapping.GUIDED, ArtStyle.COMIC.mapping)
     }
 }

@@ -52,7 +52,8 @@ object AiStylizer {
      * A style worked out on a [width] x [height] copy of a photo: for each of its pixels, the a
      * and b of R, G and B for which the styled pixel is a * photo + b.
      */
-    class Maps(val values: FloatArray, val width: Int, val height: Int)
+    /** [values] has 6 floats a pixel; with [nearest], each pixel of the photo reads the nearest one. */
+    class Maps(val values: FloatArray, val width: Int, val height: Int, val nearest: Boolean = false)
 
     private val loaded by lazy { runCatching { System.loadLibrary("photograin_ai") }.isSuccess }
 
@@ -124,7 +125,8 @@ object AiStylizer {
 
     /**
      * [work] (a [workCopy], stored with orientation [base]) in [style], as a new bitmap of the same
-     * size, or null when [progress] stopped the work. [lines] and [colors] are the comic style's.
+     * size, or null when [progress] stopped the work. [optionA] and [optionB] are the sliders of the
+     * filters ([Adjustments.artStyleA], [Adjustments.artStyleB]).
      * With the faces pack, DCT-Net's faces go through its head model, lined up as its pipeline
      * does. Blocking: call from a background thread.
      */
@@ -134,17 +136,17 @@ object AiStylizer {
         work: Bitmap,
         style: ArtStyle,
         base: BaseOrientation,
-        lines: Float,
-        colors: Float,
+        optionA: Float,
+        optionB: Float,
         progress: Progress = Progress { _, _ -> true },
     ): Bitmap? {
         val out = Bitmap.createBitmap(work.width, work.height, Bitmap.Config.ARGB_8888, false, work.colorSpace!!)
         try {
             val done = when (style.kind) {
-                ArtStyle.Kind.COMIC -> {
+                ArtStyle.Kind.FILTER -> {
                     if (!loaded) throw IOException("The styles are not available on this device")
                     if (!progress.step(0, 1)) false else {
-                        nativeComic(work, out, lines, colors)
+                        nativeFilter(work, out, style.filter, optionA, optionB)
                         progress.step(1, 1)
                     }
                 }
@@ -162,9 +164,17 @@ object AiStylizer {
         return out
     }
 
-    /** The maps that carry [styled] (from [stylize]) over larger copies of the photo of [work]. */
-    fun maps(work: Bitmap, styled: Bitmap): Maps =
-        Maps(nativeMaps(work, styled, MAP_RADIUS, MAP_EPS) ?: throw IOException("Cannot work out the style"), work.width, work.height)
+    /**
+     * The maps that carry [styled] (from [stylize]) over larger copies of the photo of [work], as
+     * [style]'s [ArtStyle.mapping] says.
+     */
+    fun maps(work: Bitmap, styled: Bitmap, style: ArtStyle): Maps = Maps(
+        nativeMaps(work, styled, MAP_RADIUS, MAP_EPS, style.mapping != ArtStyle.Mapping.GUIDED)
+            ?: throw IOException("Cannot work out the style"),
+        work.width,
+        work.height,
+        style.mapping == ArtStyle.Mapping.NEAREST,
+    )
 
     /**
      * Moves [bitmap] (mutable, ARGB_8888 or RGBA_F16) towards the style of [maps] by [amount]
@@ -179,7 +189,7 @@ object AiStylizer {
         val py = rect.height() / bitmap.height.toDouble()
         val x0 = (rect.left + 0.5 * px) * kx - 0.5
         val y0 = (rect.top + 0.5 * py) * ky - 0.5
-        nativeApply(maps.values, maps.width, maps.height, bitmap, x0, y0, px * kx, py * ky, amount)
+        nativeApply(maps.values, maps.width, maps.height, bitmap, x0, y0, px * kx, py * ky, amount, maps.nearest)
     }
 
     /** The cartoon of [work] into [out]: the model of the whole photo, then the faces. */
@@ -338,12 +348,13 @@ object AiStylizer {
     @JvmStatic private external fun nativeUsesGpu(handle: Long): Boolean
     @JvmStatic private external fun nativeFree(handle: Long)
     @JvmStatic private external fun nativeRun(handle: Long, input: Bitmap, output: Bitmap, progress: Progress): Boolean
-    @JvmStatic private external fun nativeComic(input: Bitmap, output: Bitmap, lines: Float, colors: Float)
+    @JvmStatic private external fun nativeFilter(input: Bitmap, output: Bitmap, filter: Int, a: Float, b: Float)
     @JvmStatic private external fun nativeCopy(input: Bitmap, output: Bitmap)
     @JvmStatic private external fun nativeBlendHead(styled: Bitmap, head: Bitmap, mask: Bitmap)
-    @JvmStatic private external fun nativeMaps(guide: Bitmap, styled: Bitmap, radius: Int, eps: Float): FloatArray?
+    @JvmStatic private external fun nativeMaps(guide: Bitmap, styled: Bitmap, radius: Int, eps: Float, direct: Boolean): FloatArray?
     @JvmStatic private external fun nativeApply(
         maps: FloatArray, mw: Int, mh: Int, bitmap: Bitmap, x0: Double, y0: Double, sx: Double, sy: Double, amount: Float,
+        nearest: Boolean,
     )
 }
 
@@ -358,8 +369,8 @@ class AiStyleSource(
     private val orientation: BaseOrientation,
     private val style: ArtStyle,
     private val amount: Float,
-    private val lines: Float,
-    private val colors: Float,
+    private val optionA: Float,
+    private val optionB: Float,
 ) : RegionSource {
     override val width get() = base.width
     override val height get() = base.height
@@ -379,10 +390,10 @@ class AiStyleSource(
             whole.recycle()
         }
         try {
-            val styled = AiStylizer.stylize(context, work, style, orientation, lines, colors)
+            val styled = AiStylizer.stylize(context, work, style, orientation, optionA, optionB)
                 ?: throw IOException("The style was stopped")
             try {
-                AiStylizer.maps(work, styled)
+                AiStylizer.maps(work, styled, style)
             } finally {
                 styled.recycle()
             }

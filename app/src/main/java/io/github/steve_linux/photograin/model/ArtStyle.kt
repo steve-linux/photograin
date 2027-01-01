@@ -2,12 +2,12 @@
 package io.github.steve_linux.photograin.model
 
 /**
- * An artistic style for the whole photo: the comic filter, which needs no model, or one of the
- * AI styles of the styles pack ([ModelPack.STYLES]), which turn the photo into a cartoon
- * (DCT-Net) or a painting (Fast Neural Style). docs/MODELS.md says where each comes from. The
- * style is worked out on a copy of the photo of about [workLongEdge] pixels, the size its model
- * was trained at (how large its strokes are depends on it), and carried over the photo at any
- * size by a guided filter, which keeps its sharp edges.
+ * An artistic style for the whole photo: one of the filters that need no model (comic, pop art,
+ * pixel art, watercolour, oil painting), or one of the AI styles of the styles pack
+ * ([ModelPack.STYLES]), which turn the photo into a cartoon (DCT-Net) or a painting (Fast Neural
+ * Style). docs/MODELS.md says where each comes from. The style is worked out on a copy of the
+ * photo of about [Kind.workLongEdge] pixels, the size its model was trained at (how large its
+ * strokes are depends on it), and carried over the photo at any size as [mapping] says.
  */
 enum class ArtStyle(
     /** Stored in the edit, so a renamed entry keeps reading old edits. */
@@ -20,8 +20,18 @@ enum class ArtStyle(
      * finds them. The styles without one have a single model for the faces and the rest.
      */
     val head: String? = null,
+    /** The filter in stylizer.h, for the styles without a model (AiStylizer.nativeFilter). */
+    val filter: Int = -1,
+    val mapping: Mapping = Mapping.GUIDED,
+    /** The default of the style's two sliders, [Adjustments.artStyleA] and [Adjustments.artStyleB]; NaN for none. */
+    val defaultA: Float = Float.NaN,
+    val defaultB: Float = Float.NaN,
 ) {
-    COMIC("comic", Kind.COMIC),
+    COMIC("comic", Kind.FILTER, filter = 0, defaultA = 0.6f, defaultB = 0.4f),
+    POP_ART("popart", Kind.FILTER, filter = 1, mapping = Mapping.DIRECT, defaultA = 0.6f, defaultB = 0.25f),
+    PIXEL_ART("pixel", Kind.FILTER, filter = 2, mapping = Mapping.NEAREST, defaultA = 0.5f, defaultB = 0.5f),
+    WATERCOLOR("watercolor", Kind.FILTER, filter = 3, mapping = Mapping.DIRECT, defaultA = 0.5f, defaultB = 0.5f),
+    OIL("oil", Kind.FILTER, filter = 4, mapping = Mapping.DIRECT, defaultA = 0.5f, defaultB = 0.5f),
     ANIME("anime", Kind.CARTOON, "dct_anime_bg.bin", "dct_anime_h.bin"),
     CARTOON_3D("3d", Kind.CARTOON, "dct_3d_bg.bin"),
     HAND_DRAWN("handdrawn", Kind.CARTOON, "dct_handdrawn_bg.bin", "dct_handdrawn_h.bin"),
@@ -41,15 +51,32 @@ enum class ArtStyle(
         /** The model description in the pack, shared by every style of the kind. */
         val param: String?,
     ) {
-        COMIC(1280, -1, null),
+        /** The filters without a model: their strokes, dots and blocks are sized for this. */
+        FILTER(1280, -1, null),
         /** DCT-Net was trained on photos of about 720 pixels on the short side. */
         CARTOON(1280, 0, "dct.ncnn.param"),
         /** Fast Neural Style's strokes are a few dozen pixels across at this size. */
         PAINTING(1024, 1, "fns.ncnn.param"),
     }
 
+    /** How the style, worked out on the small copy, is carried over the photo at its size. */
+    enum class Mapping {
+        /**
+         * A guided filter (AiStylizer.maps): the style's colours over the photo's own detail, with
+         * the style's sharp edges.
+         */
+        GUIDED,
+        /** The style itself, enlarged smoothly: for textures of its own (dots, paper, paint). */
+        DIRECT,
+        /** The style itself, enlarged to the nearest pixel: for the blocks of pixel art. */
+        NEAREST,
+    }
+
     /** Whether the style needs the styles pack. */
-    val needsPack: Boolean get() = kind != Kind.COMIC
+    val needsPack: Boolean get() = kind != Kind.FILTER
+
+    /** Whether the style has the two sliders [defaultA] and [defaultB]. */
+    val hasOptions: Boolean get() = !defaultA.isNaN()
 
     companion object {
         /** The mask DCT-Net blends a stylized head back into the photo with, in the pack. */

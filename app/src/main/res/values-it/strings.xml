@@ -1369,6 +1369,14 @@
     <string name="art_style_cartoon">Cartoon (IA)</string>
     <string name="art_style_painting">Pittura (IA)</string>
     <string name="art_style_comic">Fumetto</string>
+    <string name="art_style_popart">Pop art</string>
+    <string name="art_style_pixel">Pixel art</string>
+    <string name="art_style_watercolor">Acquerello</string>
+    <string name="art_style_oil">Pittura a olio</string>
+    <string name="art_style_pixel_size">Dimensione pixel</string>
+    <string name="art_style_brush">Pennello</string>
+    <string name="art_style_paper">Carta</string>
+    <string name="art_style_relief">Rilievo</string>
     <string name="art_style_anime">Anime</string>
     <string name="art_style_3d">3D</string>
     <string name="art_style_handdrawn">Disegno a mano</string>
@@ -1383,7 +1391,7 @@
     <string name="art_style_comic_lines">Contorni</string>
     <string name="art_style_comic_colors">Colori</string>
     <string name="art_style_working">Applicazione dello stile… %1$d%%</string>
-    <string name="art_style_pack_missing">Gli stili cartoon e pittura richiedono il loro pacchetto: scarica photograin-styles.zip col browser e importalo in Impostazioni → Modelli IA. Lo stile Fumetto funziona anche senza.</string>
+    <string name="art_style_pack_missing">Gli stili cartoon e pittura richiedono il loro pacchetto: scarica photograin-styles.zip col browser e importalo in Impostazioni → Modelli IA. Gli stili senza IA funzionano anche senza.</string>
     <string name="art_style_faces_hint">Con il pacchetto Volti installato, gli stili cartoon disegnano anche i volti con un modello tutto loro, come in un ritratto.</string>
     <string name="art_style_hint">Lo stile è calcolato sul telefono, senza internet, e applicato prima delle altre modifiche: luce, colore ed effetti continuano a funzionare sopra.</string>
     <string name="msg_style_failed">Impossibile applicare lo stile</string>

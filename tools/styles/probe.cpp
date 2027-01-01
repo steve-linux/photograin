@@ -2,7 +2,7 @@
 // Runs the app's stylizer.cpp on the PC, for verify.py: reads w x h RGB floats (0..1) from a file
 // and writes the result the same way.
 //   probe style <param> <bin> <kind 0|1> <in.f32> <w> <h> <out.f32>
-//   probe comic <lines> <colors> <in.f32> <w> <h> <out.f32>
+//   probe comic|popart|pixel|watercolor|oil <a> <b> <in.f32> <w> <h> <out.f32>
 //   probe upsample <small.f32> <styled.f32> <sw> <sh> <big.f32> <w> <h> <out.f32>
 #include <cstdio>
 #include <cstdlib>
@@ -50,11 +50,16 @@ int main(int argc, char** argv) {
         writeFloats(argv[8], out);
         return 0;
     }
-    if (mode == "comic" && argc == 8) {
+    if (argc == 8 && (mode == "comic" || mode == "popart" || mode == "pixel" || mode == "watercolor" || mode == "oil")) {
         const int w = std::atoi(argv[5]), h = std::atoi(argv[6]);
         std::vector<float> rgb = readFloats(argv[4], static_cast<size_t>(w) * h * 3);
         std::vector<float> out(rgb.size());
-        photograin::comicFilter(rgb.data(), w, h, out.data(), std::atof(argv[2]), std::atof(argv[3]));
+        const float a = std::atof(argv[2]), b = std::atof(argv[3]);
+        if (mode == "comic") photograin::comicFilter(rgb.data(), w, h, out.data(), a, b);
+        if (mode == "popart") photograin::popArtFilter(rgb.data(), w, h, out.data(), a, b);
+        if (mode == "pixel") photograin::pixelArtFilter(rgb.data(), w, h, out.data(), a, b);
+        if (mode == "watercolor") photograin::watercolorFilter(rgb.data(), w, h, out.data(), a, b);
+        if (mode == "oil") photograin::oilPaintFilter(rgb.data(), w, h, out.data(), a, b);
         writeFloats(argv[7], out);
         return 0;
     }

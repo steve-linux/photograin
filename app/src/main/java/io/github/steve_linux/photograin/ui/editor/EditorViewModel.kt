@@ -345,12 +345,12 @@ class DenoisedPreview(val of: Bitmap, val full: Bitmap)
 /** The artistic style [key] worked out on the preview [of], as the maps that carry it over the preview. */
 class StyledPreview(val of: Bitmap, val key: StyleKey, val maps: AiStylizer.Maps)
 
-/** What the maps of an artistic style depend on: the style, and for the comic style its sliders. */
-data class StyleKey(val style: ArtStyle, val lines: Float, val colors: Float) {
+/** What the maps of an artistic style depend on: the style, and for the filters their sliders. */
+data class StyleKey(val style: ArtStyle, val a: Float, val b: Float) {
     companion object {
         fun of(a: Adjustments): StyleKey? {
             val style = ArtStyle.byId(a.artStyle) ?: return null
-            return if (style == ArtStyle.COMIC) StyleKey(style, a.comicLines, a.comicColors) else StyleKey(style, 0f, 0f)
+            return if (style.hasOptions) StyleKey(style, a.artStyleA, a.artStyleB) else StyleKey(style, 0f, 0f)
         }
     }
 }
@@ -1983,7 +1983,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * Keeps [EditorUiState.styledPreview] in step with the artistic style. The style is worked out
-     * once per preview and style (for the comic style, per position of its sliders), on the
+     * once per preview and style (for the filters, per position of their sliders), on the
      * preview without its AI noise reduction, as the export works it out on the photo; a new
      * strength, or the noise reduction, only applies its maps to the preview again.
      */
@@ -2012,7 +2012,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                 val (image, key, _) = wanted
                 val current = _state.value.styled
                 if (current != null && current.of === image.preview && current.key == key) return@collectLatest
-                // The comic sliders move it often: work only once they rest for a moment.
+                // The sliders of the filters move it often: work only once they rest for a moment.
                 if (current?.key?.style == key.style) delay(STYLE_DELAY_MS)
                 _state.update { it.copy(styleProgress = 0f) }
                 val maps = try {
@@ -2020,13 +2020,13 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                         val job = coroutineContext[Job]
                         val work = AiStylizer.workCopy(image.preview, key.style)
                         try {
-                            val styled = AiStylizer.stylize(app, work, key.style, image.base, key.lines, key.colors) { done, total ->
+                            val styled = AiStylizer.stylize(app, work, key.style, image.base, key.a, key.b) { done, total ->
                                 _state.update { it.copy(styleProgress = if (total > 0) done / total.toFloat() else 1f) }
                                 job?.isActive != false
                             }
                             styled?.let {
                                 try {
-                                    AiStylizer.maps(work, it)
+                                    AiStylizer.maps(work, it, key.style)
                                 } finally {
                                     it.recycle()
                                 }
@@ -2084,7 +2084,15 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Chooses the artistic style, or none with null. */
     fun setArtStyle(style: ArtStyle?) {
-        updateLive { e -> e.copy(adjustments = e.adjustments.copy(artStyle = style?.id ?: "", artStyleAmount = 1f)) }
+        updateLive { e ->
+            val a = e.adjustments
+            e.copy(adjustments = a.copy(
+                artStyle = style?.id ?: "",
+                artStyleAmount = 1f,
+                artStyleA = style?.defaultA?.takeIf { !it.isNaN() } ?: a.artStyleA,
+                artStyleB = style?.defaultB?.takeIf { !it.isNaN() } ?: a.artStyleB,
+            ))
+        }
         commit()
     }
 
@@ -2093,12 +2101,12 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         e.copy(adjustments = e.adjustments.copy(artStyleAmount = amount.coerceIn(0f, 1f)))
     }
 
-    /** Live update of the comic style's contours and colours; [commit] when the slider is released. */
-    fun setComic(lines: Float? = null, colors: Float? = null) = updateLive { e ->
+    /** Live update of the two sliders of a filter style; [commit] when the slider is released. */
+    fun setArtStyleOptions(first: Float? = null, second: Float? = null) = updateLive { e ->
         val a = e.adjustments
         e.copy(adjustments = a.copy(
-            comicLines = (lines ?: a.comicLines).coerceIn(0f, 1f),
-            comicColors = (colors ?: a.comicColors).coerceIn(0f, 1f),
+            artStyleA = (first ?: a.artStyleA).coerceIn(0f, 1f),
+            artStyleB = (second ?: a.artStyleB).coerceIn(0f, 1f),
         ))
     }
 
@@ -3048,7 +3056,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         const val TAG = "EditorViewModel"
         const val DENOISE_BLEND_DELAY_MS = 80L
 
-        /** How long the comic sliders must rest before the style is worked out again. */
+        /** How long the sliders of the filters must rest before the style is worked out again. */
         const val STYLE_DELAY_MS = 250L
         const val SPOT_VIEW_DELAY_MS = 120L
 

@@ -556,7 +556,7 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                     progress = state.styleProgress,
                     onSelect = viewModel::setArtStyle,
                     onAmount = viewModel::setArtStyleAmount,
-                    onComic = { lines, colors -> viewModel.setComic(lines, colors) },
+                    onOptions = { first, second -> viewModel.setArtStyleOptions(first, second) },
                     onChangeFinished = viewModel::commit,
                 )
             } else if (state.tool == ToolGroup.LOOK) {

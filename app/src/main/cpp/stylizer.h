@@ -78,6 +78,42 @@ private:
 void comicFilter(const float* rgb, int w, int h, float* out, float lines, float colors);
 
 /**
+ * Pop art, without a model: few flat bands of lightness in saturated colours, halftone dots in the
+ * shadows, as in a printed comic, and bold contours. [lines] (0..1) is how dark the contours are,
+ * [colors] (0..1) how many bands there are, from 2 to 6.
+ */
+void popArtFilter(const float* rgb, int w, int h, float* out, float lines, float colors);
+
+/**
+ * Pixel art, without a model: the picture in square blocks, each of one colour of a small
+ * palette. [size] (0..1) is how large the blocks are, from 1/200 to 1/50 of the long side,
+ * [colors] (0..1) how many levels each of red, green and blue has, from 2 to 8. Meant to be
+ * enlarged with nearest sampling (applyStyleMaps with [nearest]), so the blocks stay sharp.
+ */
+void pixelArtFilter(const float* rgb, int w, int h, float* out, float size, float colors);
+
+/**
+ * Watercolour, without a model: flat washes of colour, lighter than the photo, with pigment
+ * gathering along their edges, uneven within and the grain of the paper. [brush] (0..1) is how
+ * large the washes are, [paper] (0..1) how strong the paper's grain and the unevenness are.
+ */
+void watercolorFilter(const float* rgb, int w, int h, float* out, float brush, float paper);
+
+/**
+ * Oil painting, without a model: a Kuwahara filter, which turns areas into strokes of one
+ * colour with sharp edges, and the relief of thick paint lit from the top left. [brush] (0..1)
+ * is how large the strokes are, [relief] (0..1) how much the paint stands out.
+ */
+void oilPaintFilter(const float* rgb, int w, int h, float* out, float brush, float relief);
+
+/**
+ * Maps (as styleMaps gives them) that give [styled] itself, whatever the photo under it: a = 0,
+ * b = the styled pixel. For the styles with textures of their own (dots, paper, paint, blocks),
+ * which the photo's detail must not show through.
+ */
+void directMaps(const float* styled, int w, int h, float* maps);
+
+/**
  * The guided filter of He, Sun and Tang (2010) as a map: for each pixel of the [w] x [h] images
  * [guide] (the photo) and [styled] (the photo in a style), per channel, the a and b for which
  * styled ≈ a * guide + b around it (a box of [radius] pixels, [eps] against flat areas), already
@@ -90,9 +126,10 @@ void styleMaps(const float* guide, const float* styled, int w, int h, int radius
  * Applies [maps] ([mw] x [mh], from styleMaps) to the [w] x [h] RGB floats [rgb], in place:
  * pixel (x, y) reads the maps at (x0 + x * sx, y0 + y * sy), in pixels of the maps, bilinearly,
  * and moves towards a * pixel + b by [amount] (0..1). The pixel's values are clamped to 0..1
- * where the style is worked out, as the maps were.
+ * where the style is worked out, as the maps were. With [nearest], each pixel reads the nearest
+ * pixel of the maps instead.
  */
 void applyStyleMaps(const float* maps, int mw, int mh, float* rgb, int w, int h, double x0, double y0, double sx,
-                    double sy, float amount);
+                    double sy, float amount, bool nearest = false);
 
 }  // namespace photograin

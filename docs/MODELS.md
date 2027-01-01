@@ -594,7 +594,14 @@ per ncnn con pesi in fp16 da [`tools/styles/convert.sh`](../tools/styles/convert
 «Fumetto» non è nel pacchetto: è un filtro scritto per Photograin (`comicFilter` in
 `app/src/main/cpp/stylizer.cpp`): levigatura bilaterale che conserva i bordi, luminosità divisa in
 bande morbide e contorni da una differenza di gaussiane, come in Winnemöller, Olsen e Gooch,
-«Real-Time Video Abstraction», SIGGRAPH 2006.
+«Real-Time Video Abstraction», SIGGRAPH 2006. Nello stesso file, senza modelli né dati esterni:
+«Pop art» (`popArtFilter`: bande di luminosità in colori saturi, retino a punti a 45° nelle ombre,
+contorni), «Pixel art» (`pixelArtFilter`: media a blocchi e pochi livelli per canale, portata sulla
+foto col pixel più vicino), «Acquerello» (`watercolorFilter`: velature spostate da un rumore
+frattale, pigmento che si accumula sui bordi, grana della carta) e «Pittura a olio»
+(`oilPaintFilter`: filtro di Kuwahara, Kuwahara et al. 1976, e rilievo illuminato da sinistra in
+alto). Questi quattro, che hanno trame proprie, sono portati sulla foto così come sono
+(`directMaps`) invece che col filtro guidato, che farebbe riaffiorare i dettagli della foto.
 
 - **DCT-Net** (Yifang Men et al., «DCT-Net: Domain-Calibrated Translation for Portrait
   Stylization», SIGGRAPH 2022), Alibaba DAMO Academy: cinque stili cartoon, Anime, 3D, Disegno a

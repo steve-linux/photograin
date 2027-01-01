@@ -43,8 +43,8 @@ data class Preset(
         // The artistic style is chosen for the photo on its own, not by the presets.
         artStyle = current.artStyle,
         artStyleAmount = current.artStyleAmount,
-        comicLines = current.comicLines,
-        comicColors = current.comicColors,
+        artStyleA = current.artStyleA,
+        artStyleB = current.artStyleB,
         // A RAW white balance belongs to the light the photo was taken in.
         rawWhiteBalance = current.rawWhiteBalance,
     ))

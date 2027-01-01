@@ -24,9 +24,9 @@ import io.github.steve_linux.photograin.ui.components.horizontalScrollWithHint
 import kotlin.math.roundToInt
 
 /**
- * The artistic styles of the whole photo: the comic filter, always there, and the cartoons and
- * paintings of the styles pack, with the style's strength and, for the comic, its contours and
- * colours.
+ * The artistic styles of the whole photo: the filters without a model, always there, and the
+ * cartoons and paintings of the styles pack, with the style's strength and, for the filters, their
+ * two sliders.
  */
 @Composable
 fun ArtStylePanel(
@@ -37,7 +37,7 @@ fun ArtStylePanel(
     progress: Float?,
     onSelect: (ArtStyle?) -> Unit,
     onAmount: (Float) -> Unit,
-    onComic: (lines: Float?, colors: Float?) -> Unit,
+    onOptions: (first: Float?, second: Float?) -> Unit,
     onChangeFinished: () -> Unit,
 ) {
     val selected = ArtStyle.byId(adjustments.artStyle)
@@ -51,7 +51,7 @@ fun ArtStylePanel(
         Title(R.string.art_style_classic)
         StyleRow {
             FilterChip(selected = selected == null, onClick = { onSelect(null) }, label = { Text(stringResource(R.string.look_none)) })
-            StyleChip(ArtStyle.COMIC, selected, enabled = true, onSelect)
+            for (style in ArtStyle.entries.filter { it.kind == ArtStyle.Kind.FILTER }) StyleChip(style, selected, enabled = true, onSelect)
         }
         Title(R.string.art_style_cartoon)
         StyleRow {
@@ -84,25 +84,25 @@ fun ArtStylePanel(
                 onChangeFinished = onChangeFinished,
                 onReset = { onAmount(1f); onChangeFinished() },
             )
-            if (selected == ArtStyle.COMIC) {
-                val defaults = Adjustments()
+            if (selected.hasOptions) {
+                val (first, second) = optionLabels(selected)
                 ParamSlider(
-                    label = stringResource(R.string.art_style_comic_lines),
-                    value = adjustments.comicLines,
+                    label = stringResource(first),
+                    value = adjustments.artStyleA,
                     range = 0f..1f,
-                    display = "${(adjustments.comicLines * 100).roundToInt()}",
-                    onChange = { onComic(it, null) },
+                    display = "${(adjustments.artStyleA * 100).roundToInt()}",
+                    onChange = { onOptions(it, null) },
                     onChangeFinished = onChangeFinished,
-                    onReset = { onComic(defaults.comicLines, null); onChangeFinished() },
+                    onReset = { onOptions(selected.defaultA, null); onChangeFinished() },
                 )
                 ParamSlider(
-                    label = stringResource(R.string.art_style_comic_colors),
-                    value = adjustments.comicColors,
+                    label = stringResource(second),
+                    value = adjustments.artStyleB,
                     range = 0f..1f,
-                    display = "${3 + (adjustments.comicColors * 9).roundToInt()}",
-                    onChange = { onComic(null, it) },
+                    display = optionBDisplay(selected, adjustments.artStyleB),
+                    onChange = { onOptions(null, it) },
                     onChangeFinished = onChangeFinished,
-                    onReset = { onComic(null, defaults.comicColors); onChangeFinished() },
+                    onReset = { onOptions(null, selected.defaultB); onChangeFinished() },
                 )
             }
             Hint(R.string.art_style_hint)
@@ -148,9 +148,29 @@ private fun StyleRow(content: @Composable () -> Unit) {
     ) { content() }
 }
 
+/** The names of the two sliders of a filter style. */
+private fun optionLabels(style: ArtStyle): Pair<Int, Int> = when (style) {
+    ArtStyle.PIXEL_ART -> R.string.art_style_pixel_size to R.string.art_style_comic_colors
+    ArtStyle.WATERCOLOR -> R.string.art_style_brush to R.string.art_style_paper
+    ArtStyle.OIL -> R.string.art_style_brush to R.string.art_style_relief
+    else -> R.string.art_style_comic_lines to R.string.art_style_comic_colors
+}
+
+/** The second slider as the filter reads it: a number of colours where it is one, else 0..100. */
+private fun optionBDisplay(style: ArtStyle, value: Float): String = when (style) {
+    ArtStyle.COMIC -> "${3 + (value * 9).roundToInt()}"
+    ArtStyle.POP_ART -> "${2 + (value * 4).roundToInt()}"
+    ArtStyle.PIXEL_ART -> "${2 + (value * 6).roundToInt()}"
+    else -> "${(value * 100).roundToInt()}"
+}
+
 @StringRes
 internal fun styleLabel(style: ArtStyle): Int = when (style) {
     ArtStyle.COMIC -> R.string.art_style_comic
+    ArtStyle.POP_ART -> R.string.art_style_popart
+    ArtStyle.PIXEL_ART -> R.string.art_style_pixel
+    ArtStyle.WATERCOLOR -> R.string.art_style_watercolor
+    ArtStyle.OIL -> R.string.art_style_oil
     ArtStyle.ANIME -> R.string.art_style_anime
     ArtStyle.CARTOON_3D -> R.string.art_style_3d
     ArtStyle.HAND_DRAWN -> R.string.art_style_handdrawn

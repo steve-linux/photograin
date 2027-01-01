@@ -1383,6 +1383,14 @@
     <string name="art_style_cartoon">Cartoon (AI)</string>
     <string name="art_style_painting">Painting (AI)</string>
     <string name="art_style_comic">Comic</string>
+    <string name="art_style_popart">Pop art</string>
+    <string name="art_style_pixel">Pixel art</string>
+    <string name="art_style_watercolor">Watercolour</string>
+    <string name="art_style_oil">Oil painting</string>
+    <string name="art_style_pixel_size">Pixel size</string>
+    <string name="art_style_brush">Brush</string>
+    <string name="art_style_paper">Paper</string>
+    <string name="art_style_relief">Relief</string>
     <string name="art_style_anime">Anime</string>
     <string name="art_style_3d">3D</string>
     <string name="art_style_handdrawn">Hand-drawn</string>
@@ -1397,7 +1405,7 @@
     <string name="art_style_comic_lines">Contours</string>
     <string name="art_style_comic_colors">Colours</string>
     <string name="art_style_working">Applying the style… %1$d%%</string>
-    <string name="art_style_pack_missing">The cartoon and painting styles need their model pack: download photograin-styles.zip with the browser and import it in Settings → AI models. The comic style works without it.</string>
+    <string name="art_style_pack_missing">The cartoon and painting styles need their model pack: download photograin-styles.zip with the browser and import it in Settings → AI models. The styles without AI work without it.</string>
     <string name="art_style_faces_hint">With the faces pack installed, the cartoon styles also draw faces with a model of their own, as in a portrait.</string>
     <string name="art_style_hint">The style is worked out on the phone, offline, and applied before the other edits: light, colour and effects still work on top of it.</string>
     <string name="msg_style_failed">Could not apply the style</string>
