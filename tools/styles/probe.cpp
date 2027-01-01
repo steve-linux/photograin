@@ -50,6 +50,29 @@ int main(int argc, char** argv) {
         writeFloats(argv[8], out);
         return 0;
     }
+    if (mode == "transfer" && argc == 11) {
+        // transfer <code.param> <code.bin> <transfer.param> <transfer.bin> <style.f32 256x256> <in.f32> <w> <h> <out.f32>
+        const int w = std::atoi(argv[8]), h = std::atoi(argv[9]);
+        std::vector<float> style = readFloats(argv[6], static_cast<size_t>(Stylizer::kCodeImage) * Stylizer::kCodeImage * 3);
+        std::vector<float> rgb = readFloats(argv[7], static_cast<size_t>(w) * h * 3);
+        Stylizer coder, transfer;
+        std::string error;
+        std::vector<float> code(Stylizer::kCodeSize), out(rgb.size());
+        if (!coder.loadFiles(argv[2], argv[3], Stylizer::kStyleCode, false, &error) ||
+            !coder.styleCode(style.data(), code.data(), &error) ||
+            !transfer.loadFiles(argv[4], argv[5], Stylizer::kTransfer, false, &error)) {
+            std::fprintf(stderr, "%s\n", error.c_str());
+            return 1;
+        }
+        transfer.setStyleCode(code.data());
+        if (!transfer.run(rgb.data(), w, h, out.data(), [](int, int) { return true; }, &error)) {
+            std::fprintf(stderr, "%s\n", error.c_str());
+            return 1;
+        }
+        writeFloats(argv[10], out);
+        writeFloats((std::string(argv[10]) + ".code").c_str(), code);
+        return 0;
+    }
     if (argc == 8 && (mode == "comic" || mode == "popart" || mode == "pixel" || mode == "watercolor" || mode == "oil")) {
         const int w = std::atoi(argv[5]), h = std::atoi(argv[6]);
         std::vector<float> rgb = readFloats(argv[4], static_cast<size_t>(w) * h * 3);

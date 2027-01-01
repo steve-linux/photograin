@@ -691,6 +691,51 @@ Java_io_github_steve_1linux_photograin_data_AiStylizer_nativeLoad(
     return reinterpret_cast<jlong>(stylizer);
 }
 
+/**
+ * The style code (Stylizer::styleCode) of [style], a Stylizer::kCodeImage square bitmap, with the
+ * style code model [handle]; null after throwing.
+ */
+JNIEXPORT jfloatArray JNICALL
+Java_io_github_steve_1linux_photograin_data_AiStylizer_nativeStyleCode(JNIEnv* env, jobject, jlong handle, jobject style) {
+    AndroidBitmapInfo info;
+    uint8_t* pixels = lockAny(env, style, &info);
+    if (pixels == nullptr) return nullptr;
+    std::vector<float> rgb;
+    bool fits = photograin::fitsInMemory([&] { rgb = toFloats(pixels, info); });
+    AndroidBitmap_unlockPixels(env, style);
+    if (info.width != Stylizer::kCodeImage || info.height != Stylizer::kCodeImage) {
+        throwIo(env, "The style image has the wrong size");
+        return nullptr;
+    }
+    std::vector<float> code(Stylizer::kCodeSize);
+    std::string error;
+    bool ok = false;
+    fits = fits && photograin::fitsInMemory([&] { ok = reinterpret_cast<Stylizer*>(handle)->styleCode(rgb.data(), code.data(), &error); });
+    if (!fits) {
+        photograin::throwOutOfMemory(env);
+        return nullptr;
+    }
+    if (!ok) {
+        throwIo(env, error);
+        return nullptr;
+    }
+    jfloatArray out = env->NewFloatArray(Stylizer::kCodeSize);
+    if (out != nullptr) env->SetFloatArrayRegion(out, 0, Stylizer::kCodeSize, code.data());
+    return out;
+}
+
+/** Gives the style transfer model [handle] the style [code] (Stylizer::kCodeSize floats) of its next runs. */
+JNIEXPORT void JNICALL
+Java_io_github_steve_1linux_photograin_data_AiStylizer_nativeSetStyleCode(JNIEnv* env, jobject, jlong handle, jfloatArray code) {
+    if (env->GetArrayLength(code) != Stylizer::kCodeSize) {
+        throwIo(env, "The style code has the wrong size");
+        return;
+    }
+    jfloat* values = env->GetFloatArrayElements(code, nullptr);
+    reinterpret_cast<Stylizer*>(handle)->setStyleCode(values);
+    env->ReleaseFloatArrayElements(code, values, JNI_ABORT);
+}
+
 JNIEXPORT jboolean JNICALL
 Java_io_github_steve_1linux_photograin_data_AiStylizer_nativeUsesGpu(JNIEnv*, jobject, jlong handle) {
     return reinterpret_cast<Stylizer*>(handle)->gpu();

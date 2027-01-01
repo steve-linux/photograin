@@ -555,6 +555,7 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                     facesPack = state.facesPack,
                     progress = state.styleProgress,
                     onSelect = viewModel::setArtStyle,
+                    onImage = viewModel::setArtStyleImage,
                     onAmount = viewModel::setArtStyleAmount,
                     onOptions = { first, second -> viewModel.setArtStyleOptions(first, second) },
                     onChangeFinished = viewModel::commit,

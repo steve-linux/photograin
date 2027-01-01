@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.steve_linux.photograin.ui.editor
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,6 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -36,11 +41,19 @@ fun ArtStylePanel(
     /** How far the style of the preview is (0..1), or null when it is not being worked out. */
     progress: Float?,
     onSelect: (ArtStyle?) -> Unit,
+    /** The picture chosen for the style copied from a picture. */
+    onImage: (Uri) -> Unit,
     onAmount: (Float) -> Unit,
     onOptions: (first: Float?, second: Float?) -> Unit,
     onChangeFinished: () -> Unit,
 ) {
     val selected = ArtStyle.byId(adjustments.artStyle)
+    val hasPicture = ArtStyle.decodeCode(adjustments.artStyleCode) != null
+    // The system photo picker: no permission needed.
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) onImage(uri)
+    }
+    fun pickPicture() = pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
     Column(
         Modifier
             .fillMaxWidth()
@@ -61,10 +74,26 @@ fun ArtStylePanel(
         StyleRow {
             for (style in ArtStyle.entries.filter { it.kind == ArtStyle.Kind.PAINTING }) StyleChip(style, selected, stylesPack, onSelect)
         }
+        Title(R.string.art_style_from_image_title)
+        StyleRow {
+            FilterChip(
+                selected = selected == ArtStyle.FROM_IMAGE,
+                enabled = stylesPack,
+                onClick = { if (hasPicture) onSelect(ArtStyle.FROM_IMAGE) else pickPicture() },
+                label = { Text(stringResource(R.string.art_style_from_image)) },
+            )
+            if (selected == ArtStyle.FROM_IMAGE || hasPicture) {
+                OutlinedButton(onClick = { pickPicture() }, enabled = stylesPack) {
+                    Text(stringResource(R.string.art_style_pick_image))
+                }
+            }
+        }
         if (!stylesPack) {
             Hint(R.string.art_style_pack_missing, error = true)
         } else if (selected?.kind == ArtStyle.Kind.CARTOON && !facesPack) {
             Hint(R.string.art_style_faces_hint)
+        } else if (selected == ArtStyle.FROM_IMAGE) {
+            Hint(if (hasPicture) R.string.art_style_from_image_hint else R.string.art_style_from_image_missing)
         }
         if (progress != null) {
             Text(
@@ -181,4 +210,5 @@ internal fun styleLabel(style: ArtStyle): Int = when (style) {
     ArtStyle.POINTILLISM -> R.string.art_style_pointillism
     ArtStyle.RAIN -> R.string.art_style_rain
     ArtStyle.UDNIE -> R.string.art_style_udnie
+    ArtStyle.FROM_IMAGE -> R.string.art_style_from_image
 }

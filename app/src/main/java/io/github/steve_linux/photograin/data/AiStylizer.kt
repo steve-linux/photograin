@@ -78,9 +78,12 @@ object AiStylizer {
     }
 
     @Synchronized
-    private fun handle(context: Context, kind: ArtStyle.Kind, name: String): Long {
+    private fun handle(context: Context, kind: ArtStyle.Kind, name: String): Long = handle(context, kind.param, name, kind.native)
+
+    @Synchronized
+    private fun handle(context: Context, paramName: String?, name: String, native: Int): Long {
         val model = ModelPacks.file(context, ModelPack.STYLES, name)
-        val param = kind.param?.let { ModelPacks.file(context, ModelPack.STYLES, it) }
+        val param = paramName?.let { ModelPacks.file(context, ModelPack.STYLES, it) }
         if (model == null || param == null) {
             free()
             throw IOException("The styles pack is not installed")
@@ -91,7 +94,7 @@ object AiStylizer {
             return it
         }
         while (handles.size >= MAX_LOADED) nativeFree(handles.remove(handles.keys.first())!!)
-        val handle = nativeLoad(param.path, model.path, kind.native, true)
+        val handle = nativeLoad(param.path, model.path, native, true)
         Log.i(TAG, "${model.name} on the " + if (nativeUsesGpu(handle)) "GPU" else "CPU")
         handles[model.path] = handle
         return handle
@@ -138,6 +141,8 @@ object AiStylizer {
         base: BaseOrientation,
         optionA: Float,
         optionB: Float,
+        /** For [ArtStyle.FROM_IMAGE], its code ([Adjustments.artStyleCode]). */
+        code: String = "",
         progress: Progress = Progress { _, _ -> true },
     ): Bitmap? {
         val out = Bitmap.createBitmap(work.width, work.height, Bitmap.Config.ARGB_8888, false, work.colorSpace!!)
@@ -151,6 +156,12 @@ object AiStylizer {
                     }
                 }
                 ArtStyle.Kind.PAINTING -> nativeRun(handle(context, style.kind, style.model!!), work, out, progress)
+                ArtStyle.Kind.TRANSFER -> {
+                    val values = ArtStyle.decodeCode(code) ?: throw IOException("No picture for the style")
+                    val handle = handle(context, style.kind, style.model!!)
+                    nativeSetStyleCode(handle, values)
+                    nativeRun(handle, work, out, progress)
+                }
                 ArtStyle.Kind.CARTOON -> cartoon(context, work, style, base, out, progress)
             }
             if (!done) {
@@ -162,6 +173,42 @@ object AiStylizer {
             throw e
         }
         return out
+    }
+
+    /**
+     * The style code of the picture at [uri] ([ArtStyle.CODE_SIZE] floats), for
+     * [ArtStyle.FROM_IMAGE]: its middle square, at the size the style prediction network reads.
+     * Blocking: call from a background thread.
+     */
+    @Synchronized
+    fun styleCode(context: Context, uri: android.net.Uri): FloatArray {
+        val resolver = context.contentResolver
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw IOException("Cannot read the picture")
+        var sample = 1
+        while (minOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= CODE_IMAGE) sample *= 2
+        val decoded = resolver.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply {
+                inSampleSize = sample
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+                inPreferredColorSpace = ColorSpaces.of(ColorProfile.SRGB)
+            })
+        } ?: throw IOException("Cannot read the picture")
+        val side = minOf(decoded.width, decoded.height)
+        val square = Bitmap.createBitmap(CODE_IMAGE, CODE_IMAGE, Bitmap.Config.ARGB_8888, false, ColorSpaces.of(ColorProfile.SRGB))
+        try {
+            val src = Rect((decoded.width - side) / 2, (decoded.height - side) / 2, 0, 0).apply {
+                right = left + side
+                bottom = top + side
+            }
+            Canvas(square).drawBitmap(decoded, src, Rect(0, 0, CODE_IMAGE, CODE_IMAGE), Paint(Paint.FILTER_BITMAP_FLAG))
+            val handle = handle(context, ArtStyle.CODE_PARAM, ArtStyle.CODE_MODEL, CODE_KIND)
+            return nativeStyleCode(handle, square) ?: throw IOException("Cannot work out the style of the picture")
+        } finally {
+            decoded.recycle()
+            square.recycle()
+        }
     }
 
     /**
@@ -344,12 +391,18 @@ object AiStylizer {
 
     private const val MAX_LOADED = 3
 
+    /** Stylizer::kStyleCode, and the side of the picture it reads (Stylizer::kCodeImage). */
+    private const val CODE_KIND = 2
+    private const val CODE_IMAGE = 256
+
     @JvmStatic private external fun nativeLoad(param: String, model: String, kind: Int, gpu: Boolean): Long
     @JvmStatic private external fun nativeUsesGpu(handle: Long): Boolean
     @JvmStatic private external fun nativeFree(handle: Long)
     @JvmStatic private external fun nativeRun(handle: Long, input: Bitmap, output: Bitmap, progress: Progress): Boolean
     @JvmStatic private external fun nativeFilter(input: Bitmap, output: Bitmap, filter: Int, a: Float, b: Float)
     @JvmStatic private external fun nativeCopy(input: Bitmap, output: Bitmap)
+    @JvmStatic private external fun nativeStyleCode(handle: Long, style: Bitmap): FloatArray?
+    @JvmStatic private external fun nativeSetStyleCode(handle: Long, code: FloatArray)
     @JvmStatic private external fun nativeBlendHead(styled: Bitmap, head: Bitmap, mask: Bitmap)
     @JvmStatic private external fun nativeMaps(guide: Bitmap, styled: Bitmap, radius: Int, eps: Float, direct: Boolean): FloatArray?
     @JvmStatic private external fun nativeApply(
@@ -371,6 +424,7 @@ class AiStyleSource(
     private val amount: Float,
     private val optionA: Float,
     private val optionB: Float,
+    private val code: String = "",
 ) : RegionSource {
     override val width get() = base.width
     override val height get() = base.height
@@ -390,7 +444,7 @@ class AiStyleSource(
             whole.recycle()
         }
         try {
-            val styled = AiStylizer.stylize(context, work, style, orientation, optionA, optionB)
+            val styled = AiStylizer.stylize(context, work, style, orientation, optionA, optionB, code)
                 ?: throw IOException("The style was stopped")
             try {
                 AiStylizer.maps(work, styled, style)

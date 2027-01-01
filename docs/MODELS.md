@@ -586,7 +586,7 @@ in più gruppi (si uniscono con «Unisci») o, più di rado, due persone simili 
 (si separano con «Non è questa persona»). YuNet vede volti da circa 10 a 300 pixel nel suo quadrato:
 in una foto di gruppo molto ampia i volti lontani possono sfuggire.
 
-## Stili artistici (DCT-Net, Fast Neural Style)
+## Stili artistici (DCT-Net, Fast Neural Style, Magenta)
 
 `photograin-styles.zip` contiene i modelli degli stili artistici di Stili → Artistici
 ([`ArtStyle`](../app/src/main/java/io/github/steve_linux/photograin/model/ArtStyle.kt)), convertiti
@@ -644,6 +644,30 @@ alto). Questi quattro, che hanno trame proprie, sono portati sulla foto così co
     dai pesi dell'ONNX (differenza da onnxruntime al più 0,001 su 0..255).
   - **Nell'app**: RGB 0..255 sulla copia intera di 1024 pixel sul lato lungo in una volta sola,
     perché le instance norm vedono tutta la foto; rispecchiata fino a un multiplo di 4.
+- **Stile di un'immagine** (Magenta, Golnaz Ghiasi et al., «Exploring the structure of a
+  real-time, arbitrary neural artistic stylization network», BMVC 2017), nella versione distillata
+  per telefoni di TensorFlow Hub (`google/magenta/arbitrary-image-stylization-v1-256`, varianti
+  TFLite fp16-prediction e fp16-transfer): una rete di previsione (MobileNet) trasforma un'immagine
+  a scelta di 256 × 256 pixel in un codice di 100 numeri, e una rete di trasferimento con instance
+  norm condizionate dipinge la foto in quello stile.
+  - **Licenza**: Apache-2.0, come il [codice di Magenta](https://github.com/magenta/magenta) e i
+    modelli su TensorFlow Hub / Kaggle Models (`google/arbitrary-image-stylization-v1`, licenza
+    «Apache 2.0»). Il testo della licenza è nel pacchetto (`LICENSE-magenta.txt`). Addestrata su
+    Painter by Numbers, DTD e ImageNet; a differenza degli stili esclusi di DCT-Net, nessun dato
+    viene da un modello con licenza non libera.
+  - **Originali**: `magenta_arbitrary-image-stylization-v1-256_fp16_prediction_1.tflite` e
+    `..._fp16_transfer_1.tflite` da `storage.googleapis.com/download.tensorflow.org`, con gli SHA-256
+    in `convert.sh`.
+  - **Conversione**: [`export_ast.py`](../tools/styles/export_ast.py) passa i due TFLite a ONNX con
+    tf2onnx, libera altezza e larghezza della rete di trasferimento (il suo grafo non contiene misure)
+    e li confronta con l'interprete TFLite (codice al più 1·10⁻⁶, immagine al più 0,002 livelli su
+    255), poi pnnx in fp16. Nell'app, ncnn differisce da onnxruntime di al più 0,12 livelli. L'ordine
+    degli strati che pnnx scrive in `ast.ncnn.*` può cambiare da una conversione all'altra, con lo
+    stesso risultato.
+  - **Nell'app**: il codice si calcola una volta dal quadrato centrale dell'immagine scelta e resta
+    nella modifica (`artStyleCode`, Base64 dei 100 float), non l'immagine: la ricetta funziona da
+    sola, anche copiata su altre foto. La foto passa in una volta sola (le instance norm vedono
+    tutta l'immagine) sulla copia di 1024 pixel, rispecchiata fino a un multiplo di 4.
 - **Dalla copia alla foto**: lo stile si calcola una volta su una copia piccola, come vuole il
   modello (la misura dei tratti dipende dalla risoluzione), e poi `styleMaps` ne ricava un filtro
   guidato (He, Sun e Tang, 2010; raggio 2, eps 0,001 sulla copia): per ogni pixel e canale, a e b
@@ -652,11 +676,13 @@ alto). Questi quattro, che hanno trame proprie, sono portati sulla foto così co
   tasselli, anche in serie) hanno lo stesso stile con i bordi netti della foto grande. La copia
   viene dalla foto senza la riduzione rumore IA, sia nell'anteprima sia nell'esportazione.
 - **Descrizioni**: tutti gli stili di una famiglia hanno la stessa descrizione ncnn, quindi il
-  pacchetto ne ha una per famiglia (`dct.ncnn.param`, `fns.ncnn.param`) e un `.bin` per stile.
+  pacchetto ne ha una per famiglia (`dct.ncnn.param`, `fns.ncnn.param`) e un `.bin` per stile;
+  Magenta ha le sue due reti (`ast_code.ncnn.param`/`ast_code.bin`, `ast.ncnn.param`/`ast.bin`).
 - **File prodotti**:
   - `dct.ncnn.param` SHA-256 `e18843f39170d0d81a0890b12a09153d82ff3e643ff8f6212ccc828c06c62152`
   - `fns.ncnn.param` SHA-256 `496893cabcb6b0af874efc479717375b50bd3341943581553333a60fcf8da5ad`
-  - `photograin-styles.zip` (37,5 MB) SHA-256 `48445bfd819473a278837d97f47deb871032de447f0afe68c1b089560ae0266e`
+  - `ast_code.ncnn.param` SHA-256 `de8eaf1f4f56a29cc61faf25708f15eae57f54b18cddd56bac7a6bd8466509ba`
+  - `photograin-styles.zip` (42,6 MB) SHA-256 `f7fea13bb9905fe78dfab414a44cdd2ab398d69c52c5c990bd748d7bebed6908`
 
 Per rigenerarlo, con tensorflow-cpu 2.15.1, torch 2.9.0, pnnx 20260526, onnx, onnxruntime e pillow
 (`pip install tensorflow-cpu==2.15.1 torch==2.9.0 pnnx==20260526 onnx onnxruntime pillow "numpy<2"`,

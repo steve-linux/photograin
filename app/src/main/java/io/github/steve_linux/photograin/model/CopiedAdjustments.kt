@@ -27,7 +27,7 @@ enum class AdjustmentGroup(private val tool: ToolGroup) {
             LOOK -> sliders.copy(
                 look = source.look, profile = source.profile,
                 artStyle = source.artStyle, artStyleAmount = source.artStyleAmount,
-                artStyleA = source.artStyleA, artStyleB = source.artStyleB,
+                artStyleA = source.artStyleA, artStyleB = source.artStyleB, artStyleCode = source.artStyleCode,
             )
             DETAIL, EFFECTS -> sliders
         }

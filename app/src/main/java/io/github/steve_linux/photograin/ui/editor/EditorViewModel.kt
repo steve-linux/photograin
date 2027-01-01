@@ -345,12 +345,19 @@ class DenoisedPreview(val of: Bitmap, val full: Bitmap)
 /** The artistic style [key] worked out on the preview [of], as the maps that carry it over the preview. */
 class StyledPreview(val of: Bitmap, val key: StyleKey, val maps: AiStylizer.Maps)
 
-/** What the maps of an artistic style depend on: the style, and for the filters their sliders. */
-data class StyleKey(val style: ArtStyle, val a: Float, val b: Float) {
+/**
+ * What the maps of an artistic style depend on: the style, for the filters their sliders, for the
+ * style of a picture its code.
+ */
+data class StyleKey(val style: ArtStyle, val a: Float, val b: Float, val code: String = "") {
     companion object {
         fun of(a: Adjustments): StyleKey? {
-            val style = ArtStyle.byId(a.artStyle) ?: return null
-            return if (style.hasOptions) StyleKey(style, a.artStyleA, a.artStyleB) else StyleKey(style, 0f, 0f)
+            val style = ArtStyle.of(a) ?: return null
+            return when {
+                style.hasOptions -> StyleKey(style, a.artStyleA, a.artStyleB)
+                style == ArtStyle.FROM_IMAGE -> StyleKey(style, 0f, 0f, a.artStyleCode)
+                else -> StyleKey(style, 0f, 0f)
+            }
         }
     }
 }
@@ -2020,7 +2027,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                         val job = coroutineContext[Job]
                         val work = AiStylizer.workCopy(image.preview, key.style)
                         try {
-                            val styled = AiStylizer.stylize(app, work, key.style, image.base, key.a, key.b) { done, total ->
+                            val styled = AiStylizer.stylize(app, work, key.style, image.base, key.a, key.b, key.code) { done, total ->
                                 _state.update { it.copy(styleProgress = if (total > 0) done / total.toFloat() else 1f) }
                                 job?.isActive != false
                             }
@@ -2094,6 +2101,39 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             ))
         }
         commit()
+    }
+
+    /**
+     * Chooses the style of the picture at [uri] ([ArtStyle.FROM_IMAGE]): its code is worked out
+     * once and kept in the edit, not the picture.
+     */
+    fun setArtStyleImage(uri: Uri) {
+        val app = getApplication<Application>()
+        _state.update { it.copy(styleProgress = 0f) }
+        viewModelScope.launch {
+            val code = try {
+                withContext(Dispatchers.Default) { ArtStyle.encodeCode(AiStylizer.styleCode(app, uri)) }
+            } catch (e: OutOfMemoryError) {
+                Log.e(TAG, "Cannot read the style of the picture", e)
+                _state.update { it.copy(message = Message.STYLE_MEMORY) }
+                null
+            } catch (e: IOException) {
+                Log.e(TAG, "Cannot read the style of the picture", e)
+                _state.update { it.copy(message = Message.STYLE_FAILED) }
+                null
+            } catch (e: SecurityException) {
+                Log.e(TAG, "Cannot read the style of the picture", e)
+                _state.update { it.copy(message = Message.STYLE_FAILED) }
+                null
+            } finally {
+                _state.update { it.copy(styleProgress = null) }
+            }
+            if (code == null) return@launch
+            updateLive { e ->
+                e.copy(adjustments = e.adjustments.copy(artStyle = ArtStyle.FROM_IMAGE.id, artStyleAmount = 1f, artStyleCode = code))
+            }
+            commit()
+        }
     }
 
     /** Live update of the style's strength; [commit] when the slider is released. */

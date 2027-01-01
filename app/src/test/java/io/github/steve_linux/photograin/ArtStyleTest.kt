@@ -49,7 +49,11 @@ class ArtStyleTest {
     fun thePackHoldsEveryFileOnce() {
         val files = ModelPack.STYLES.files
         assertEquals(files.size, files.toSet().size)
-        assertTrue(files.containsAll(listOf("dct.ncnn.param", "fns.ncnn.param", ArtStyle.HEAD_MASK)))
+        assertTrue(
+            files.containsAll(
+                listOf("dct.ncnn.param", "fns.ncnn.param", "ast.ncnn.param", ArtStyle.HEAD_MASK, ArtStyle.CODE_PARAM, ArtStyle.CODE_MODEL),
+            ),
+        )
         assertSame(ModelPack.STYLES, ModelPack.bySha256(ModelPack.STYLES.sha256))
         assertSame(ModelPack.STYLES, ModelPack.bySize(ModelPack.STYLES.bytes))
     }
@@ -85,5 +89,27 @@ class ArtStyleTest {
     fun pixelArtKeepsItsBlocksSharp() {
         assertEquals(ArtStyle.Mapping.NEAREST, ArtStyle.PIXEL_ART.mapping)
         assertEquals(ArtStyle.Mapping.GUIDED, ArtStyle.COMIC.mapping)
+    }
+
+    @Test
+    fun theStyleOfAPictureIsKeptAsItsCode() {
+        val code = FloatArray(ArtStyle.CODE_SIZE) { it * 0.25f - 7f }
+        val text = ArtStyle.encodeCode(code)
+        assertTrue(code.contentEquals(ArtStyle.decodeCode(text)))
+        assertNull(ArtStyle.decodeCode(""))
+        assertNull(ArtStyle.decodeCode("not a code"))
+        assertNull(ArtStyle.decodeCode(ArtStyle.encodeCode(FloatArray(ArtStyle.CODE_SIZE)).dropLast(4)))
+        // Without a picture the style is not worked out; with one, its code is part of the key.
+        val none = Adjustments(artStyle = ArtStyle.FROM_IMAGE.id)
+        assertNull(ArtStyle.of(none))
+        assertNull(StyleKey.of(none))
+        val chosen = none.copy(artStyleCode = text)
+        assertSame(ArtStyle.FROM_IMAGE, ArtStyle.of(chosen))
+        val other = chosen.copy(artStyleCode = ArtStyle.encodeCode(FloatArray(ArtStyle.CODE_SIZE)))
+        assertFalse(StyleKey.of(chosen) == StyleKey.of(other))
+        // Presets keep it and copying the looks takes it, as the other styles.
+        val applied = Preset.BUILT_IN.first { it.adjustments != Adjustments() }.applyTo(chosen)
+        assertEquals(text, applied.artStyleCode)
+        assertEquals(text, CopiedAdjustments(chosen, setOf(AdjustmentGroup.LOOK)).applyTo(Adjustments()).artStyleCode)
     }
 }

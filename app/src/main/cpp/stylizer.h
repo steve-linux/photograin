@@ -29,7 +29,24 @@ public:
          * with instance norms that see the whole picture, so it runs on all of it at once.
          */
         kPainting = 1,
+        /**
+         * The style prediction network of Magenta's arbitrary style transfer (Ghiasi et al.,
+         * 2017, distilled to a MobileNet): a [kCodeImage] square of the style image, RGB 0..1
+         * (as interleaved rows, the layout of its TensorFlow graph), to [kCodeSize] floats.
+         * Used through [styleCode], not [run].
+         */
+        kStyleCode = 2,
+        /**
+         * Magenta's style transfer network: the photo, RGB 0..1 in and out, in the style of the
+         * code that [setStyleCode] gave. Its conditional instance norms see the whole picture,
+         * so it runs on all of it at once.
+         */
+        kTransfer = 3,
     };
+
+    /** The side of the style image the style code is worked out from, and the code's length. */
+    static constexpr int kCodeImage = 256;
+    static constexpr int kCodeSize = 100;
 
     /** The core of a cartoon tile, and what it sees around it: more than the model's reach. */
     static constexpr int kTile = 512;
@@ -58,11 +75,22 @@ public:
     bool run(const float* rgb, int w, int h, float* out, const std::function<bool(int, int)>& progress,
              std::string* error);
 
+    /**
+     * The style code ([kCodeSize] floats, into [code]) of [rgb], a [kCodeImage] square of
+     * interleaved RGB floats (0..1), for a [kStyleCode] model.
+     */
+    bool styleCode(const float* rgb, float* code, std::string* error);
+
+    /** The code ([kCodeSize] floats, from [styleCode]) a [kTransfer] model styles the next runs with. */
+    void setStyleCode(const float* code) { code_.assign(code, code + kCodeSize); }
+
 private:
     bool runCartoon(const float* rgb, int w, int h, float* out, const std::function<bool(int, int)>& progress,
                     std::string* error);
     bool runPainting(const float* rgb, int w, int h, float* out, std::string* error);
+    bool runTransfer(const float* rgb, int w, int h, float* out, std::string* error);
 
+    std::vector<float> code_;
     std::unique_ptr<ncnn::Net> net_;
     Kind kind_ = kCartoon;
     bool gpu_ = false;

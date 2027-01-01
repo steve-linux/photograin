@@ -41,7 +41,9 @@ enum class ArtStyle(
     MOSAIC("mosaic", Kind.PAINTING, "fns_mosaic.bin"),
     POINTILLISM("pointillism", Kind.PAINTING, "fns_pointilism.bin"),
     RAIN("rain", Kind.PAINTING, "fns_rain_princess.bin"),
-    UDNIE("udnie", Kind.PAINTING, "fns_udnie.bin");
+    UDNIE("udnie", Kind.PAINTING, "fns_udnie.bin"),
+    /** The style of a picture the user chooses, as its code in [Adjustments.artStyleCode]. */
+    FROM_IMAGE("image", Kind.TRANSFER, "ast.bin");
 
     enum class Kind(
         /** Long edge of the copy of the photo the style is worked out on. */
@@ -57,6 +59,11 @@ enum class ArtStyle(
         CARTOON(1280, 0, "dct.ncnn.param"),
         /** Fast Neural Style's strokes are a few dozen pixels across at this size. */
         PAINTING(1024, 1, "fns.ncnn.param"),
+        /**
+         * Magenta's arbitrary style transfer: trained on photos of 256 to 512 pixels, its strokes
+         * are fine at this size but still show.
+         */
+        TRANSFER(1024, 3, "ast.ncnn.param"),
     }
 
     /** How the style, worked out on the small copy, is carried over the photo at its size. */
@@ -81,6 +88,38 @@ enum class ArtStyle(
     companion object {
         /** The mask DCT-Net blends a stylized head back into the photo with, in the pack. */
         const val HEAD_MASK = "dct_head_mask.jpg"
+
+        /** Magenta's style prediction network, which turns a picture into a style code, in the pack. */
+        const val CODE_PARAM = "ast_code.ncnn.param"
+        const val CODE_MODEL = "ast_code.bin"
+
+        /** The length of a style code. */
+        const val CODE_SIZE = 100
+
+        /** [code] ([CODE_SIZE] floats) as it is stored in an edit: Base64 of its little-endian floats. */
+        fun encodeCode(code: FloatArray): String {
+            require(code.size == CODE_SIZE)
+            val bytes = java.nio.ByteBuffer.allocate(CODE_SIZE * 4).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            code.forEach(bytes::putFloat)
+            return java.util.Base64.getEncoder().encodeToString(bytes.array())
+        }
+
+        /** The code stored as [text] by [encodeCode], or null if there is none or it is damaged. */
+        fun decodeCode(text: String): FloatArray? {
+            if (text.isEmpty()) return null
+            val bytes = runCatching { java.util.Base64.getDecoder().decode(text) }.getOrNull() ?: return null
+            if (bytes.size != CODE_SIZE * 4) return null
+            val buffer = java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            return FloatArray(CODE_SIZE) { buffer.getFloat() }.takeIf { c -> c.all { it.isFinite() } }
+        }
+
+        /**
+         * The style of [adjustments] that can be worked out: null for none, and for
+         * [FROM_IMAGE] without a picture's code.
+         */
+        fun of(adjustments: Adjustments): ArtStyle? = byId(adjustments.artStyle)?.takeIf {
+            it != FROM_IMAGE || decodeCode(adjustments.artStyleCode) != null
+        }
 
         /** The style stored as [id] in an edit, or null for none (or one this version does not know). */
         fun byId(id: String): ArtStyle? = if (id.isEmpty()) null else entries.firstOrNull { it.id == id }

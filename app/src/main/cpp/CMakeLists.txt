@@ -141,7 +141,8 @@ set(NCNN_LAYERS Input Convolution PReLU PixelShuffle Interp BinaryOp Split Pooli
                 GELU LayerNorm MatMul Permute Slice Softmax Squeeze
                 MultiHeadAttention  # Depth Anything V2 (depth pack)
                 SDPA  # SCUNet's window attention, on the GPU as well
-                InstanceNorm)  # Fast Neural Style (styles pack)
+                InstanceNorm  # Fast Neural Style (styles pack)
+                UnaryOp)  # the style transfer of Magenta (styles pack)
 file(STRINGS ncnn/src/CMakeLists.txt NCNN_LAYER_LINES REGEX "^ncnn_add_layer\\(")
 foreach(line ${NCNN_LAYER_LINES})
     string(REGEX REPLACE "^ncnn_add_layer\\(([A-Za-z0-9_]+).*" "\\1" layer "${line}")

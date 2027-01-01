@@ -1377,6 +1377,11 @@
     <string name="art_style_brush">Pennello</string>
     <string name="art_style_paper">Carta</string>
     <string name="art_style_relief">Rilievo</string>
+    <string name="art_style_from_image_title">Da un\'immagine (IA)</string>
+    <string name="art_style_from_image">Stile di un\'immagine</string>
+    <string name="art_style_pick_image">Scegli immagine…</string>
+    <string name="art_style_from_image_hint">I colori e le pennellate dell\'immagine scelta (un dipinto, una trama, un manifesto) vengono copiati sulla foto. La modifica conserva solo lo stile, non l\'immagine.</string>
+    <string name="art_style_from_image_missing">Scegli l\'immagine di cui copiare lo stile.</string>
     <string name="art_style_anime">Anime</string>
     <string name="art_style_3d">3D</string>
     <string name="art_style_handdrawn">Disegno a mano</string>
@@ -1391,11 +1396,11 @@
     <string name="art_style_comic_lines">Contorni</string>
     <string name="art_style_comic_colors">Colori</string>
     <string name="art_style_working">Applicazione dello stile… %1$d%%</string>
-    <string name="art_style_pack_missing">Gli stili cartoon e pittura richiedono il loro pacchetto: scarica photograin-styles.zip col browser e importalo in Impostazioni → Modelli IA. Gli stili senza IA funzionano anche senza.</string>
+    <string name="art_style_pack_missing">Gli stili con IA (cartoon, pittura, da un\'immagine) richiedono il loro pacchetto: scarica photograin-styles.zip col browser e importalo in Impostazioni → Modelli IA. Gli stili senza IA funzionano anche senza.</string>
     <string name="art_style_faces_hint">Con il pacchetto Volti installato, gli stili cartoon disegnano anche i volti con un modello tutto loro, come in un ritratto.</string>
     <string name="art_style_hint">Lo stile è calcolato sul telefono, senza internet, e applicato prima delle altre modifiche: luce, colore ed effetti continuano a funzionare sopra.</string>
     <string name="msg_style_failed">Impossibile applicare lo stile</string>
     <string name="msg_style_memory">Memoria libera insufficiente per lo stile: chiudi altre app e riprova</string>
-    <string name="settings_model_styles">Stili artistici IA (DCT-Net, Fast Neural Style)</string>
-    <string name="settings_model_styles_desc">Trasforma la foto in un cartoon (anime, 3D, disegno a mano, schizzo, artistico) o in un dipinto (caramella, mosaico, puntinismo, colori di pioggia, Udnie), in Stili → Artistici. Pochi secondi per foto. %1$s</string>
+    <string name="settings_model_styles">Stili artistici IA (DCT-Net, Fast Neural Style, Magenta)</string>
+    <string name="settings_model_styles_desc">Trasforma la foto in un cartoon (anime, 3D, disegno a mano, schizzo, artistico) o in un dipinto (caramella, mosaico, puntinismo, colori di pioggia, Udnie) o nello stile di un\'immagine a scelta, in Stili → Artistici. Pochi secondi per foto. %1$s</string>
 </resources>

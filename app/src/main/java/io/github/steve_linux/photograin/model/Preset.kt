@@ -45,6 +45,7 @@ data class Preset(
         artStyleAmount = current.artStyleAmount,
         artStyleA = current.artStyleA,
         artStyleB = current.artStyleB,
+        artStyleCode = current.artStyleCode,
         // A RAW white balance belongs to the light the photo was taken in.
         rawWhiteBalance = current.rawWhiteBalance,
     ))

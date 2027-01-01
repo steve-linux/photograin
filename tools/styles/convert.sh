@@ -3,8 +3,9 @@
 # Builds photograin-styles.zip, the pack of the AI styles that Photograin imports from Settings:
 # the cartoon styles of DCT-Net (Apache-2.0, Alibaba DAMO Academy), from their frozen TensorFlow
 # graphs on ModelScope, and the painting styles of Fast Neural Style (BSD-3-Clause, pytorch/examples),
-# from the ONNX Model Zoo. Each is rebuilt as a PyTorch module (export_dct.py, export_fns.py),
-# checked against the original and converted with pnnx; every style of a family has the same
+# from the ONNX Model Zoo, and the style transfer of Magenta (Apache-2.0, Google), for the style
+# copied from a picture, from its TFLite models on TensorFlow Hub. Each is rebuilt as a PyTorch module (export_dct.py, export_fns.py),
+# checked against the original and converted with pnnx (Magenta's go through tf2onnx, export_ast.py); every style of a family has the same
 # description, so the pack holds one .param per family and one .bin per style.
 #
 # Usage, from this folder, with tensorflow-cpu 2.15.1, torch 2.9.0, pnnx 20260526, onnx,
@@ -49,7 +50,18 @@ fetch $HF/udnie-9/resolve/main/udnie-9.onnx udnie.onnx 8656b6ce7dec8f22ee13c2d55
 fetch https://raw.githubusercontent.com/pytorch/examples/main/LICENSE LICENSE-fast-neural-style.txt \
     7e5dc9b5cf276166c4a0678d33e53b14e3d7ef47eee9356ab786c4ba45414efd
 
+# Magenta's arbitrary style transfer, distilled to a MobileNet, in fp16 (TensorFlow Hub's
+# google/magenta/arbitrary-image-stylization-v1-256, tfLite fp16-prediction/1 and fp16-transfer/1).
+TFL=https://storage.googleapis.com/download.tensorflow.org/models/tflite/task_library/style_transfer/android
+fetch $TFL/magenta_arbitrary-image-stylization-v1-256_fp16_prediction_1.tflite ast_prediction.tflite \
+    df9578b4141ef1d826f33b5f8e6e8e31bdbbb507b4e1f7ccbd2547ac1299da42
+fetch $TFL/magenta_arbitrary-image-stylization-v1-256_fp16_transfer_1.tflite ast_transfer.tflite \
+    53b5243ed5aa33e408db7976c8a8e51a90a0f7708fd122a31428cd00fbdf6aa6
+fetch https://raw.githubusercontent.com/magenta/magenta/main/LICENSE LICENSE-magenta.txt \
+    a778100806f278aa9d80fb7609414d26fae3d29c5e6afcc7bd8b852213061ca6
+
 cd out
+python3 ../export_ast.py ../downloads/ast_prediction.tflite ../downloads/ast_transfer.tflite .
 for m in anime_bg anime_h 3d_bg handdrawn_bg handdrawn_h sketch_bg artstyle_bg; do
     python3 ../export_dct.py ../downloads/$m.pb dct_$m.pt
 done
@@ -65,7 +77,10 @@ import zipfile
 
 files = {"dct.ncnn.param": "out/dct_anime_bg.ncnn.param", "fns.ncnn.param": "out/fns_candy.ncnn.param",
          "dct_head_mask.jpg": "downloads/alpha.jpg", "LICENSE-DCT-Net.txt": "downloads/LICENSE-DCT-Net.txt",
-         "LICENSE-fast-neural-style.txt": "downloads/LICENSE-fast-neural-style.txt"}
+         "LICENSE-fast-neural-style.txt": "downloads/LICENSE-fast-neural-style.txt",
+         "ast_code.ncnn.param": "out/ast_code.ncnn.param", "ast_code.bin": "out/ast_code.ncnn.bin",
+         "ast.ncnn.param": "out/ast.ncnn.param", "ast.bin": "out/ast.ncnn.bin",
+         "LICENSE-magenta.txt": "downloads/LICENSE-magenta.txt"}
 for m in ["anime_bg", "anime_h", "3d_bg", "handdrawn_bg", "handdrawn_h", "sketch_bg", "artstyle_bg"]:
     files[f"dct_{m}.bin"] = f"out/dct_{m}.ncnn.bin"
 for m in ["candy", "mosaic", "pointilism", "rain_princess", "udnie"]:
@@ -77,5 +92,5 @@ with zipfile.ZipFile("photograin-styles.zip", "w", zipfile.ZIP_STORED) as z:
         with open(path, "rb") as f:
             z.writestr(info, f.read())
 PY
-sha256sum out/*.ncnn.bin out/dct_anime_bg.ncnn.param out/fns_candy.ncnn.param photograin-styles.zip
+sha256sum out/*.ncnn.bin out/dct_anime_bg.ncnn.param out/fns_candy.ncnn.param out/ast*.ncnn.param photograin-styles.zip
 ls -l photograin-styles.zip

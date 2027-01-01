@@ -1391,6 +1391,11 @@
     <string name="art_style_brush">Brush</string>
     <string name="art_style_paper">Paper</string>
     <string name="art_style_relief">Relief</string>
+    <string name="art_style_from_image_title">From a picture (AI)</string>
+    <string name="art_style_from_image">Style of a picture</string>
+    <string name="art_style_pick_image">Choose picture…</string>
+    <string name="art_style_from_image_hint">The colours and strokes of the chosen picture (a painting, a texture, a poster) are copied onto the photo. The edit keeps only its style, not the picture.</string>
+    <string name="art_style_from_image_missing">Choose the picture whose style to copy.</string>
     <string name="art_style_anime">Anime</string>
     <string name="art_style_3d">3D</string>
     <string name="art_style_handdrawn">Hand-drawn</string>
@@ -1405,11 +1410,11 @@
     <string name="art_style_comic_lines">Contours</string>
     <string name="art_style_comic_colors">Colours</string>
     <string name="art_style_working">Applying the style… %1$d%%</string>
-    <string name="art_style_pack_missing">The cartoon and painting styles need their model pack: download photograin-styles.zip with the browser and import it in Settings → AI models. The styles without AI work without it.</string>
+    <string name="art_style_pack_missing">The AI styles (cartoon, painting, from a picture) need their model pack: download photograin-styles.zip with the browser and import it in Settings → AI models. The styles without AI work without it.</string>
     <string name="art_style_faces_hint">With the faces pack installed, the cartoon styles also draw faces with a model of their own, as in a portrait.</string>
     <string name="art_style_hint">The style is worked out on the phone, offline, and applied before the other edits: light, colour and effects still work on top of it.</string>
     <string name="msg_style_failed">Could not apply the style</string>
     <string name="msg_style_memory">Not enough free memory for the style: close other apps and try again</string>
-    <string name="settings_model_styles">Artistic AI styles (DCT-Net, Fast Neural Style)</string>
-    <string name="settings_model_styles_desc">Turns the photo into a cartoon (anime, 3D, hand-drawn, sketch, art) or a painting (candy, mosaic, pointillism, rainy colours, Udnie), in Looks → Artistic. A few seconds per photo. %1$s</string>
+    <string name="settings_model_styles">Artistic AI styles (DCT-Net, Fast Neural Style, Magenta)</string>
+    <string name="settings_model_styles_desc">Turns the photo into a cartoon (anime, 3D, hand-drawn, sketch, art) or a painting (candy, mosaic, pointillism, rainy colours, Udnie), or gives it the style of a picture of your choice, in Looks → Artistic. A few seconds per photo. %1$s</string>
 </resources>

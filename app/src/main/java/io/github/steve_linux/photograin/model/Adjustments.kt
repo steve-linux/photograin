@@ -50,6 +50,11 @@ data class Adjustments(
      * the paper of watercolour, the relief of oil painting.
      */
     val artStyleB: Float = 0.4f,
+    /**
+     * The style code of the picture chosen for ArtStyle.FROM_IMAGE (ArtStyle.encodeCode): the
+     * picture itself is not kept, so the edit works anywhere, as the other styles do.
+     */
+    val artStyleCode: String = "",
     // Effects
     val vignette: Float = 0f,
     val grain: Float = 0f,

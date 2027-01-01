@@ -113,9 +113,9 @@ object Exporter {
         }
         // Then the artistic style, which every other edit starts from.
         val a = edit.adjustments
-        val style = ArtStyle.byId(a.artStyle)
+        val style = ArtStyle.of(a)
         val source = if (style != null && a.artStyleAmount > 0f && AiStylizer.isAvailable(context, style)) {
-            AiStyleSource(context, denoised, base, style, a.artStyleAmount, a.artStyleA, a.artStyleB)
+            AiStyleSource(context, denoised, base, style, a.artStyleAmount, a.artStyleA, a.artStyleB, a.artStyleCode)
         } else {
             denoised
         }

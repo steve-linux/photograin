@@ -257,7 +257,7 @@ bool Stylizer::loadFiles(const std::string& paramPath, const std::string& modelP
 }
 
 int Stylizer::runCount(int w, int h) const {
-    if (kind_ == kPainting) return 1;
+    if (kind_ != kCartoon) return 1;
     return static_cast<int>(tileOrigins(w).size() * tileOrigins(h).size());
 }
 
@@ -269,9 +269,73 @@ bool Stylizer::run(const float* rgb, int w, int h, float* out, const std::functi
         return false;
     }
     if (kind_ == kCartoon) return runCartoon(rgb, w, h, out, progress, error);
+    if (kind_ == kStyleCode) {
+        *error = "Not a style model";
+        return false;
+    }
     if (!progress(0, 1)) return false;
-    if (!runPainting(rgb, w, h, out, error)) return false;
+    if (!(kind_ == kTransfer ? runTransfer(rgb, w, h, out, error) : runPainting(rgb, w, h, out, error))) return false;
     return progress(1, 1);
+}
+
+bool Stylizer::styleCode(const float* rgb, float* code, std::string* error) {
+    if (!net_ || kind_ != kStyleCode) {
+        *error = "Style code model not loaded";
+        return false;
+    }
+    RunMemory memory(*net_);
+    // Rows of interleaved RGB, as the TensorFlow graph reads its NHWC input.
+    ncnn::Mat in(3, kCodeImage, kCodeImage);
+    for (int y = 0; y < kCodeImage; y++) {
+        float* row = in.channel(y);
+        for (int i = 0; i < kCodeImage * 3; i++) row[i] = std::clamp(rgb[static_cast<size_t>(y) * kCodeImage * 3 + i], 0.f, 1.f);
+    }
+    ncnn::Extractor ex = net_->create_extractor();
+    memory.attach(ex);
+    ex.input("in0", in);
+    ncnn::Mat result;
+    if (ex.extract("out0", result) != 0 || result.total() != static_cast<size_t>(kCodeSize)) {
+        *error = "Inference failed";
+        return false;
+    }
+    const ncnn::Mat flat = result.reshape(kCodeSize);
+    for (int i = 0; i < kCodeSize; i++) code[i] = flat[i];
+    return true;
+}
+
+bool Stylizer::runTransfer(const float* rgb, int w, int h, float* out, std::string* error) {
+    if (code_.size() != static_cast<size_t>(kCodeSize)) {
+        *error = "No style code";
+        return false;
+    }
+    RunMemory memory(*net_);
+    // Halved twice and doubled back, as Fast Neural Style: mirrored up to a multiple of 4.
+    const int pw = (w + 3) / 4 * 4, ph = (h + 3) / 4 * 4;
+    const auto mirror = [](int i, int n) { return i < n ? i : std::max(0, 2 * n - 2 - i); };
+    ncnn::Mat in(3, pw, ph);
+    for (int y = 0; y < ph; y++) {
+        const float* src = rgb + static_cast<size_t>(mirror(y, h)) * w * 3;
+        float* row = in.channel(y);
+        for (int x = 0; x < pw; x++) {
+            for (int c = 0; c < 3; c++) row[x * 3 + c] = std::clamp(src[mirror(x, w) * 3 + c], 0.f, 1.f);
+        }
+    }
+    ncnn::Mat code(kCodeSize, 1, 1);
+    for (int i = 0; i < kCodeSize; i++) code[i] = code_[i];
+    ncnn::Extractor ex = net_->create_extractor();
+    memory.attach(ex);
+    ex.input("in0", in);
+    ex.input("in1", code);
+    ncnn::Mat result;
+    if (ex.extract("out0", result) != 0 || result.w != 3 || result.h != pw || result.c != ph) {
+        *error = "Inference failed";
+        return false;
+    }
+    for (int y = 0; y < h; y++) {
+        const float* row = result.channel(y);
+        for (int i = 0; i < w * 3; i++) out[static_cast<size_t>(y) * w * 3 + i] = std::clamp(row[i], 0.f, 1.f);
+    }
+    return true;
 }
 
 bool Stylizer::runCartoon(const float* rgb, int w, int h, float* out, const std::function<bool(int, int)>& progress,

@@ -127,9 +127,12 @@ data class ModelPack(
         val STYLES = ModelPack(
             id = "styles",
             fileName = "photograin-styles.zip",
-            sha256 = "48445bfd819473a278837d97f47deb871032de447f0afe68c1b089560ae0266e",
-            bytes = 37_461_683,
-            files = listOf("dct.ncnn.param", "fns.ncnn.param", ArtStyle.HEAD_MASK) +
+            sha256 = "f7fea13bb9905fe78dfab414a44cdd2ab398d69c52c5c990bd748d7bebed6908",
+            bytes = 42_569_247,
+            files = listOf(
+                "dct.ncnn.param", "fns.ncnn.param", "ast.ncnn.param", ArtStyle.HEAD_MASK, ArtStyle.CODE_PARAM,
+                ArtStyle.CODE_MODEL,
+            ) +
                 ArtStyle.entries.flatMap { listOfNotNull(it.model, it.head) }.distinct(),
         )
 
