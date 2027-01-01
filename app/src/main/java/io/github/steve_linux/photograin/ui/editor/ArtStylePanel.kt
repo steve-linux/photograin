@@ -61,6 +61,23 @@ fun ArtStylePanel(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 4.dp),
     ) {
+        if (progress != null) {
+            Text(
+                if (progress > 0f && progress < 1f) {
+                    stringResource(R.string.art_style_working, (progress * 100).roundToInt())
+                } else {
+                    stringResource(R.string.art_style_working_short)
+                },
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            // Most styles are one run of their model: no steps to count, only that it is working.
+            if (progress > 0f) {
+                LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+            } else {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+            }
+        }
         if (selected != null && (!selected.needsPack || stylesPack)) {
             ParamSlider(
                 label = stringResource(R.string.art_style_amount),
@@ -126,14 +143,6 @@ fun ArtStylePanel(
             Hint(R.string.art_style_faces_hint)
         } else if (selected == ArtStyle.FROM_IMAGE) {
             Hint(if (hasPicture) R.string.art_style_from_image_hint else R.string.art_style_from_image_missing)
-        }
-        if (progress != null) {
-            Text(
-                stringResource(R.string.art_style_working, (progress * 100).roundToInt()),
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(top = 8.dp),
-            )
-            LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
         }
         if (selected != null) Hint(R.string.art_style_hint)
     }

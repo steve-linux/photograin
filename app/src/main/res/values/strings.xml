@@ -1397,6 +1397,7 @@
     <string name="art_style_from_image_hint">The colours and strokes of the chosen picture (a painting, a texture, a poster) are copied onto the photo. The edit keeps only its style, not the picture.</string>
     <string name="art_style_from_image_missing">Choose the picture whose style to copy.</string>
     <string name="art_style_change_image">Change picture…</string>
+    <string name="art_style_working_short">Applying the style…</string>
     <string name="art_style_anime">Anime</string>
     <string name="art_style_3d">3D</string>
     <string name="art_style_handdrawn">Hand-drawn</string>

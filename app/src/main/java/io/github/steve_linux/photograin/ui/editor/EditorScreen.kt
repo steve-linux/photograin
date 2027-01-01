@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.VerticalDivider
@@ -67,6 +68,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -100,6 +102,7 @@ import io.github.steve_linux.photograin.ui.guide.guideTopicFor
 import io.github.steve_linux.photograin.ui.theme.PhotoWorkspaceTheme
 import io.github.steve_linux.photograin.ui.theme.PhotoBackgroundDark
 import io.github.steve_linux.photograin.ui.theme.PhotoBackgroundLight
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 @Composable
@@ -445,6 +448,11 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                         hdrPreview = hdrPreview,
                         onPhotoBounds = { photoBounds = it },
                     )
+                    // An artistic style takes a few seconds: say so on the photo itself, in every
+                    // tool, so it is clear the style is still coming.
+                    state.styleProgress?.let { progress ->
+                        StyleWorking(progress, Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp))
+                    }
                     if (overlayOnPhoto) {
                         histogram.value?.let { h ->
                             HistogramGraph(
@@ -1118,3 +1126,26 @@ private class PeekArea {
     fun contains(local: Offset): Boolean = panel.contains(local + origin)
 }
 
+/** The pill on the photo while an artistic style is worked out: a spinner, and how far it is when that is known. */
+@Composable
+private fun StyleWorking(progress: Float, modifier: Modifier) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(50),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
+        tonalElevation = 3.dp,
+    ) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+            Text(
+                if (progress > 0f && progress < 1f) {
+                    stringResource(R.string.art_style_working, (progress * 100).roundToInt())
+                } else {
+                    stringResource(R.string.art_style_working_short)
+                },
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.padding(start = 10.dp),
+            )
+        }
+    }
+}
