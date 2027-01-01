@@ -1,0 +1,166 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package io.github.steve_linux.photograin.ui.editor
+
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import io.github.steve_linux.photograin.R
+import io.github.steve_linux.photograin.model.Adjustments
+import io.github.steve_linux.photograin.model.ArtStyle
+import io.github.steve_linux.photograin.ui.components.horizontalScrollWithHint
+import kotlin.math.roundToInt
+
+/**
+ * The artistic styles of the whole photo: the comic filter, always there, and the cartoons and
+ * paintings of the styles pack, with the style's strength and, for the comic, its contours and
+ * colours.
+ */
+@Composable
+fun ArtStylePanel(
+    adjustments: Adjustments,
+    stylesPack: Boolean,
+    facesPack: Boolean,
+    /** How far the style of the preview is (0..1), or null when it is not being worked out. */
+    progress: Float?,
+    onSelect: (ArtStyle?) -> Unit,
+    onAmount: (Float) -> Unit,
+    onComic: (lines: Float?, colors: Float?) -> Unit,
+    onChangeFinished: () -> Unit,
+) {
+    val selected = ArtStyle.byId(adjustments.artStyle)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .panelHeight()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+    ) {
+        Title(R.string.art_style_classic)
+        StyleRow {
+            FilterChip(selected = selected == null, onClick = { onSelect(null) }, label = { Text(stringResource(R.string.look_none)) })
+            StyleChip(ArtStyle.COMIC, selected, enabled = true, onSelect)
+        }
+        Title(R.string.art_style_cartoon)
+        StyleRow {
+            for (style in ArtStyle.entries.filter { it.kind == ArtStyle.Kind.CARTOON }) StyleChip(style, selected, stylesPack, onSelect)
+        }
+        Title(R.string.art_style_painting)
+        StyleRow {
+            for (style in ArtStyle.entries.filter { it.kind == ArtStyle.Kind.PAINTING }) StyleChip(style, selected, stylesPack, onSelect)
+        }
+        if (!stylesPack) {
+            Hint(R.string.art_style_pack_missing, error = true)
+        } else if (selected?.kind == ArtStyle.Kind.CARTOON && !facesPack) {
+            Hint(R.string.art_style_faces_hint)
+        }
+        if (progress != null) {
+            Text(
+                stringResource(R.string.art_style_working, (progress * 100).roundToInt()),
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+        }
+        if (selected != null && (!selected.needsPack || stylesPack)) {
+            ParamSlider(
+                label = stringResource(R.string.art_style_amount),
+                value = adjustments.artStyleAmount,
+                range = 0f..1f,
+                display = "${(adjustments.artStyleAmount * 100).roundToInt()}%",
+                onChange = onAmount,
+                onChangeFinished = onChangeFinished,
+                onReset = { onAmount(1f); onChangeFinished() },
+            )
+            if (selected == ArtStyle.COMIC) {
+                val defaults = Adjustments()
+                ParamSlider(
+                    label = stringResource(R.string.art_style_comic_lines),
+                    value = adjustments.comicLines,
+                    range = 0f..1f,
+                    display = "${(adjustments.comicLines * 100).roundToInt()}",
+                    onChange = { onComic(it, null) },
+                    onChangeFinished = onChangeFinished,
+                    onReset = { onComic(defaults.comicLines, null); onChangeFinished() },
+                )
+                ParamSlider(
+                    label = stringResource(R.string.art_style_comic_colors),
+                    value = adjustments.comicColors,
+                    range = 0f..1f,
+                    display = "${3 + (adjustments.comicColors * 9).roundToInt()}",
+                    onChange = { onComic(null, it) },
+                    onChangeFinished = onChangeFinished,
+                    onReset = { onComic(null, defaults.comicColors); onChangeFinished() },
+                )
+            }
+            Hint(R.string.art_style_hint)
+        }
+    }
+}
+
+@Composable
+private fun StyleChip(style: ArtStyle, selected: ArtStyle?, enabled: Boolean, onSelect: (ArtStyle?) -> Unit) {
+    FilterChip(
+        selected = style == selected,
+        enabled = enabled,
+        onClick = { onSelect(style) },
+        label = { Text(stringResource(styleLabel(style))) },
+    )
+}
+
+@Composable
+private fun Title(@StringRes text: Int) {
+    Text(
+        stringResource(text),
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 8.dp),
+    )
+}
+
+@Composable
+private fun Hint(@StringRes text: Int, error: Boolean = false) {
+    Text(
+        stringResource(text),
+        style = MaterialTheme.typography.bodySmall,
+        color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(vertical = 4.dp),
+    )
+}
+
+@Composable
+private fun StyleRow(content: @Composable () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().horizontalScrollWithHint(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) { content() }
+}
+
+@StringRes
+internal fun styleLabel(style: ArtStyle): Int = when (style) {
+    ArtStyle.COMIC -> R.string.art_style_comic
+    ArtStyle.ANIME -> R.string.art_style_anime
+    ArtStyle.CARTOON_3D -> R.string.art_style_3d
+    ArtStyle.HAND_DRAWN -> R.string.art_style_handdrawn
+    ArtStyle.SKETCH -> R.string.art_style_sketch
+    ArtStyle.ART -> R.string.art_style_art
+    ArtStyle.DESIGN -> R.string.art_style_design
+    ArtStyle.ILLUSTRATION -> R.string.art_style_illustration
+    ArtStyle.CANDY -> R.string.art_style_candy
+    ArtStyle.MOSAIC -> R.string.art_style_mosaic
+    ArtStyle.POINTILLISM -> R.string.art_style_pointillism
+    ArtStyle.RAIN -> R.string.art_style_rain
+    ArtStyle.UDNIE -> R.string.art_style_udnie
+}

@@ -13,6 +13,7 @@ import io.github.steve_linux.photograin.data.ExportCancelledException
 import io.github.steve_linux.photograin.data.AiUpscaler
 import io.github.steve_linux.photograin.data.AiDenoiseSource
 import io.github.steve_linux.photograin.data.AiDenoiser
+import io.github.steve_linux.photograin.data.AiStylizer
 import io.github.steve_linux.photograin.data.DenoiseBlocks
 import io.github.steve_linux.photograin.data.DenoiseCache
 import io.github.steve_linux.photograin.data.AiModels
@@ -51,6 +52,7 @@ import io.github.steve_linux.photograin.model.BaseOrientation
 import io.github.steve_linux.photograin.model.DepthMap
 import io.github.steve_linux.photograin.model.AdjustmentGroup
 import io.github.steve_linux.photograin.model.Adjustments
+import io.github.steve_linux.photograin.model.ArtStyle
 import io.github.steve_linux.photograin.model.CopiedAdjustments
 import io.github.steve_linux.photograin.model.AspectRatio
 import io.github.steve_linux.photograin.model.AutoLight
@@ -155,7 +157,7 @@ enum class Message {
     EXPORTED, EXPORTED_TO_PICTURES, EXPORTED_TO_DOWNLOADS, EXPORT_FAILED, LOAD_FAILED, ADJUSTMENTS_COPIED, ADJUSTMENTS_PASTED, OUT_OF_MEMORY,
     LUT_IMPORTED, LUT_PACK_IMPORTED, LUT_INVALID, LUT_MISSING, PROFILE_IMPORTED, PROFILE_INVALID, PRESET_SAVED, PRESET_FAILED, RECIPE_UNREADABLE, HORIZON_NOT_FOUND, GUIDES_UNUSABLE, SUBJECT_FAILED, SKY_NOT_FOUND, SKY_FAILED,
     REGION_NOT_FOUND, REGION_FAILED, MASKS_PACK_MISSING, MASKS_FULL, PRESET_MASK_ADDED, DEPTH_PACK_MISSING, DEPTH_FAILED,
-    REMOVE_FAILED, PEOPLE_NOT_FOUND, DUST_NOT_FOUND, SKIN_NOT_FOUND, BLEMISHES_NOT_FOUND, FRINGE_NOT_FOUND, DISTRACTIONS_FAILED, DENOISE_FAILED, DENOISE_MEMORY, AUTO_LIGHT_UNAVAILABLE, HSL_COLOR_NOT_FOUND, AUTO_WB_UNAVAILABLE, BACKDROP_FAILED,
+    REMOVE_FAILED, PEOPLE_NOT_FOUND, DUST_NOT_FOUND, SKIN_NOT_FOUND, BLEMISHES_NOT_FOUND, FRINGE_NOT_FOUND, DISTRACTIONS_FAILED, DENOISE_FAILED, DENOISE_MEMORY, STYLE_FAILED, STYLE_MEMORY, AUTO_LIGHT_UNAVAILABLE, HSL_COLOR_NOT_FOUND, AUTO_WB_UNAVAILABLE, BACKDROP_FAILED,
     UPRIGHT_NOT_FOUND, UPRIGHT_TOO_STRONG, UPRIGHT_ALREADY_STRAIGHT,
     XMP_IMPORTED, XMP_IMPORTED_PARTIAL, XMP_INVALID,
     REPLAY_SAVED, REPLAY_NOTHING, REPLAY_FAILED,
@@ -245,6 +247,16 @@ data class EditorUiState(
     val denoisedPreview: Bitmap? = null,
     /** How far the AI noise reduction of the preview is (0..1), or null when it is not running. */
     val denoiseProgress: Float? = null,
+    /** The styles pack is installed: the AI styles can run. */
+    val stylesPack: Boolean = false,
+    /** The faces pack is installed: the cartoon styles draw the faces with their own model. */
+    val facesPack: Boolean = false,
+    /** The artistic style worked out on the preview, kept while its strength changes. */
+    val styled: StyledPreview? = null,
+    /** The preview in the edit's artistic style, or null when it has none. */
+    val styledPreview: Bitmap? = null,
+    /** How far the artistic style of the preview is (0..1), or null when it is not being worked out. */
+    val styleProgress: Float? = null,
     /** What the subject masks cover: the photo's subject and the objects tapped, found once needed. */
     val subjects: Subjects = Subjects(),
     /** The segmentation model is looking for the subject. */
@@ -299,8 +311,11 @@ data class EditorUiState(
     val version: Int = 1,
     val versions: List<RecipeVersion> = listOf(RecipeVersion(1)),
 ) {
-    /** The photo the other edits start from: the preview, with the AI noise reduction when it is on. */
-    val basePreview: Bitmap? get() = denoisedPreview ?: image?.preview
+    /**
+     * The photo the other edits start from: the preview, with the AI noise reduction and the
+     * artistic style when they are on.
+     */
+    val basePreview: Bitmap? get() = styledPreview ?: denoisedPreview ?: image?.preview
 
     /** [selectedShape] if it still exists. */
     val activeShape: Int? get() = selectedShape?.takeIf { it in edit.shapes.indices }
@@ -326,6 +341,19 @@ data class EditorUiState(
 
 /** [full] is [of], a preview, with all of its noise removed by the AI. */
 class DenoisedPreview(val of: Bitmap, val full: Bitmap)
+
+/** The artistic style [key] worked out on the preview [of], as the maps that carry it over the preview. */
+class StyledPreview(val of: Bitmap, val key: StyleKey, val maps: AiStylizer.Maps)
+
+/** What the maps of an artistic style depend on: the style, and for the comic style its sliders. */
+data class StyleKey(val style: ArtStyle, val lines: Float, val colors: Float) {
+    companion object {
+        fun of(a: Adjustments): StyleKey? {
+            val style = ArtStyle.byId(a.artStyle) ?: return null
+            return if (style == ArtStyle.COMIC) StyleKey(style, a.comicLines, a.comicColors) else StyleKey(style, 0f, 0f)
+        }
+    }
+}
 
 /**
  * The brush used to paint masks. [size] (0..1) sets the radius relative to the screen, so
@@ -375,6 +403,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
             _state.update { it.copy(luts = luts, userPresets = presets) }
         }
         watchDenoise()
+        watchStyle()
         watchRetouch()
         watchSpotView()
         watchSubject()
@@ -1953,6 +1982,127 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
+     * Keeps [EditorUiState.styledPreview] in step with the artistic style. The style is worked out
+     * once per preview and style (for the comic style, per position of its sliders), on the
+     * preview without its AI noise reduction, as the export works it out on the photo; a new
+     * strength, or the noise reduction, only applies its maps to the preview again.
+     */
+    private fun watchStyle() {
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            ModelPacks.state.collect { installed ->
+                _state.update {
+                    it.copy(
+                        stylesPack = installed?.contains(ModelPack.STYLES.id) == true && AiStylizer.available,
+                        facesPack = installed?.contains(ModelPack.FACES.id) == true,
+                    )
+                }
+            }
+        }
+        viewModelScope.launch {
+            _state.map { s ->
+                val key = StyleKey.of(s.edit.adjustments)?.takeIf { !it.style.needsPack || s.stylesPack }
+                val image = s.image
+                if (key == null || image == null) null else Triple(image, key, s.facesPack)
+            }.distinctUntilChanged().collectLatest { wanted ->
+                if (wanted == null) {
+                    _state.update { it.copy(styled = null, styleProgress = null) }
+                    return@collectLatest
+                }
+                val (image, key, _) = wanted
+                val current = _state.value.styled
+                if (current != null && current.of === image.preview && current.key == key) return@collectLatest
+                // The comic sliders move it often: work only once they rest for a moment.
+                if (current?.key?.style == key.style) delay(STYLE_DELAY_MS)
+                _state.update { it.copy(styleProgress = 0f) }
+                val maps = try {
+                    withContext(Dispatchers.Default) {
+                        val job = coroutineContext[Job]
+                        val work = AiStylizer.workCopy(image.preview, key.style)
+                        try {
+                            val styled = AiStylizer.stylize(app, work, key.style, image.base, key.lines, key.colors) { done, total ->
+                                _state.update { it.copy(styleProgress = if (total > 0) done / total.toFloat() else 1f) }
+                                job?.isActive != false
+                            }
+                            styled?.let {
+                                try {
+                                    AiStylizer.maps(work, it)
+                                } finally {
+                                    it.recycle()
+                                }
+                            }
+                        } finally {
+                            work.recycle()
+                        }
+                    }
+                } catch (e: OutOfMemoryError) {
+                    Log.e(TAG, "Cannot apply the style", e)
+                    _state.update { it.copy(message = Message.STYLE_MEMORY) }
+                    null
+                } catch (e: IOException) {
+                    Log.e(TAG, "Cannot apply the style", e)
+                    _state.update { it.copy(message = Message.STYLE_FAILED) }
+                    null
+                } finally {
+                    _state.update { it.copy(styleProgress = null) }
+                }
+                if (maps != null) {
+                    _state.update { if (it.image === image) it.copy(styled = StyledPreview(image.preview, key, maps)) else it }
+                }
+            }
+        }
+        viewModelScope.launch {
+            _state.map { s ->
+                val a = s.edit.adjustments
+                val styled = s.styled?.takeIf { it.of === s.image?.preview && it.key == StyleKey.of(a) && a.artStyleAmount > 0f }
+                Triple(styled, s.denoisedPreview ?: s.image?.preview, a.artStyleAmount)
+            }.distinctUntilChanged().collectLatest { (styled, base, amount) ->
+                if (styled == null || base == null) {
+                    _state.update { it.copy(styledPreview = null) }
+                    return@collectLatest
+                }
+                delay(DENOISE_BLEND_DELAY_MS)
+                val out = try {
+                    withContext(Dispatchers.Default) {
+                        base.copy(base.config!!, true).also {
+                            AiStylizer.apply(styled.maps, it, Rect(0, 0, base.width, base.height), base.width, base.height, amount)
+                        }
+                    }
+                } catch (e: OutOfMemoryError) {
+                    Log.e(TAG, "Cannot apply the style", e)
+                    _state.update { it.copy(message = Message.STYLE_MEMORY) }
+                    null
+                } catch (e: IOException) {
+                    Log.e(TAG, "Cannot apply the style", e)
+                    _state.update { it.copy(message = Message.STYLE_FAILED) }
+                    null
+                }
+                _state.update { if (it.styled === styled) it.copy(styledPreview = out) else it }
+            }
+        }
+    }
+
+    /** Chooses the artistic style, or none with null. */
+    fun setArtStyle(style: ArtStyle?) {
+        updateLive { e -> e.copy(adjustments = e.adjustments.copy(artStyle = style?.id ?: "", artStyleAmount = 1f)) }
+        commit()
+    }
+
+    /** Live update of the style's strength; [commit] when the slider is released. */
+    fun setArtStyleAmount(amount: Float) = updateLive { e ->
+        e.copy(adjustments = e.adjustments.copy(artStyleAmount = amount.coerceIn(0f, 1f)))
+    }
+
+    /** Live update of the comic style's contours and colours; [commit] when the slider is released. */
+    fun setComic(lines: Float? = null, colors: Float? = null) = updateLive { e ->
+        val a = e.adjustments
+        e.copy(adjustments = a.copy(
+            comicLines = (lines ?: a.comicLines).coerceIn(0f, 1f),
+            comicColors = (colors ?: a.comicColors).coerceIn(0f, 1f),
+        ))
+    }
+
+    /**
      * The disk cache to work out the denoised preview of [image] in, when the preview takes its
      * noise reduction from the photo's full-size blocks, the ones an export uses (see
      * AiDenoiseSource.preview): when they are all there already, so the model need not run, or
@@ -2897,6 +3047,9 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     private companion object {
         const val TAG = "EditorViewModel"
         const val DENOISE_BLEND_DELAY_MS = 80L
+
+        /** How long the comic sliders must rest before the style is worked out again. */
+        const val STYLE_DELAY_MS = 250L
         const val SPOT_VIEW_DELAY_MS = 120L
 
         /** Blemishes are looked for on the retouched preview made at most this large. */

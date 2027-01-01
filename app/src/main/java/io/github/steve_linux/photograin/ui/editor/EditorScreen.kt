@@ -534,7 +534,7 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                     )
                 }
             } else if (state.tool == ToolGroup.LOOK && lookMode == 0) {
-                WorkspaceModeTabs(listOf(R.string.profile_title, R.string.tool_look), lookMode) { lookMode = it }
+                WorkspaceModeTabs(listOf(R.string.profile_title, R.string.tool_look, R.string.art_style_title), lookMode) { lookMode = it }
                 ProfilePanel(
                     profile = state.edit.adjustments.profile,
                     // The bundled creative looks are not camera profiles.
@@ -547,8 +547,20 @@ private fun PhotoWorkspace(viewModel: EditorViewModel, onClose: () -> Unit, onGu
                     onAmount = viewModel::setProfileAmount,
                     onAmountFinished = viewModel::commit,
                 )
+            } else if (state.tool == ToolGroup.LOOK && lookMode == 2) {
+                WorkspaceModeTabs(listOf(R.string.profile_title, R.string.tool_look, R.string.art_style_title), lookMode) { lookMode = it }
+                ArtStylePanel(
+                    adjustments = state.edit.adjustments,
+                    stylesPack = state.stylesPack,
+                    facesPack = state.facesPack,
+                    progress = state.styleProgress,
+                    onSelect = viewModel::setArtStyle,
+                    onAmount = viewModel::setArtStyleAmount,
+                    onComic = { lines, colors -> viewModel.setComic(lines, colors) },
+                    onChangeFinished = viewModel::commit,
+                )
             } else if (state.tool == ToolGroup.LOOK) {
-                WorkspaceModeTabs(listOf(R.string.profile_title, R.string.tool_look), lookMode) { lookMode = it }
+                WorkspaceModeTabs(listOf(R.string.profile_title, R.string.tool_look, R.string.art_style_title), lookMode) { lookMode = it }
                 LookPanel(
                     edit = state.edit,
                     lutLoaded = state.lut != null,
@@ -1058,6 +1070,8 @@ internal fun messageText(m: Message): Int = when (m) {
     Message.DISTRACTIONS_FAILED -> R.string.msg_distractions_failed
     Message.DENOISE_FAILED -> R.string.msg_denoise_failed
     Message.DENOISE_MEMORY -> R.string.msg_denoise_memory
+    Message.STYLE_FAILED -> R.string.msg_style_failed
+    Message.STYLE_MEMORY -> R.string.msg_style_memory
     Message.BACKDROP_FAILED -> R.string.msg_backdrop_failed
 }
 

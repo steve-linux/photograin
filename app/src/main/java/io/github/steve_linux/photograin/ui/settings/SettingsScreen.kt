@@ -347,6 +347,7 @@ private fun ModelsSection() {
             ModelPack.SEARCH -> R.string.settings_model_search to R.string.settings_model_search_desc
             ModelPack.SAM2_TINY -> R.string.settings_model_sam2_tiny to R.string.settings_model_sam2_tiny_desc
             ModelPack.SAM2_SMALL -> R.string.settings_model_sam2_small to R.string.settings_model_sam2_small_desc
+            ModelPack.STYLES -> R.string.settings_model_styles to R.string.settings_model_styles_desc
             else -> R.string.settings_model_isnet to R.string.settings_model_isnet_desc
         }
         InfoRow(

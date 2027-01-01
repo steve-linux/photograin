@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // JNI glue between the AI models and io.github.steve_linux.photograin.data: upscaler for
 // AiUpscaler, segmenter for SubjectSegmenter, inpainter for ObjectRemover, selector for
-// ObjectSelector, denoiser for AiDenoiser.
+// ObjectSelector, denoiser for AiDenoiser, stylizer for AiStylizer.
 #include <android/asset_manager_jni.h>
 #include <android/bitmap.h>
 #include <jni.h>
@@ -20,12 +20,14 @@
 #include "mat.h"
 #include "segmenter.h"
 #include "selector.h"
+#include "stylizer.h"
 #include "upscaler.h"
 
 using photograin::Denoiser;
 using photograin::Inpainter;
 using photograin::Segmenter;
 using photograin::Selector;
+using photograin::Stylizer;
 using photograin::Upscaler;
 
 namespace {
@@ -667,6 +669,251 @@ Java_io_github_steve_1linux_photograin_data_AiDenoiser_nativeBlend(
         throwIo(env, "Output bitmap does not match the input");
     }
     AndroidBitmap_unlockPixels(env, output);
+}
+
+/** Loads a style of the styles pack ([kind] as Stylizer::Kind); returns a handle, or 0 after throwing. */
+JNIEXPORT jlong JNICALL
+Java_io_github_steve_1linux_photograin_data_AiStylizer_nativeLoad(
+        JNIEnv* env, jobject, jstring param, jstring model, jint kind, jboolean gpu) {
+    auto* stylizer = new Stylizer();
+    const std::string paramPath = utf8(env, param);
+    const std::string modelPath = utf8(env, model);
+    std::string error;
+    bool ok = false;
+    const bool fits = photograin::fitsInMemory([&] {
+        ok = stylizer->loadFiles(paramPath, modelPath, static_cast<Stylizer::Kind>(kind), gpu, &error);
+    });
+    if (!ok) {
+        delete stylizer;
+        if (fits) throwIo(env, error); else photograin::throwOutOfMemory(env);
+        return 0;
+    }
+    return reinterpret_cast<jlong>(stylizer);
+}
+
+JNIEXPORT jboolean JNICALL
+Java_io_github_steve_1linux_photograin_data_AiStylizer_nativeUsesGpu(JNIEnv*, jobject, jlong handle) {
+    return reinterpret_cast<Stylizer*>(handle)->gpu();
+}
+
+JNIEXPORT void JNICALL
+Java_io_github_steve_1linux_photograin_data_AiStylizer_nativeFree(JNIEnv*, jobject, jlong handle) {
+    delete reinterpret_cast<Stylizer*>(handle);
+}
+
+/**
+ * [input] in the style into [output], a bitmap of the same size and format (ARGB_8888 or
+ * RGBA_F16). [progress]'s step(done, total) is called after each run of the model; when it
+ * returns false the work stops and this returns false. Throws on failure.
+ */
+JNIEXPORT jboolean JNICALL
+Java_io_github_steve_1linux_photograin_data_AiStylizer_nativeRun(
+        JNIEnv* env, jobject, jlong handle, jobject input, jobject output, jobject progress) {
+    jclass progressClass = env->GetObjectClass(progress);
+    jmethodID step = env->GetMethodID(progressClass, "step", "(II)Z");
+    if (step == nullptr) return JNI_FALSE;
+    AndroidBitmapInfo inInfo, outInfo;
+    uint8_t* in = lockAny(env, input, &inInfo);
+    if (in == nullptr) return JNI_FALSE;
+    std::vector<float> rgb;
+    bool fits = photograin::fitsInMemory([&] { rgb = toFloats(in, inInfo); });
+    AndroidBitmap_unlockPixels(env, input);
+    std::string error;
+    bool ok = false;
+    // No bitmap stays locked while the model runs: the callback goes back into Kotlin.
+    fits = fits && photograin::fitsInMemory([&] {
+        ok = reinterpret_cast<Stylizer*>(handle)->run(
+                rgb.data(), static_cast<int>(inInfo.width), static_cast<int>(inInfo.height), rgb.data(),
+                [&](int done, int total) {
+                    if (env->ExceptionCheck()) return false;
+                    return env->CallBooleanMethod(progress, step, done, total) == JNI_TRUE && !env->ExceptionCheck();
+                },
+                &error);
+    });
+    if (env->ExceptionCheck()) return JNI_FALSE;
+    if (!fits) {
+        photograin::throwOutOfMemory(env);
+        return JNI_FALSE;
+    }
+    if (!ok) {
+        if (!error.empty()) throwIo(env, error);
+        return JNI_FALSE;
+    }
+    uint8_t* out = lockAny(env, output, &outInfo);
+    if (out == nullptr) return JNI_FALSE;
+    if (!sameShape(inInfo, outInfo)) {
+        AndroidBitmap_unlockPixels(env, output);
+        throwIo(env, "Output bitmap does not match the input");
+        return JNI_FALSE;
+    }
+    fromFloats(rgb.data(), out, outInfo);
+    AndroidBitmap_unlockPixels(env, output);
+    return JNI_TRUE;
+}
+
+/** The comic filter (photograin::comicFilter) of [input] into [output], of the same size and format. */
+JNIEXPORT void JNICALL
+Java_io_github_steve_1linux_photograin_data_AiStylizer_nativeComic(
+        JNIEnv* env, jobject, jobject input, jobject output, jfloat lines, jfloat colors) {
+    AndroidBitmapInfo inInfo, outInfo;
+    uint8_t* in = lockAny(env, input, &inInfo);
+    if (in == nullptr) return;
+    std::vector<float> rgb;
+    bool fits = photograin::fitsInMemory([&] { rgb = toFloats(in, inInfo); });
+    AndroidBitmap_unlockPixels(env, input);
+    fits = fits && photograin::fitsInMemory([&] {
+        photograin::comicFilter(rgb.data(), static_cast<int>(inInfo.width), static_cast<int>(inInfo.height), rgb.data(),
+                                lines, colors);
+    });
+    if (!fits) {
+        photograin::throwOutOfMemory(env);
+        return;
+    }
+    uint8_t* out = lockAny(env, output, &outInfo);
+    if (out == nullptr) return;
+    if (sameShape(inInfo, outInfo)) {
+        fromFloats(rgb.data(), out, outInfo);
+    } else {
+        throwIo(env, "Output bitmap does not match the input");
+    }
+    AndroidBitmap_unlockPixels(env, output);
+}
+
+/**
+ * Copies the values of [input] (ARGB_8888 or RGBA_F16) as they are stored into [output], of the
+ * same size and any of the two formats: no colour conversion, unlike drawing one into the other.
+ */
+JNIEXPORT void JNICALL
+Java_io_github_steve_1linux_photograin_data_AiStylizer_nativeCopy(JNIEnv* env, jobject, jobject input, jobject output) {
+    AndroidBitmapInfo inInfo, outInfo;
+    uint8_t* in = lockAny(env, input, &inInfo);
+    if (in == nullptr) return;
+    std::vector<float> rgb;
+    const bool fits = photograin::fitsInMemory([&] { rgb = toFloats(in, inInfo); });
+    AndroidBitmap_unlockPixels(env, input);
+    if (!fits) {
+        photograin::throwOutOfMemory(env);
+        return;
+    }
+    uint8_t* out = lockAny(env, output, &outInfo);
+    if (out == nullptr) return;
+    if (inInfo.width == outInfo.width && inInfo.height == outInfo.height) {
+        fromFloats(rgb.data(), out, outInfo);
+    } else {
+        throwIo(env, "Output bitmap does not match the input");
+    }
+    AndroidBitmap_unlockPixels(env, output);
+}
+
+/**
+ * [head] (the stylized face, back in the photo's place) over [styled] where [mask] (an ALPHA_8
+ * bitmap) says, in place: styled = mask * head + (1 - mask) * styled, as DCT-Net's pipeline
+ * blends its heads. All three have the same size; [styled] and [head] the same format.
+ */
+JNIEXPORT void JNICALL
+Java_io_github_steve_1linux_photograin_data_AiStylizer_nativeBlendHead(
+        JNIEnv* env, jobject, jobject styled, jobject head, jobject mask) {
+    AndroidBitmapInfo sInfo, hInfo, mInfo;
+    if (AndroidBitmap_getInfo(env, mask, &mInfo) != ANDROID_BITMAP_RESULT_SUCCESS ||
+        mInfo.format != ANDROID_BITMAP_FORMAT_A_8) {
+        throwIo(env, "Expected an ALPHA_8 mask");
+        return;
+    }
+    uint8_t* h = lockAny(env, head, &hInfo);
+    if (h == nullptr) return;
+    std::vector<float> top;
+    bool fits = photograin::fitsInMemory([&] { top = toFloats(h, hInfo); });
+    AndroidBitmap_unlockPixels(env, head);
+    uint8_t* s = fits ? lockAny(env, styled, &sInfo) : nullptr;
+    if (!fits) photograin::throwOutOfMemory(env);
+    if (s == nullptr) return;
+    std::vector<float> bottom;
+    fits = photograin::fitsInMemory([&] { bottom = toFloats(s, sInfo); });
+    void* m = nullptr;
+    if (!fits) {
+        photograin::throwOutOfMemory(env);
+    } else if (!sameShape(sInfo, hInfo) || mInfo.width != sInfo.width || mInfo.height != sInfo.height) {
+        throwIo(env, "The bitmaps to blend do not match");
+    } else if (AndroidBitmap_lockPixels(env, mask, &m) != ANDROID_BITMAP_RESULT_SUCCESS || m == nullptr) {
+        throwIo(env, "Cannot read the mask");
+    } else {
+        const auto* alpha = static_cast<const uint8_t*>(m);
+        const int w = static_cast<int>(sInfo.width);
+        for (int y = 0; y < static_cast<int>(sInfo.height); y++) {
+            for (int x = 0; x < w; x++) {
+                const float a = alpha[static_cast<size_t>(y) * mInfo.stride + x] / 255.f;
+                const size_t i = (static_cast<size_t>(y) * w + x) * 3;
+                for (int c = 0; c < 3; c++) bottom[i + c] += (top[i + c] - bottom[i + c]) * a;
+            }
+        }
+        AndroidBitmap_unlockPixels(env, mask);
+        fromFloats(bottom.data(), s, sInfo);
+    }
+    AndroidBitmap_unlockPixels(env, styled);
+}
+
+/**
+ * The guided maps (photograin::styleMaps) that take [guide] to [styled], both of the same size:
+ * 6 floats a pixel. Null after throwing.
+ */
+JNIEXPORT jfloatArray JNICALL
+Java_io_github_steve_1linux_photograin_data_AiStylizer_nativeMaps(
+        JNIEnv* env, jobject, jobject guide, jobject styled, jint radius, jfloat eps) {
+    AndroidBitmapInfo gInfo, sInfo;
+    uint8_t* g = lockAny(env, guide, &gInfo);
+    if (g == nullptr) return nullptr;
+    std::vector<float> from, to, maps;
+    bool fits = photograin::fitsInMemory([&] { from = toFloats(g, gInfo); });
+    AndroidBitmap_unlockPixels(env, guide);
+    uint8_t* s = fits ? lockAny(env, styled, &sInfo) : nullptr;
+    if (!fits) photograin::throwOutOfMemory(env);
+    if (s == nullptr) return nullptr;
+    fits = photograin::fitsInMemory([&] { to = toFloats(s, sInfo); });
+    AndroidBitmap_unlockPixels(env, styled);
+    if (gInfo.width != sInfo.width || gInfo.height != sInfo.height) {
+        throwIo(env, "The bitmaps do not match");
+        return nullptr;
+    }
+    const int w = static_cast<int>(gInfo.width), h = static_cast<int>(gInfo.height);
+    fits = fits && photograin::fitsInMemory([&] {
+        maps.resize(static_cast<size_t>(w) * h * 6);
+        photograin::styleMaps(from.data(), to.data(), w, h, radius, eps, maps.data());
+    });
+    if (!fits) {
+        photograin::throwOutOfMemory(env);
+        return nullptr;
+    }
+    jfloatArray out = env->NewFloatArray(static_cast<jsize>(maps.size()));
+    if (out != nullptr) env->SetFloatArrayRegion(out, 0, static_cast<jsize>(maps.size()), maps.data());
+    return out;
+}
+
+/**
+ * Applies [maps] ([mw] x [mh], from nativeMaps) to [bitmap] (ARGB_8888 or RGBA_F16, mutable), in
+ * place, as photograin::applyStyleMaps does with the same [x0], [y0], [sx], [sy] and [amount].
+ */
+JNIEXPORT void JNICALL
+Java_io_github_steve_1linux_photograin_data_AiStylizer_nativeApply(
+        JNIEnv* env, jobject, jfloatArray maps, jint mw, jint mh, jobject bitmap, jdouble x0, jdouble y0, jdouble sx,
+        jdouble sy, jfloat amount) {
+    if (env->GetArrayLength(maps) != static_cast<jsize>(mw) * mh * 6) {
+        throwIo(env, "The maps do not match their size");
+        return;
+    }
+    AndroidBitmapInfo info;
+    uint8_t* pixels = lockAny(env, bitmap, &info);
+    if (pixels == nullptr) return;
+    std::vector<float> rgb;
+    const bool fits = photograin::fitsInMemory([&] { rgb = toFloats(pixels, info); });
+    if (fits) {
+        jfloat* m = env->GetFloatArrayElements(maps, nullptr);
+        photograin::applyStyleMaps(m, mw, mh, rgb.data(), static_cast<int>(info.width), static_cast<int>(info.height),
+                                   x0, y0, sx, sy, amount);
+        env->ReleaseFloatArrayElements(maps, m, JNI_ABORT);
+        fromFloats(rgb.data(), pixels, info);
+    }
+    AndroidBitmap_unlockPixels(env, bitmap);
+    if (!fits) photograin::throwOutOfMemory(env);
 }
 
 }  // extern "C"

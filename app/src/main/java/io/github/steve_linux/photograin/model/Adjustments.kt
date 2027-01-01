@@ -32,6 +32,18 @@ data class Adjustments(
      * 0 leaves the model off. It needs the model pack: without it the value is kept but unused.
      */
     val aiDenoise: Float = 0f,
+    /**
+     * The artistic style of the whole photo ([ArtStyle.id]), or "" for none: applied after the AI
+     * noise reduction and before every other edit. The AI styles need their model pack: without
+     * it the style is kept but unused.
+     */
+    val artStyle: String = "",
+    /** How much of [artStyle] (0..1): below 1 the photo shows through. */
+    val artStyleAmount: Float = 1f,
+    /** How dark the contours of the comic style are (0..1). */
+    val comicLines: Float = 0.6f,
+    /** How many bands of colour the comic style has (0..1, from 3 to 12). */
+    val comicColors: Float = 0.4f,
     // Effects
     val vignette: Float = 0f,
     val grain: Float = 0f,

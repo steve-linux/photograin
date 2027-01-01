@@ -1,0 +1,98 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Styles for a whole photo: the AI styles of the styles pack (DCT-Net cartoons, Fast Neural Style
+// paintings) with ncnn, the comic filter without a model, and the guided maps that carry a style
+// worked out on a small copy of the photo over the photo at any size. Portable C++: no Android
+// dependency. docs/MODELS.md says where the models come from.
+#pragma once
+
+#include <functional>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace ncnn {
+class Net;
+}
+
+namespace photograin {
+
+class Stylizer {
+public:
+    enum Kind {
+        /**
+         * DCT-Net (Men et al., SIGGRAPH 2022): a U-Net for BGR in -1..1, fully convolutional, so it
+         * can work in tiles, followed by the guided filter of its graph, done here.
+         */
+        kCartoon = 0,
+        /**
+         * Fast Neural Style (Johnson et al., 2016) as in pytorch/examples: RGB 0..255 in and out,
+         * with instance norms that see the whole picture, so it runs on all of it at once.
+         */
+        kPainting = 1,
+    };
+
+    /** The core of a cartoon tile, and what it sees around it: more than the model's reach. */
+    static constexpr int kTile = 512;
+    static constexpr int kMargin = 64;
+
+    /** Tile origins covering [n] pixels for the cartoon models, multiples of 4 like the model's grid. */
+    static std::vector<int> tileOrigins(int n);
+
+    Stylizer();
+    ~Stylizer();
+
+    bool loadFiles(const std::string& paramPath, const std::string& modelPath, Kind kind, bool gpu,
+                   std::string* error);
+
+    bool gpu() const { return gpu_; }
+
+    /** Number of model runs [run] makes for a [w] x [h] image. */
+    int runCount(int w, int h) const;
+
+    /**
+     * The [w] x [h] image of interleaved RGB floats [rgb] (0..1; values outside are clamped) in
+     * the style, into [out] (0..1), which may be the same buffer. [progress] is told how many runs
+     * are done of how many; returning false stops the work, and run returns false with an empty
+     * [error].
+     */
+    bool run(const float* rgb, int w, int h, float* out, const std::function<bool(int, int)>& progress,
+             std::string* error);
+
+private:
+    bool runCartoon(const float* rgb, int w, int h, float* out, const std::function<bool(int, int)>& progress,
+                    std::string* error);
+    bool runPainting(const float* rgb, int w, int h, float* out, std::string* error);
+
+    std::unique_ptr<ncnn::Net> net_;
+    Kind kind_ = kCartoon;
+    bool gpu_ = false;
+};
+
+/**
+ * The comic filter, without a model: colours flattened by an edge-preserving smoothing and a
+ * soft quantization of the lightness into bands, and dark contour lines where the lightness
+ * changes (a difference of Gaussians), after Winnemöller, Olsen and Gooch, «Real-Time Video
+ * Abstraction», SIGGRAPH 2006. [lines] (0..1) is how strong the contours are, [colors] (0..1)
+ * how many bands there are, from 3 to 12. RGB floats 0..1, [out] may be [rgb].
+ */
+void comicFilter(const float* rgb, int w, int h, float* out, float lines, float colors);
+
+/**
+ * The guided filter of He, Sun and Tang (2010) as a map: for each pixel of the [w] x [h] images
+ * [guide] (the photo) and [styled] (the photo in a style), per channel, the a and b for which
+ * styled ≈ a * guide + b around it (a box of [radius] pixels, [eps] against flat areas), already
+ * averaged. [maps] gets 6 floats a pixel: a of R, G, B, then b of R, G, B. Carried to a larger
+ * copy of the photo (applyStyleMaps), the style keeps the sharp edges of the larger photo.
+ */
+void styleMaps(const float* guide, const float* styled, int w, int h, int radius, float eps, float* maps);
+
+/**
+ * Applies [maps] ([mw] x [mh], from styleMaps) to the [w] x [h] RGB floats [rgb], in place:
+ * pixel (x, y) reads the maps at (x0 + x * sx, y0 + y * sy), in pixels of the maps, bilinearly,
+ * and moves towards a * pixel + b by [amount] (0..1). The pixel's values are clamped to 0..1
+ * where the style is worked out, as the maps were.
+ */
+void applyStyleMaps(const float* maps, int mw, int mh, float* rgb, int w, int h, double x0, double y0, double sx,
+                    double sy, float amount);
+
+}  // namespace photograin

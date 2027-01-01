@@ -24,7 +24,11 @@ enum class AdjustmentGroup(private val tool: ToolGroup) {
                 calibration = source.calibration,
                 pointColors = source.pointColors, rawWhiteBalance = source.rawWhiteBalance,
             )
-            LOOK -> sliders.copy(look = source.look, profile = source.profile)
+            LOOK -> sliders.copy(
+                look = source.look, profile = source.profile,
+                artStyle = source.artStyle, artStyleAmount = source.artStyleAmount,
+                comicLines = source.comicLines, comicColors = source.comicColors,
+            )
             DETAIL, EFFECTS -> sliders
         }
     }

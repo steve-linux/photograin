@@ -138,6 +138,17 @@ Editor fotografico non distruttivo per Android, libero (GPL-3.0-or-later) e pens
   prima di ogni altra regolazione, anche in serie. Si importa dalle Impostazioni il pacchetto
   `photograin-denoise.zip` (39 MB) dalle [release](https://github.com/steve-linux/photograin/releases/tag/models-1).
   Nessuna connessione.
+- **Stili artistici**: in Stili → Artistici la foto diventa un fumetto, un cartoon o un dipinto,
+  prima di ogni altra regolazione, con l'intensità regolabile. «Fumetto» (colori piatti e contorni
+  neri, con cursori Contorni e Colori) non usa modelli ed è sempre disponibile. Con il pacchetto
+  `photograin-styles.zip` (46 MB) dalle [release](https://github.com/steve-linux/photograin/releases/tag/models-1)
+  arrivano sette cartoon di [DCT-Net](https://github.com/menyifang/DCT-Net) (Anime, 3D, Disegno a
+  mano, Schizzo, Artistico, Design, Illustrazione; Apache-2.0), che col pacchetto Volti disegnano i
+  volti con un modello apposito, e cinque dipinti di Fast Neural Style di
+  [pytorch/examples](https://github.com/pytorch/examples/tree/main/fast_neural_style) (Caramella,
+  Mosaico, Puntinismo, Colori di pioggia, Udnie; BSD-3-Clause), eseguiti da ncnn sul telefono.
+  Lo stile è calcolato una volta su una copia di 1280 pixel e portato sulla foto a piena risoluzione
+  da un filtro guidato, che ne conserva i bordi netti. Nessuna connessione.
 - **Rimozione oggetti con l'IA**: nel Ritocco, il pennello "Rimuovi" cancella persone, cavi o
   scritte dipingendoci sopra; [MI-GAN](https://github.com/Picsart-AI-Research/MI-GAN), eseguito
   da ncnn sul telefono, ricostruisce lo sfondo. Le pennellate restano nella ricetta e si ricalcolano

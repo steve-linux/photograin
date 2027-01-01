@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
+import io.github.steve_linux.photograin.model.DetectedFace
 import io.github.steve_linux.photograin.model.FaceAlignment
 import io.github.steve_linux.photograin.model.FaceDetection
 import io.github.steve_linux.photograin.model.FaceIndex
@@ -63,26 +64,7 @@ object FaceRecognizer {
     @Synchronized
     fun analyze(context: Context, photo: Bitmap): List<FaceIndex.Found> {
         load(context)
-        val scale = FaceDetection.letterboxScale(photo.width, photo.height)
-        val w = max(1, (photo.width * scale).roundToInt()).coerceAtMost(FaceDetection.SIZE)
-        val h = max(1, (photo.height * scale).roundToInt()).coerceAtMost(FaceDetection.SIZE)
-        val small = Bitmap.createScaledBitmap(photo, w, h, true)
-        val pixels = IntArray(w * h)
-        try {
-            small.getPixels(pixels, 0, w, 0, 0, w, h)
-        } finally {
-            if (small !== photo) small.recycle()
-        }
-        val square = Bitmap.createBitmap(FaceDetection.SIZE, FaceDetection.SIZE, Bitmap.Config.ARGB_8888)
-        val outputs = try {
-            square.setPixels(FaceDetection.input(pixels, w, h), 0, FaceDetection.SIZE, 0, 0, FaceDetection.SIZE, FaceDetection.SIZE)
-            SceneSegmenter.runModel(detector, square)
-        } finally {
-            square.recycle()
-        }
-        // The square's pixels to the photo's: the photo was scaled by w / width to fit.
-        val back = photo.width / w.toFloat()
-        val faces = FaceDetection.decode(outputs).filter(FaceDetection::recognizable).map { it.scaled(back) }
+        val faces = detectLoaded(photo).filter(FaceDetection::recognizable)
         val aligned = Bitmap.createBitmap(FaceAlignment.SIZE, FaceAlignment.SIZE, Bitmap.Config.ARGB_8888)
         val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
         try {
@@ -103,5 +85,40 @@ object FaceRecognizer {
         } finally {
             aligned.recycle()
         }
+    }
+
+    /**
+     * The faces in the upright picture [photo], best first, with their boxes and five points in
+     * its pixels. Blocking: call from a background thread. Throws [MissingPack] without the faces
+     * pack.
+     */
+    @Synchronized
+    fun detect(context: Context, photo: Bitmap): List<DetectedFace> {
+        load(context)
+        return detectLoaded(photo)
+    }
+
+    /** YuNet's faces in [photo], in its pixels; the models are loaded. */
+    private fun detectLoaded(photo: Bitmap): List<DetectedFace> {
+        val scale = FaceDetection.letterboxScale(photo.width, photo.height)
+        val w = max(1, (photo.width * scale).roundToInt()).coerceAtMost(FaceDetection.SIZE)
+        val h = max(1, (photo.height * scale).roundToInt()).coerceAtMost(FaceDetection.SIZE)
+        val small = Bitmap.createScaledBitmap(photo, w, h, true)
+        val pixels = IntArray(w * h)
+        try {
+            small.getPixels(pixels, 0, w, 0, 0, w, h)
+        } finally {
+            if (small !== photo) small.recycle()
+        }
+        val square = Bitmap.createBitmap(FaceDetection.SIZE, FaceDetection.SIZE, Bitmap.Config.ARGB_8888)
+        val outputs = try {
+            square.setPixels(FaceDetection.input(pixels, w, h), 0, FaceDetection.SIZE, 0, 0, FaceDetection.SIZE, FaceDetection.SIZE)
+            SceneSegmenter.runModel(detector, square)
+        } finally {
+            square.recycle()
+        }
+        // The square's pixels to the photo's: the photo was scaled by w / width to fit.
+        val back = photo.width / w.toFloat()
+        return FaceDetection.decode(outputs).map { it.scaled(back) }
     }
 }

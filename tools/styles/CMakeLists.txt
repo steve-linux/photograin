@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The PC build of probe.cpp, with the app's ncnn on the CPU: see verify.py.
+cmake_minimum_required(VERSION 3.18)
+project(style_probe CXX C)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_BUILD_TYPE Release)
+foreach(opt BUILD_TOOLS BUILD_EXAMPLES BUILD_BENCHMARK BUILD_TESTS INSTALL_SDK C_API PYTHON SHARED_LIB VULKAN)
+    set(NCNN_${opt} OFF CACHE BOOL "" FORCE)
+endforeach()
+set(NCNN_SIMPLEOMP ON CACHE BOOL "" FORCE)
+set(APP_CPP ${CMAKE_CURRENT_SOURCE_DIR}/../../app/src/main/cpp)
+add_subdirectory(${APP_CPP}/ncnn ncnn EXCLUDE_FROM_ALL)
+add_executable(style_probe probe.cpp ${APP_CPP}/stylizer.cpp)
+target_include_directories(style_probe PRIVATE ${APP_CPP})
+target_link_libraries(style_probe PRIVATE ncnn)
